@@ -46,6 +46,7 @@ When a flagged scene comes, a small card appears in the bottom-right corner with
 |---|---|
 | **Skip** | Skips it. For 6 seconds you can still press **↩ Go back** to see it, or **✗ Wrong** (not a scene, or the wrong time). |
 | **Don't skip** | Lets it play. The card hides until the scene ends. |
+| **✕** | Closes the card. The scene plays and nothing is asked afterwards. |
 
 When a scene you watched ends, the card asks **"Was it right?"** for 15 seconds: **✓ Right** confirms it for everyone, **✗ Wrong** asks *Not a scene* or *Wrong time* (which opens the timing panel), and **✕** or **Back** closes it. You only judge a scene after seeing it.
 

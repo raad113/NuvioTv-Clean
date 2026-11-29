@@ -384,7 +384,8 @@ internal fun CleanStreamReviewPanel(
                     GlassButton(CleanText.t("Don't skip", "لا تتخطَّ"), { onAnswer(CleanStreamAnswer.KEEP) })
                 }
             }
-            if (!prompt.ask || prompt.wrongChoice || prompt.skipped) GlassButton("✕", { onAnswer(CleanStreamAnswer.DISMISS) })
+            // Always a way to just close the card (the scene then plays, nothing is sent)
+            GlassButton("✕", { onAnswer(CleanStreamAnswer.DISMISS) })
         }
     }
 }
