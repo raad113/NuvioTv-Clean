@@ -1,6 +1,6 @@
 # Nuvio Clean privacy policy
 
-*Last updated: 25 November 2026*
+*Last updated: 29 November 2026*
 
 Nuvio Clean is a free, non-commercial, unofficial Android TV app based on the open-source Nuvio and Nuvio Reshaped apps. It adds family-friendly scene skipping. This policy explains what data the app and its skip server handle. The app has no ads, no analytics and no tracking, and nothing is ever sold.
 
@@ -10,13 +10,17 @@ Skip data comes from a CleanStream server run for this project (by default `fami
 
 **When you watch something**, the app asks the server for the skips of that title. The request contains the title's IMDb or TMDB id and your filter settings. To show poster tags, it also sends the ids of the titles on screen.
 
-**When you share or confirm a scene** (the shield button, a "Skip" button for an unconfirmed scene, "Wrong skip", or the timer button for skip timing), the server stores:
+**When you share, confirm or report a scene** (marking with OK, the scene card's Right and Wrong buttons, or the timer button for skip timing), the server stores:
 - the start and end time of the scene, its category and your vote;
 - a *timing fingerprint* of your copy of the film: the start and end times of its subtitle lines. Only times are sent, never the subtitle text;
 - a random app ID that the app creates once when it is installed (random characters, nothing about you or your TV). The server keeps only a salted hash of it, to remember how many of this TV's marks were confirmed, so trusted contributors stay trusted when their internet address changes;
 - an anonymous code made from your connection's IP address with a secret salt. It is used only to count each home's vote once, to stop one home from confirming its own marks, and to stop abuse. The server cannot turn it back into your IP address.
 
 Like most web servers, the server may keep short-lived technical logs (IP address, time, request) to protect itself from abuse. It does not build profiles and does not share data with anyone. Shared scenes and timing fingerprints are community data and are kept so that others can use them.
+
+## English subtitle for timing
+
+To mute English swear words and line up scenes at the right moments, Nuvio Clean uses an English subtitle in the background, even when you watch with another language. If your own subtitle add-ons have none, the app asks OpenSubtitles' public Stremio add-on (`opensubtitles-v3.strem.io`) for one. That request contains only the title's IMDb id (and season and episode). The subtitle is never shown and is not stored after playback.
 
 ## Crash reports (only if you turn them on)
 

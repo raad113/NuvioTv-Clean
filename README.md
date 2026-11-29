@@ -1,46 +1,93 @@
 <div align="center">
 
-  <h1>NuvioTv-Clean</h1>
+  <h1>Nuvio Clean</h1>
 
-  <p>A family-friendly Nuvio for Android TV that skips unwanted scenes and mutes bad language by itself.</p>
+  <p>A family-friendly Nuvio for <b>Android TV</b> that skips unwanted scenes and mutes bad language.</p>
 
   [Download](https://github.com/raad113/NuvioTv-Clean/releases/latest/download/NuvioTv-Clean.apk) · [All releases](https://github.com/raad113/NuvioTv-Clean/releases) · [العربية](#arabic)
 
 </div>
 
+> **This app is for TVs only.** It runs on Android TV and Google TV devices: Google TV Streamer, Chromecast with Google TV, Mi Box, Fire TV, NVIDIA Shield, and TVs with Android TV or Google TV built in. It is made for a TV remote and will not work properly on a phone, tablet or computer. Versions for Android phones and for Windows are planned.
+
 ## Install
 
 **Downloader code: `2307851`** (or open aftv.news/2307851)
 
-Open the **Downloader** app on your TV, enter the code and press **Go**, then install. You can also type this link instead:
+1. Install the **Downloader** app from your TV's app store.
+2. Open it, enter **2307851** and press **Go**.
+3. Install the app when the download finishes.
+
+You can also type this link into Downloader:
 
 ```
 https://github.com/raad113/NuvioTv-Clean/releases/latest/download/NuvioTv-Clean.apk
 ```
 
-The code always gets the newest build, and new builds install over the old one without losing your settings.
+The code always gets the newest version. After that, the app tells you when an update is available, and updates install over the old version without losing your settings.
 
-## Features
+## How to use it
 
-**Automatic skipping.** Scenes flagged by the community are skipped as you watch, and strong language is muted. A short notice tells you each time something was left out.
+### The keys you need
 
-**Your own limits.** Set nudity, sexual content and kissing, violence, language, drugs and frightening scenes to Off, Low, Medium or High.
+Any TV remote works. You only need OK, the arrows and Back.
 
-**Subtitle muting per profile.** Each profile can mute any line whose subtitle contains English or Arabic swear words, plus words it adds.
+![The keys Nuvio Clean uses on a TV remote](assets/readme/clean-remote.svg)
 
-**One button to share.** Press the shield button in the player when a scene starts and again when it ends. That's all.
+### During a film
 
-**Fix the timing for your copy.** If skips come early or late on your version of a film, press the timer button next to the shield and move them. Others with the same version get your fix once a second viewer agrees.
+When a flagged scene comes, a small card appears in the bottom-right corner. It does not take over the remote: OK still pauses and the arrows still seek. Press **Down** to use the card:
 
-**Safe from bad timings.** A scene shared by one person shows as an "unconfirmed" skip button until a second viewer confirms it, so nobody can make you miss part of a film.
+![The scene card in the bottom-right corner of the screen](assets/readme/clean-scene-card.svg)
 
-**Ready to use.** The CleanStream add-on, with clean tags and digital-release dates on posters, and a family collection are added on first start. Nuvio account sign-in works as usual.
+| Button | What it does |
+|---|---|
+| **Skip** | Skips the scene. Nothing is sent. |
+| **✓ Right** | The scene is real: confirms it for everyone and skips it. Only on unconfirmed scenes. |
+| **✗ Wrong** | Asks what is wrong: **Not a scene** (reports it) or **Wrong time** (opens the timing panel). |
+| **✕** or **Back** | Hides the card. Nothing is sent. |
 
-All [NuvioTV Reshaped](https://github.com/DavidVamaiotu/NuvioTV-Reshaped) features are included. Settings are under **Settings > Integrations > NuvioTv-Clean**.
+If you let an unconfirmed scene play to the end, the card asks **"Was it right?"** for 15 seconds, so you can watch first and answer afterwards.
+
+Strong language is muted by itself, both from the skip data and from the subtitles.
+
+### Children's profiles
+
+Set a child's profile to **Skip by itself** (Settings > Nuvio Clean > How scenes are handled). Every flagged scene is then skipped with only a short "Skipped a scene" message. There is no card and no way to go back to a skipped scene.
+
+### Mark a scene that was missed
+
+![Marking a scene: hold OK, press OK, choose what it was](assets/readme/clean-marking.svg)
+
+1. When the scene starts, **hold OK** for a second. A red "Marking" tag appears.
+2. When it ends, **press OK** once.
+3. Choose what it was: Kissing, Nudity, Sex, Violence or Language (language is muted instead of skipped). **Cancel** sends nothing.
+
+### Skips come too early or too late
+
+Open the **timer button** in the player controls and move the scenes earlier or later. This moves only the scenes that have no timing information, which are mostly imported ones. Your fix is shared with others who have the same version of the film. **Send sync report** in the same panel helps the developer find timing problems.
+
+### Tags on posters
+
+![Shield and release tags on posters](assets/readme/clean-posters.svg)
+
+- **Solid shield:** the film has confirmed scenes, so it plays clean.
+- **Faded shield:** it only has unconfirmed scenes so far.
+- **Release tab** (for example "Out in 12 days", "Digital tomorrow", "In cinemas"): only on titles that are not out yet.
+
+The **Nuvio Clean rows** come first on Home. You can turn that off in Settings > Nuvio Clean.
+
+### Arabic
+
+Settings > Nuvio Clean > **Nuvio Clean language / لغة نوفيو كلين** switches the scene card, messages and timing panel to Arabic (for example, Skip becomes تخطي).
+
+### Trusted editors
+
+The server owner can give trusted people an **editor key** (Settings > Nuvio Clean > Editor key). An editor's confirmations, reports and marks count for everyone straight away. An editor can also hold OK on a film poster and choose **confirm all scenes** or **mark scenes unconfirmed**. Every editor decision can be undone on the server's admin page.
 
 ## Credits and legal
 
-Built on NuvioTV Reshaped and [NuvioTV](https://github.com/tapframe/NuvioTV). Unofficial and not supported by the Nuvio or Reshaped teams. Licensed under [GPL v3](./LICENSE). Uses the TMDB API but is not endorsed or certified by TMDB. Nuvio Clean uses Trakt but is not endorsed or certified by Trakt. See the [privacy policy](./PRIVACY.md).
+Built on [NuvioTV Reshaped](https://github.com/DavidVamaiotu/NuvioTV-Reshaped) and [NuvioTV](https://github.com/tapframe/NuvioTV), and includes all their features. Unofficial and not supported by the Nuvio or Reshaped teams. Licensed under [GPL v3](./LICENSE). Uses the TMDB API but is not endorsed or certified by TMDB. Nuvio Clean uses Trakt but is not endorsed or certified by Trakt. See the [privacy policy](./PRIVACY.md).
 
 The app plays media only from add-ons or sources you choose, and hosts nothing. Use it only for content you are allowed to watch. Build details are in [NUVIOTV_CLEAN.md](./NUVIOTV_CLEAN.md).
 
@@ -50,15 +97,21 @@ The app plays media only from add-ons or sources you choose, and hosts nothing. 
 
 <div dir="rtl">
 
-## NuvioTv-Clean بالعربية
+## نوفيو كلين بالعربية
 
-نسخة عائلية من تطبيق Nuvio لأجهزة Android TV، تتخطى المشاهد غير المرغوبة وتكتم الألفاظ السيئة تلقائيًا.
+نسخة عائلية من تطبيق Nuvio لأجهزة **Android TV**، تتخطى المشاهد غير المرغوبة وتكتم الألفاظ السيئة.
+
+> **هذا التطبيق لأجهزة التلفاز فقط.** يعمل على أجهزة Android TV وGoogle TV مثل Google TV Streamer وChromecast مع Google TV وMi Box وFire TV وNVIDIA Shield، وعلى أجهزة التلفاز التي تحتوي على Android TV أو Google TV. صُمم للتحكم بريموت التلفاز، ولن يعمل جيدًا على الهاتف أو الجهاز اللوحي أو الكمبيوتر. نخطط لإصدار نسخة لهواتف Android ونسخة لنظام Windows.
 
 ### التثبيت
 
 **رمز Downloader: `2307851`**
 
-افتح تطبيق **Downloader** على التلفاز، واكتب الرمز ثم اضغط **Go**، وبعدها ثبّت التطبيق. ويمكنك بدلًا من الرمز كتابة هذا الرابط:
+1. ثبّت تطبيق **Downloader** من متجر تطبيقات التلفاز.
+2. افتحه واكتب **2307851** ثم اضغط **Go**.
+3. ثبّت التطبيق عند انتهاء التحميل.
+
+ويمكنك بدلًا من الرمز كتابة هذا الرابط في Downloader:
 
 </div>
 
@@ -68,27 +121,54 @@ https://github.com/raad113/NuvioTv-Clean/releases/latest/download/NuvioTv-Clean.
 
 <div dir="rtl">
 
-الرمز يجلب دائمًا أحدث إصدار، وكل إصدار جديد يُثبَّت فوق القديم دون أن تفقد إعداداتك.
+الرمز يجلب دائمًا أحدث إصدار، وبعدها يخبرك التطبيق بوجود تحديث، ويُثبَّت التحديث فوق القديم دون أن تفقد إعداداتك.
 
-### المزايا
+### طريقة الاستخدام
 
-**تخطٍّ تلقائي.** يتخطى التطبيق أثناء المشاهدة المشاهدَ التي حددها المجتمع، ويكتم الألفاظ البذيئة، وتظهر رسالة قصيرة في كل مرة يُحذف فيها شيء.
+**الأزرار:** يكفي أي ريموت تلفاز: OK والأسهم وزر الرجوع (انظر الصورة في القسم الإنجليزي أعلاه).
 
-**أنت تحدد المستوى.** اضبط العُري، والمحتوى الجنسي والتقبيل، والعنف، والألفاظ، والمخدرات، والمشاهد المخيفة على: إيقاف أو منخفض أو متوسط أو مرتفع.
+| الزر | الوظيفة |
+|---|---|
+| الضغط مطولًا على **OK** | بدء تحديد مشهد (أثناء الفيديو والأزرار مخفية) |
+| الضغط على **OK** | إنهاء التحديد، وإلا فهو تشغيل وإيقاف مؤقت كالمعتاد |
+| **▼ للأسفل** | الانتقال إلى بطاقة المشهد عند ظهورها |
+| **◀ ▶** | التقديم والتأخير، وعلى البطاقة التنقل بين أزرارها |
+| **رجوع** | إغلاق البطاقة دون إرسال شيء |
 
-**كتم الشتائم من الترجمة لكل ملف شخصي.** يمكن لكل ملف شخصي أن يكتم أي سطر تحتوي ترجمته على شتائم بالعربية أو الإنجليزية، إضافة إلى كلمات يختارها بنفسه.
+**أثناء الفيلم:** عند مشهد مُعلَّم تظهر بطاقة صغيرة في الزاوية السفلية اليمنى، ولا تتحكم بالريموت: يبقى OK للإيقاف المؤقت والأسهم للتقديم. اضغط **للأسفل** لاستخدامها:
 
-**زر واحد للمشاركة.** اضغط زر الدرع في المشغّل عند بداية المشهد، ثم اضغطه مرة أخرى عند نهايته. هذا كل شيء.
+| الزر | الوظيفة |
+|---|---|
+| **تخطي** | يتخطى المشهد دون إرسال شيء |
+| **✓ صحيح** | المشهد حقيقي: يؤكده للجميع ويتخطاه (للمشاهد غير المؤكدة فقط) |
+| **✗ خطأ** | يسأل عن الخطأ: **ليس مشهدًا** (إبلاغ) أو **توقيت خاطئ** (يفتح لوحة التوقيت) |
+| **✕** أو **رجوع** | يخفي البطاقة دون إرسال شيء |
 
-**حماية من التوقيتات الخاطئة.** المشهد الذي يشاركه شخص واحد يظهر كزر تخطٍّ "غير مؤكد" حتى يؤكده مشاهد آخر، فلا يستطيع أحد أن يجعلك تفوّت جزءًا من الفيلم.
+إذا تركت مشهدًا غير مؤكد يكتمل، تسألك البطاقة **"هل كان صحيحًا؟"** لمدة 15 ثانية، فتشاهد أولًا ثم تجيب. وتُكتم الألفاظ البذيئة تلقائيًا.
 
-**جاهز من أول تشغيل.** تُضاف إضافة CleanStream، مع علامة "نظيف" وتاريخ الإصدار الرقمي على الملصقات، ومجموعة عائلية جاهزة. وتسجيل الدخول بحساب Nuvio يعمل كالمعتاد.
+**ملفات الأطفال:** اختر **تخطٍّ تلقائي (للأطفال)** من الإعدادات > نوفيو كلين > طريقة التعامل مع المشاهد. يُتخطى عندها كل مشهد مع رسالة قصيرة فقط، دون بطاقة ودون إمكانية الرجوع إلى المشهد.
 
-يتضمن التطبيق جميع مزايا NuvioTV Reshaped، وتجد الإعدادات في **الإعدادات > التكاملات > NuvioTv-Clean**.
+**تحديد مشهد فات المجتمع:**
+1. عند بداية المشهد اضغط مطولًا على **OK**، فتظهر علامة حمراء "جاري التحديد".
+2. عند نهايته اضغط **OK** مرة واحدة.
+3. اختر نوعه: تقبيل أو عري أو جنس أو عنف أو ألفاظ (الألفاظ تُكتم بدل التخطي). و**إلغاء** لا يرسل شيئًا.
+
+**التخطي مبكر أو متأخر:** افتح **زر المؤقت** في أزرار المشغّل وحرّك المشاهد. يحرك هذا المشاهد التي ليس لها معلومات توقيت فقط (غالبًا المستوردة)، ويُشارك تصحيحك مع من لديهم النسخة نفسها. ويساعد زر **إرسال تقرير التوقيت** المطوّر في إيجاد المشاكل.
+
+**العلامات على الملصقات:**
+- **درع ممتلئ:** للفيلم مشاهد مؤكدة، فيُعرض نظيفًا.
+- **درع باهت:** له مشاهد غير مؤكدة فقط حتى الآن.
+- **شريط الإصدار** (مثل "يصدر بعد 12 يومًا" أو "في السينما"): يظهر فقط للأعمال التي لم تصدر بعد.
+
+صفوف نوفيو كلين تظهر أولًا في الصفحة الرئيسية، ويمكن إيقاف ذلك من الإعدادات > نوفيو كلين.
+
+**العربية:** من الإعدادات > نوفيو كلين > **لغة نوفيو كلين** تصبح بطاقة المشهد والرسائل ولوحة التوقيت بالعربية.
+
+**المحررون الموثوقون:** يمنح مالك الخادم الأشخاص الموثوقين **مفتاح محرر** (الإعدادات > نوفيو كلين > مفتاح المحرر). تُطبق تأكيدات المحرر وبلاغاته وتحديداته للجميع فورًا، ويمكنه الضغط مطولًا على OK فوق ملصق فيلم واختيار **تأكيد كل المشاهد** أو **إلغاء تأكيد المشاهد**. ويمكن التراجع عن أي قرار من صفحة إدارة الخادم.
 
 ### الحقوق والجانب القانوني
 
-مبني على NuvioTV Reshaped وNuvioTV، وهو غير رسمي ولا يدعمه فريق Nuvio أو Reshaped. مرخّص بموجب GPL v3، ويستخدم واجهة TMDB دون أن تعتمده TMDB أو تصادق عليه. ويستخدم Nuvio Clean خدمة Trakt دون أن تعتمده Trakt أو تصادق عليه.
+مبني على NuvioTV Reshaped وNuvioTV ويتضمن جميع مزاياهما، وهو غير رسمي ولا يدعمه فريق Nuvio أو Reshaped. مرخّص بموجب GPL v3، ويستخدم واجهة TMDB دون أن تعتمده TMDB أو تصادق عليه. ويستخدم Nuvio Clean خدمة Trakt دون أن تعتمده Trakt أو تصادق عليه.
 
 يشغّل التطبيق المحتوى فقط من الإضافات أو المصادر التي تختارها، ولا يستضيف أي محتوى. استخدمه فقط لمشاهدة ما يحق لك مشاهدته.
 

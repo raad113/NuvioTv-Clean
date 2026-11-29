@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" font-family="Segoe UI, Roboto, Arial, sans-serif">
+  <rect width="960" height="430" rx="18" fill="#0f1420"/>
+  <text x="32" y="46" font-size="26" fill="#ffffff" font-weight="700">Mark a scene the community missed</text>
+  <!-- step 1 -->
+  <g transform="translate(32,80)">
+    <rect width="280" height="300" rx="14" fill="#182030"/>
+    <text x="20" y="40" font-size="20" fill="#ffd166" font-weight="700">1. Scene starts</text>
+    <circle cx="140" cy="130" r="46" fill="#2a3446" stroke="#ffffff" stroke-opacity="0.5"/>
+    <text x="140" y="138" text-anchor="middle" font-size="24" fill="#ffffff" font-weight="700">OK</text>
+    <text x="140" y="210" text-anchor="middle" font-size="18" fill="#ffffff">Hold OK for 1 second</text>
+    <rect x="60" y="236" width="160" height="38" rx="19" fill="#e53935" fill-opacity="0.85" stroke="#ffffff" stroke-opacity="0.35"/>
+    <circle cx="84" cy="255" r="6" fill="#ffffff"/>
+    <text x="100" y="261" font-size="15" fill="#ffffff" font-weight="700">Marking 0:07</text>
+    <text x="140" y="292" text-anchor="middle" font-size="14" fill="#ffffff" fill-opacity="0.85">Red tag: "Press OK to end"</text>
+  </g>
+  <!-- step 2 -->
+  <g transform="translate(340,80)">
+    <rect width="280" height="300" rx="14" fill="#182030"/>
+    <text x="20" y="40" font-size="20" fill="#ffd166" font-weight="700">2. Scene ends</text>
+    <circle cx="140" cy="130" r="46" fill="#2a3446" stroke="#ffffff" stroke-opacity="0.5"/>
+    <text x="140" y="138" text-anchor="middle" font-size="24" fill="#ffffff" font-weight="700">OK</text>
+    <text x="140" y="210" text-anchor="middle" font-size="18" fill="#ffffff">Press OK once</text>
+    <text x="140" y="240" text-anchor="middle" font-size="15" fill="#ffffff" fill-opacity="0.75">A short press is enough</text>
+  </g>
+  <!-- step 3 -->
+  <g transform="translate(648,80)">
+    <rect width="280" height="300" rx="14" fill="#182030"/>
+    <text x="20" y="40" font-size="20" fill="#ffd166" font-weight="700">3. Choose what it was</text>
+    <rect x="16" y="70" width="248" height="128" rx="12" fill="#202630" fill-opacity="0.6" stroke="#ffffff" stroke-opacity="0.28"/>
+    <text x="28" y="94" font-size="13" fill="#ffffff" fill-opacity="0.9" font-weight="600">What was it? (Kissing in 8 s)</text>
+    <g font-size="13" fill="#ffffff">
+      <rect x="26" y="108" width="68" height="28" rx="14" fill="#ffffff" fill-opacity="0.22" stroke="#ffffff" stroke-opacity="0.75"/><text x="60" y="127" text-anchor="middle" font-weight="700">Kissing</text>
+      <rect x="100" y="108" width="68" height="28" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.28"/><text x="134" y="127" text-anchor="middle">Nudity</text>
+      <rect x="174" y="108" width="56" height="28" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.28"/><text x="202" y="127" text-anchor="middle">Sex</text>
+      <rect x="26" y="144" width="76" height="28" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.28"/><text x="64" y="163" text-anchor="middle">Violence</text>
+      <rect x="108" y="144" width="80" height="28" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.28"/><text x="148" y="163" text-anchor="middle">Language</text>
+      <rect x="194" y="144" width="60" height="28" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.28"/><text x="224" y="163" text-anchor="middle">Cancel</text>
+    </g>
+    <text x="140" y="236" text-anchor="middle" font-size="15" fill="#ffffff" fill-opacity="0.8">Nothing chosen in 10 s?</text>
+    <text x="140" y="258" text-anchor="middle" font-size="15" fill="#ffffff" fill-opacity="0.8">It is sent as Kissing.</text>
+  </g>
+</svg>
