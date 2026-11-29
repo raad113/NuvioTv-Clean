@@ -127,8 +127,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Every build is a NIGHTLY (a GitHub pre-release): the in-app updater offers it
+          # only on the Nightly channel, and the Downloader code (releases/latest) keeps
+          # giving the stable build. Make a nightly stable with promote-stable.yml.
           gh release create "v1.0.${{ github.run_number }}" dist/*.apk \
             --target "$GITHUB_SHA" \
-            --title "NuvioTv-Clean build ${{ github.run_number }}" \
-            --notes "Automatic build of commit ${GITHUB_SHA::7}. On Android TV, install NuvioTv-Clean.apk with the Downloader app (or the arm64/arm32 file for your TV)." \
-            --latest
+            --title "Nuvio Clean nightly ${{ github.run_number }}" \
+            --notes "Nightly build of commit ${GITHUB_SHA::7}, for testing. It may have bugs. On Android TV, install NuvioTv-Clean.apk with the Downloader app (or the arm64/arm32 file for your TV), or choose the Nightly update channel in the app." \
+            --prerelease \
+            --latest=false

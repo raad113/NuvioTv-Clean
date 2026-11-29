@@ -24,7 +24,9 @@ You can also type this link into Downloader:
 https://github.com/raad113/NuvioTv-Clean/releases/latest/download/NuvioTv-Clean.apk
 ```
 
-The code always gets the newest version. After that, the app tells you when an update is available, and updates install over the old version without losing your settings.
+The code always gets the newest **stable** version. After that, the app tells you when an update is available, and updates install over the old version without losing your settings.
+
+**Stable and Nightly.** Every new build is first published as a *nightly* for testing. Once a nightly has been tested it becomes the *stable* version. The app follows Stable unless you choose **Nightly** under Settings > About > Update channel.
 
 ## How to use it
 
@@ -119,7 +121,9 @@ https://github.com/raad113/NuvioTv-Clean/releases/latest/download/NuvioTv-Clean.
 
 <div dir="rtl">
 
-الرمز يجلب دائمًا أحدث إصدار، وبعدها يخبرك التطبيق بوجود تحديث، ويُثبَّت التحديث فوق القديم دون أن تفقد إعداداتك.
+الرمز يجلب دائمًا أحدث إصدار **مستقر**، وبعدها يخبرك التطبيق بوجود تحديث، ويُثبَّت التحديث فوق القديم دون أن تفقد إعداداتك.
+
+**المستقر والتجريبي الليلي:** تُنشر كل نسخة جديدة أولًا كنسخة ليلية (Nightly) للتجربة، وبعد تجربتها تصبح هي النسخة المستقرة. يتبع التطبيق النسخ المستقرة ما لم تختر **Nightly** من الإعدادات > حول > قناة التحديث.
 
 ### طريقة الاستخدام
 

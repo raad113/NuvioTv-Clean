@@ -422,10 +422,10 @@
     <string name="about_check_updates">Check for updates</string>
     <string name="about_check_updates_subtitle">Download latest release</string>
     <string name="update_channel_stable">Stable</string>
-    <string name="update_channel_beta">Beta</string>
+    <string name="update_channel_beta">Nightly</string>
     <string name="update_channel_dialog_subtitle">Choose the type of updates you want to receive</string>
     <string name="update_channel_stable_description">Intended for everyday use.</string>
-    <string name="update_channel_beta_description">Early updates that may contain bugs, break features, or behave unexpectedly.</string>
+    <string name="update_channel_beta_description">Every new build, for testing. It may have bugs.</string>
     <string name="about_privacy_policy">Privacy Policy</string>
     <string name="about_privacy_policy_subtitle">View our privacy policy</string>
     <string name="support_nuvio_name">Support Nuvio</string>

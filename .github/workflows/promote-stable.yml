@@ -1,0 +1,49 @@
+# NuvioTv-Clean: makes a tested nightly the STABLE build.
+# Run it from the Actions tab ("Promote to stable") with the build number,
+# e.g. 70 for v1.0.70. The release stops being a pre-release and becomes
+# GitHub's "latest", so the Downloader code and the app's Stable channel get it.
+
+name: Promote to stable
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Build number to make stable (70 for v1.0.70)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark the release stable and latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          case "$BUILD" in (*[!0-9]*|"") echo "Build must be a number"; exit 1;; esac
+          gh release edit "v1.0.${BUILD}" --repo "$GITHUB_REPOSITORY" \
+            --prerelease=false --latest \
+            --title "Nuvio Clean ${BUILD} (stable)"
+          gh release view "v1.0.${BUILD}" --repo "$GITHUB_REPOSITORY" --json tagName,isPrerelease,name
+
+      - name: Newer builds stay nightlies
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,isPrerelease \
+            --jq '.[] | select(.isPrerelease | not) | .tagName' |
+          while read -r tag; do
+            n="${tag#v1.0.}"
+            case "$n" in (*[!0-9]*|"") continue;; esac
+            if [ "$n" -gt "$BUILD" ]; then
+              echo "Marking $tag as nightly"
+              gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --title "Nuvio Clean nightly $n"
+            fi
+          done
