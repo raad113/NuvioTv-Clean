@@ -99,12 +99,8 @@ internal fun UpdateChannelSettings(
                     value = UpdateChannel.BETA,
                     title = stringResource(R.string.update_channel_beta),
                     description = stringResource(R.string.update_channel_beta_description)
-                ),
-                SettingsPickerOption( // Nuvio RS hook: tester channel
-                    value = UpdateChannel.TESTER,
-                    title = stringResource(R.string.reshaped_update_channel_tester),
-                    description = stringResource(R.string.reshaped_update_channel_tester_description)
                 )
+                // NuvioTv-Clean: no "Tester" option (Nuvio Clean has only Stable and Nightly builds)
             ),
             selectedValue = state.updateChannel,
             onOptionSelected = { channel ->
