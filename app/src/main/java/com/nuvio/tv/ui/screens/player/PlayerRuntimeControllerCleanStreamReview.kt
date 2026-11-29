@@ -39,10 +39,12 @@ data class CleanStreamReviewPrompt(
     val skipped: Boolean = false,
     /** Start of the scene on this copy, for "Go back". */
     val startMs: Long = 0L,
+    /** "Don't skip" was pressed: hidden while the scene plays, asked about when it ends. */
+    val hidden: Boolean = false,
 )
 
 /** The viewer's answer on the scene card. */
-enum class CleanStreamAnswer { SKIP, CONFIRM, WRONG, NOT_A_SCENE, WRONG_TIME, GO_BACK, DISMISS }
+enum class CleanStreamAnswer { SKIP, KEEP, CONFIRM, WRONG, NOT_A_SCENE, WRONG_TIME, GO_BACK, DISMISS }
 
 /** How long "Skipped · Go back · Wrong" stays after Skip. */
 private const val AFTER_SKIP_SHOW_MS = 6_000L
@@ -83,11 +85,11 @@ internal fun PlayerRuntimeController.trackCleanStreamAsk(positionMs: Long, offse
             }
         }
         current != null && current.ask -> {
-            // An unconfirmed scene played to its end without an answer: many viewers wait
-            // to see whether anything happens, so ask "Was it right?" for a few seconds
-            if (!current.confirmed && positionMs >= current.endMs && positionMs < current.endMs + AFTER_SCENE_WINDOW_MS) {
+            // The scene played to its end (watched, not skipped): only now can the viewer
+            // judge it, so ask "Was it right?" for a few seconds
+            if (positionMs >= current.endMs && positionMs < current.endMs + AFTER_SCENE_WINDOW_MS) {
                 cleanAskDone += current.segmentId
-                showCleanStreamAfterScene(current.copy(ask = false, wrongChoice = false))
+                showCleanStreamAfterScene(current.copy(ask = false, wrongChoice = false, hidden = false))
             } else {
                 // Jumped away, or a confirmed scene is over: the card goes away
                 cleanAskDone += current.segmentId
@@ -116,9 +118,19 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
         _uiState.update { it.copy(cleanReview = prompt.copy(wrongChoice = true)) }
         return
     }
+    // "Don't skip": hide the card while the scene plays; it asks "Was it right?" when it ends
+    if (answer == CleanStreamAnswer.KEEP) {
+        _uiState.update { it.copy(cleanReview = prompt.copy(hidden = true)) }
+        return
+    }
     cleanReviewJob?.cancel()
     _uiState.update { it.copy(cleanReview = null) }
     cleanAskDone += prompt.segmentId
+    // "Right" about a scene that is already confirmed: nothing to send
+    if (answer == CleanStreamAnswer.CONFIRM && prompt.confirmed) {
+        showCleanStreamNotice(important = true, text = CleanText.t("Thanks!", "شكراً!"))
+        return
+    }
     when (answer) {
         CleanStreamAnswer.DISMISS -> return
         CleanStreamAnswer.WRONG_TIME -> {

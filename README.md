@@ -40,14 +40,12 @@ When a flagged scene comes, a small card appears in the bottom-right corner. It 
 
 ![The scene card in the bottom-right corner of the screen](assets/readme/clean-scene-card.svg)
 
-| Button | What it does |
+| While the scene plays | |
 |---|---|
-| **Skip** | Skips the scene. Nothing is sent. |
-| **✓ Right** | The scene is real: confirms it for everyone and skips it. Only on unconfirmed scenes. |
-| **✗ Wrong** | Asks what is wrong: **Not a scene** (reports it) or **Wrong time** (opens the timing panel). |
-| **✕** or **Back** | Hides the card. Nothing is sent. |
+| **Skip** | Skips it. For 6 seconds you can still press **↩ Go back** to see it, or **✗ Wrong** (not a scene, or the wrong time). |
+| **Don't skip** | Lets it play. The card hides until the scene ends. |
 
-If you let an unconfirmed scene play to the end, the card asks **"Was it right?"** for 15 seconds, so you can watch first and answer afterwards.
+When a scene you watched ends, the card asks **"Was it right?"** for 15 seconds: **✓ Right** confirms it for everyone, **✗ Wrong** asks *Not a scene* or *Wrong time* (which opens the timing panel), and **✕** or **Back** closes it. You only judge a scene after seeing it.
 
 Strong language is muted by itself, both from the skip data and from the subtitles.
 
@@ -137,14 +135,12 @@ https://github.com/raad113/NuvioTv-Clean/releases/latest/download/NuvioTv-Clean.
 
 **أثناء الفيلم:** عند مشهد مُعلَّم تظهر بطاقة صغيرة في الزاوية السفلية اليمنى، ولا تتحكم بالريموت: يبقى OK للإيقاف المؤقت والأسهم للتقديم. اضغط **للأسفل** لاستخدامها:
 
-| الزر | الوظيفة |
+| أثناء المشهد | |
 |---|---|
-| **تخطي** | يتخطى المشهد دون إرسال شيء |
-| **✓ صحيح** | المشهد حقيقي: يؤكده للجميع ويتخطاه (للمشاهد غير المؤكدة فقط) |
-| **✗ خطأ** | يسأل عن الخطأ: **ليس مشهدًا** (إبلاغ) أو **توقيت خاطئ** (يفتح لوحة التوقيت) |
-| **✕** أو **رجوع** | يخفي البطاقة دون إرسال شيء |
+| **تخطي** | يتخطاه، ولمدة 6 ثوانٍ يمكنك الضغط على **↩ رجوع للمشهد** لمشاهدته أو **✗ خطأ** (ليس مشهدًا أو التوقيت خاطئ) |
+| **لا تتخطَّ** | يتركه يُعرض، وتختفي البطاقة حتى نهاية المشهد |
 
-إذا تركت مشهدًا غير مؤكد يكتمل، تسألك البطاقة **"هل كان صحيحًا؟"** لمدة 15 ثانية، فتشاهد أولًا ثم تجيب. وتُكتم الألفاظ البذيئة تلقائيًا.
+بعد انتهاء مشهد شاهدته تسألك البطاقة **"هل كان صحيحًا؟"** لمدة 15 ثانية: **✓ صحيح** يؤكده للجميع، و**✗ خطأ** يسأل: ليس مشهدًا أو توقيت خاطئ، و**✕** أو **رجوع** يغلقها. فأنت تحكم على المشهد بعد مشاهدته فقط. وتُكتم الألفاظ البذيئة تلقائيًا.
 
 **ملفات الأطفال:** اختر **تخطٍّ تلقائي (للأطفال)** من الإعدادات > نوفيو كلين > طريقة التعامل مع المشاهد. يُتخطى عندها كل مشهد مع رسالة قصيرة فقط، دون بطاقة ودون إمكانية الرجوع إلى المشهد.
 

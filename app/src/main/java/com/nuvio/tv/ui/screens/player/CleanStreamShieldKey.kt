@@ -66,7 +66,7 @@ internal fun cleanStreamShieldKey(
     onFocusCard: () -> Boolean = { false },
 ): Boolean {
     // Down on the bare video, while a scene card shows: go to the card's buttons
-    if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && !uiState.showControls && uiState.cleanReview != null) {
+    if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && !uiState.showControls && uiState.cleanReview?.hidden == false) {
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) return onFocusCard()
         return event.action == KeyEvent.ACTION_UP
     }
@@ -338,12 +338,12 @@ internal fun CleanStreamReviewPanel(
                     GlassButton(CleanText.t("✗ Wrong", "✗ خطأ"), { onAnswer(CleanStreamAnswer.WRONG) })
                 }
                 else -> {
+                    // While it plays the viewer has not seen it yet: only skip it or not
                     GlassButton(CleanText.t("Skip", "تخطي"), { onAnswer(CleanStreamAnswer.SKIP) }, first)
-                    if (!prompt.confirmed) GlassButton(CleanText.t("✓ Right", "✓ صحيح"), { onAnswer(CleanStreamAnswer.CONFIRM) })
-                    GlassButton(CleanText.t("✗ Wrong", "✗ خطأ"), { onAnswer(CleanStreamAnswer.WRONG) })
+                    GlassButton(CleanText.t("Don't skip", "لا تتخطَّ"), { onAnswer(CleanStreamAnswer.KEEP) })
                 }
             }
-            GlassButton("✕", { onAnswer(CleanStreamAnswer.DISMISS) })
+            if (!prompt.ask || prompt.wrongChoice || prompt.skipped) GlassButton("✕", { onAnswer(CleanStreamAnswer.DISMISS) })
         }
     }
 }
