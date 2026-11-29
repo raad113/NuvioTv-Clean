@@ -421,12 +421,18 @@ object CleanStreamClient {
         up: Boolean,
         reason: String? = null,
         ref: TimingRef? = null,
+        /** Where the viewer saw the skip on the copy [ref] describes (start to end, ms). */
+        placed: Pair<Long, Long>? = null,
     ): Boolean = withContext(Dispatchers.IO) {
         val id = URLEncoder.encode(contentId, "UTF-8")
         val seg = URLEncoder.encode(segmentId, "UTF-8")
         val payload = JSONObject().put("vote", if (up) "up" else "down")
         reason?.let { payload.put("reason", it) }
-        if (up && ref != null) payload.put("ref", ref.toJson())
+        if (up && ref != null) {
+            payload.put("ref", ref.toJson())
+            // The fingerprint and the times must describe the same copy
+            placed?.let { (start, end) -> payload.put("placed", JSONObject().put("startMs", start).put("endMs", end)) }
+        }
         request("POST", "${serverUrl.trimEnd('/')}/api/vote/$id/$seg", payload.toString()) != null
     }
 

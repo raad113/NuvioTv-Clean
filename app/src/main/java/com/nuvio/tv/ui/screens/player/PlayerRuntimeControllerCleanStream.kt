@@ -435,14 +435,18 @@ internal fun PlayerRuntimeController.onCleanStreamPromptSkipped(interval: SkipIn
     if (!interval.provider.startsWith(CLEANSTREAM_PROVIDER_PREFIX)) return
     val segmentId = interval.provider.removePrefix(CLEANSTREAM_PROVIDER_PREFIX)
     val contentKey = cleanContentKey ?: return
-    val serverUrl = CleanStreamSettings.current.serverUrl
+    val config = CleanStreamSettings.current
+    val serverUrl = config.serverUrl
+    // Where it played on this copy, sent with this copy's fingerprint
+    val placed = cleanPending.firstOrNull { it.ids.contains(segmentId) }
+        ?.let { (it.startMs + config.offsetMs) to (it.endMs + config.offsetMs) }
     // Do not offer the same scene again in this session
     cleanPending = cleanPending.filterNot { it.ids.contains(segmentId) }
     recomputeMergedSkipIntervals()
     launchCleanStream("cleanstream") {
         // Our copy's fingerprint lets this skip be lined up on other copies too
         val ref = withTimeoutOrNull(15_000L) { cleanStreamLocalTimeline() }
-        CleanStreamClient.vote(serverUrl, contentKey, segmentId, up = true, ref = ref)
+        CleanStreamClient.vote(serverUrl, contentKey, segmentId, up = true, ref = ref, placed = placed)
     }
     showCleanStreamNotice("Thanks, you confirmed this scene")
 }

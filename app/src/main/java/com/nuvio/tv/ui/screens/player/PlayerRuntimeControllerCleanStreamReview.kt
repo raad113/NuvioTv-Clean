@@ -129,6 +129,10 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
     val right = answer == CleanStreamAnswer.CONFIRM
     val contentKey = cleanContentKey ?: return
     val serverUrl = CleanStreamSettings.current.serverUrl
+    // Where it played on this copy, sent with this copy's fingerprint
+    val offset = CleanStreamSettings.current.offsetMs
+    val placed = cleanPending.firstOrNull { it.ids.contains(prompt.segmentId) }
+        ?.let { (it.startMs + offset) to (it.endMs + offset) }
     // Not offered again in this playback either way
     cleanPending = cleanPending.filterNot { it.ids.contains(prompt.segmentId) }
     if (!right) cleanDisabledIds += prompt.segmentId
@@ -137,7 +141,7 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
         if (right) {
             // This copy's fingerprint lets the scene be lined up on other copies too
             val ref = withTimeoutOrNull(15_000L) { cleanStreamLocalTimeline() }
-            CleanStreamClient.vote(serverUrl, contentKey, prompt.segmentId, up = true, ref = ref)
+            CleanStreamClient.vote(serverUrl, contentKey, prompt.segmentId, up = true, ref = ref, placed = placed)
         } else {
             CleanStreamClient.vote(serverUrl, contentKey, prompt.segmentId, up = false)
         }
