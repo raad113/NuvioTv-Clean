@@ -56,13 +56,17 @@ internal fun CleanStreamTimingDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Skip timing for this film",
+                    text = com.nuvio.tv.core.cleanstream.CleanText.t("Skip timing for this film", "توقيت التخطي لهذا الفيلم"),
                     style = MaterialTheme.typography.headlineSmall,
                     color = NuvioTheme.colors.TextPrimary,
                 )
                 Text(
-                    text = "If skips start too early or too late on this version, move them. " +
-                        "The change applies straight away.",
+                    text = com.nuvio.tv.core.cleanstream.CleanText.t(
+                        "Moves the scenes that have no timing information (mostly imported ones) when they come too early or too late. " +
+                            "Scenes marked on this version are already in place. The change applies straight away.",
+                        "يحرك المشاهد التي ليس لها معلومات توقيت (غالباً المستوردة) إذا جاءت مبكرة أو متأخرة. " +
+                            "المشاهد المحددة على هذه النسخة في مكانها الصحيح. يطبق التغيير فوراً.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioTheme.colors.TextSecondary,
                     textAlign = TextAlign.Center,
@@ -79,11 +83,11 @@ internal fun CleanStreamTimingDialog(
                     Button(onClick = { onAdjust(5_000L) }) { Text("+5 s") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)) {
-                    Button(onClick = onReset) { Text("Reset") }
-                    Button(onClick = onDismiss) { Text("Done") }
+                    Button(onClick = onReset) { Text(com.nuvio.tv.core.cleanstream.CleanText.t("Reset", "إعادة ضبط")) }
+                    Button(onClick = onDismiss) { Text(com.nuvio.tv.core.cleanstream.CleanText.t("Done", "تم")) }
                 }
                 // NuvioTv-Clean: send what the app did with this film's timing, to find timing problems
-                Button(onClick = onSendReport) { Text("Send sync report") }
+                Button(onClick = onSendReport) { Text(com.nuvio.tv.core.cleanstream.CleanText.t("Send sync report", "إرسال تقرير التوقيت")) }
                 Row {
                 }
             }
@@ -93,8 +97,9 @@ internal fun CleanStreamTimingDialog(
 
 /** "Skips 6 s earlier", "Skips 2.5 s later" or "Skips as stored". */
 private fun describe(offsetMs: Long): String {
-    if (offsetMs == 0L) return "Skips as stored"
+    if (offsetMs == 0L) return com.nuvio.tv.core.cleanstream.CleanText.t("Scenes as stored", "المشاهد كما هي")
     val seconds = abs(offsetMs) / 1000.0
     val amount = if (seconds % 1.0 == 0.0) "${seconds.toLong()} s" else String.format(java.util.Locale.US, "%.1f s", seconds)
-    return if (offsetMs < 0) "Skips $amount earlier" else "Skips $amount later"
+    return if (offsetMs < 0) com.nuvio.tv.core.cleanstream.CleanText.t("Scenes $amount earlier", "تقديم المشاهد $amount")
+    else com.nuvio.tv.core.cleanstream.CleanText.t("Scenes $amount later", "تأخير المشاهد $amount")
 }

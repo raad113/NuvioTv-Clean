@@ -265,7 +265,9 @@ internal fun PlayerRuntimeController.maybeAlignCleanStreamSkips() {
                     else -> skip
                 }
             }
-            // This TV's own adjustment for the film moves everything
+            // This TV's own adjustment for the film moves the scenes without a fingerprint
+            // (those with one are already lined up with this copy)
+            if (skip.refId != null) return placed
             val manual = manualOffset ?: return placed
             return placed.copy(
                 startMs = (placed.startMs + manual).coerceAtLeast(0L),

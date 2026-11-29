@@ -583,6 +583,10 @@ class PlayerRuntimeController(
     internal var cleanContentKey: String? = null
     internal var cleanMarkStartMs: Long? = null
     internal var cleanShareJob: kotlinx.coroutines.Job? = null
+    // The scene just marked, waiting for its kind to be chosen (start, end on the reference copy)
+    internal var cleanPendingMark: Pair<Long, Long>? = null
+    // Until when an important Nuvio Clean message must not be replaced by a minor one
+    internal var cleanImportantNoticeUntil: Long = 0L
     internal var cleanSubtitleMutes: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()
     internal var cleanSubtitleSourceKey: String? = null
     // Skips as the server sent them, before lining them up with this copy of the film

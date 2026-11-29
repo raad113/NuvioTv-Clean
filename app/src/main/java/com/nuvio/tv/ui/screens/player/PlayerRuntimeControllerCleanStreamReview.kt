@@ -1,158 +1,164 @@
 package com.nuvio.tv.ui.screens.player
 
+import com.nuvio.tv.core.cleanstream.CleanSkip
 import com.nuvio.tv.core.cleanstream.CleanStreamClient
 import com.nuvio.tv.core.cleanstream.CleanStreamSettings
+import com.nuvio.tv.core.cleanstream.CleanText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
 
 /*
- * NuvioTv-Clean: "Review unconfirmed scenes" (a per-profile setting, off by default).
+ * NuvioTv-Clean: the scene card (profiles that skip with a button, i.e. adults).
  *
- * An unconfirmed scene still shows its Skip button. If the viewer lets it
- * play instead, then when it ends they are asked whether it was right:
- * "Yes, skip it for everyone" confirms it, "Not a scene" reports it.
- * Ignoring the question sends nothing.
+ * One small card in the bottom-right corner for every flagged scene, confirmed
+ * or not, so there is a single way to act on a scene:
+ *   while it plays:  Skip  /  Right (unconfirmed only)  /  Wrong  /  x
+ *   Wrong opens:     Not a scene  /  Wrong time  /  x
+ *   after it played without an answer (unconfirmed only): Right / Wrong / x
+ * The card does not take the focus, so OK still pauses and the arrows still
+ * seek; pressing Down moves the focus to the card (see cleanStreamShieldKey).
+ * Profiles that skip by themselves (children) never see the card.
  */
 
-/**
- * A question about an unconfirmed scene: [ask] while it plays ("Skip / Confirm
- * and skip / Not a scene"), otherwise after it played ("Was it marked right?").
- */
+/** The scene card's content. */
 data class CleanStreamReviewPrompt(
+    /** The scene's first server id (or its times when it has none). */
     val segmentId: String,
+    /** Short kind of scene, e.g. "Nudity". */
     val label: String,
-    val ask: Boolean = false,
+    /** True while the scene plays; false for "Was it right?" after it. */
+    val ask: Boolean = true,
+    /** End of the scene on this copy, to skip to. */
     val endMs: Long = 0L,
+    /** The scene is confirmed (no "Right" button). */
+    val confirmed: Boolean = false,
+    /** "Wrong" was pressed: show "Not a scene / Wrong time". */
+    val wrongChoice: Boolean = false,
 )
 
-/** The viewer's answer to a [CleanStreamReviewPrompt]. */
-enum class CleanStreamAnswer { SKIP, CONFIRM, NOT_A_SCENE, DISMISS }
+/** The viewer's answer on the scene card. */
+enum class CleanStreamAnswer { SKIP, CONFIRM, WRONG, NOT_A_SCENE, WRONG_TIME, DISMISS }
 
-/** Show the "unconfirmed scene" choice this long before the scene starts. */
+/** Show the card this long before the scene starts. */
 private const val ASK_LEAD_MS = 2_000L
 
 /** Ask after the scene only when playback just passed its end (not after a jump far past it). */
 private const val AFTER_SCENE_WINDOW_MS = 3_000L
+private const val AFTER_SCENE_SHOW_MS = 15_000L
 
-/**
- * Called on each progress tick on profiles with the Skip button: while an
- * unconfirmed scene plays, offer Skip / Confirm and skip / Not a scene.
- */
+private fun CleanSkip.cardId(): String = ids.firstOrNull() ?: key
+
+/** Called on each progress tick on profiles with the Skip button. */
 internal fun PlayerRuntimeController.trackCleanStreamAsk(positionMs: Long, offsetMs: Long) {
     val current = _uiState.value.cleanReview
-    val active = cleanPending.firstOrNull { p ->
-        val id = p.ids.firstOrNull()
-        id != null && p.channel != "audio" && id !in cleanAskDone && !isCleanSkipDisabled(p) &&
-            positionMs >= p.startMs + offsetMs - ASK_LEAD_MS && positionMs < p.endMs + offsetMs
-    }
+    fun playing(s: CleanSkip) = s.channel != "audio" && s.cardId() !in cleanAskDone && !isCleanSkipDisabled(s) &&
+        positionMs >= s.startMs + offsetMs - ASK_LEAD_MS && positionMs < s.endMs + offsetMs
+    val confirmed = cleanSkips.firstOrNull { playing(it) }
+    val pending = if (confirmed == null) cleanPending.firstOrNull { playing(it) } else null
+    val active = confirmed ?: pending
     when {
         active != null -> {
-            val id = active.ids.first()
-            if (current == null || current.segmentId != id) {
-                _uiState.update { it.copy(cleanReview = CleanStreamReviewPrompt(id, active.label, ask = true, endMs = active.endMs + offsetMs)) }
+            val id = active.cardId()
+            if (current == null || current.segmentId != id || !current.ask) {
+                _uiState.update {
+                    it.copy(cleanReview = CleanStreamReviewPrompt(
+                        segmentId = id,
+                        label = CleanText.kind(active.category, active.label),
+                        ask = true,
+                        endMs = active.endMs + offsetMs,
+                        confirmed = confirmed != null,
+                    ))
+                }
             }
         }
         current != null && current.ask -> {
-            // The scene played to its end without an answer: many viewers wait to see whether
-            // anything happens, so now ask "Was this scene marked right?" for a few seconds
-            if (positionMs >= current.endMs && positionMs < current.endMs + AFTER_SCENE_WINDOW_MS) {
+            // An unconfirmed scene played to its end without an answer: many viewers wait
+            // to see whether anything happens, so ask "Was it right?" for a few seconds
+            if (!current.confirmed && positionMs >= current.endMs && positionMs < current.endMs + AFTER_SCENE_WINDOW_MS) {
                 cleanAskDone += current.segmentId
-                cleanReviewed += current.segmentId
-                showCleanStreamReview(current.copy(ask = false))
+                showCleanStreamAfterScene(current.copy(ask = false, wrongChoice = false))
             } else {
-                // Jumped away from the scene: the question goes away unanswered
+                // Jumped away, or a confirmed scene is over: the card goes away
+                cleanAskDone += current.segmentId
                 _uiState.update { it.copy(cleanReview = null) }
             }
         }
     }
 }
 
-/** Ask only when most of the scene was actually watched. */
-private const val REVIEW_MIN_WATCHED_SHARE = 0.6
-
-/** Ask within this time after the scene ends (not after jumping far past it). */
-private const val REVIEW_ASK_WINDOW_MS = 5_000L
-private const val REVIEW_SHOW_MS = 15_000L
-
-/** Called on each progress tick while the setting is on. */
-internal fun PlayerRuntimeController.trackCleanStreamReview(positionMs: Long, offsetMs: Long) {
-    val last = cleanReviewLastPos
-    cleanReviewLastPos = positionMs
-    // Only normal playback counts as watching (not seeking)
-    val step = if (last != null && positionMs > last && positionMs - last <= 2_000L) positionMs - last else 0L
-    for (p in cleanPending) {
-        val id = p.ids.firstOrNull() ?: continue
-        if (id in cleanReviewed || isCleanSkipDisabled(p) || id in cleanAskAnswered) continue
-        val start = p.startMs + offsetMs
-        val end = p.endMs + offsetMs
-        if (positionMs in start until end) {
-            cleanReviewWatched[id] = (cleanReviewWatched[id] ?: 0L) + step
-        } else if (positionMs >= end && positionMs < end + REVIEW_ASK_WINDOW_MS) {
-            val watched = cleanReviewWatched[id] ?: 0L
-            if (watched >= (end - start) * REVIEW_MIN_WATCHED_SHARE && _uiState.value.cleanReview?.ask != true) {
-                cleanReviewed += id
-                showCleanStreamReview(CleanStreamReviewPrompt(id, p.label))
-            }
-        }
-    }
-}
-
-private fun PlayerRuntimeController.showCleanStreamReview(prompt: CleanStreamReviewPrompt) {
+private fun PlayerRuntimeController.showCleanStreamAfterScene(prompt: CleanStreamReviewPrompt) {
     _uiState.update { it.copy(cleanReview = prompt) }
     cleanReviewJob?.cancel()
     cleanReviewJob = launchCleanStream("cleanstream review") {
-        delay(REVIEW_SHOW_MS)
-        _uiState.update { if (it.cleanReview == prompt) it.copy(cleanReview = null) else it }
+        delay(AFTER_SCENE_SHOW_MS)
+        _uiState.update { if (it.cleanReview?.segmentId == prompt.segmentId && it.cleanReview?.ask == false) it.copy(cleanReview = null) else it }
     }
 }
 
-/** The viewer answered the question on screen. */
+/** The viewer answered on the scene card. */
 internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStreamAnswer) {
     val prompt = _uiState.value.cleanReview ?: return
+    // "Wrong": ask what was wrong, keep the card
+    if (answer == CleanStreamAnswer.WRONG) {
+        _uiState.update { it.copy(cleanReview = prompt.copy(wrongChoice = true)) }
+        return
+    }
     cleanReviewJob?.cancel()
     _uiState.update { it.copy(cleanReview = null) }
-    if (prompt.ask) cleanAskDone += prompt.segmentId
-    if (answer == CleanStreamAnswer.DISMISS) return
-    if (prompt.ask) cleanAskAnswered += prompt.segmentId
+    cleanAskDone += prompt.segmentId
+    when (answer) {
+        CleanStreamAnswer.DISMISS -> return
+        CleanStreamAnswer.WRONG_TIME -> {
+            // The scene is real but in the wrong place: move this film's timing
+            openCleanStreamTiming()
+            return
+        }
+        else -> Unit
+    }
 
-    // Skip (with or without confirming): jump to the end of the scene
+    // Skip (and Right, while the scene plays): jump to the end of the scene
     if (prompt.ask && (answer == CleanStreamAnswer.SKIP || answer == CleanStreamAnswer.CONFIRM) && !isPartyControlLocked) {
         val duration = currentPlaybackDurationMs().takeIf { it > 0 } ?: Long.MAX_VALUE
         seekPlaybackTo((prompt.endMs + 300).coerceAtMost(duration), androidx.media3.exoplayer.SeekParameters.EXACT, exact = true)
         scheduleProgressSyncAfterSeek()
     }
-    if (answer == CleanStreamAnswer.SKIP) {
-        showCleanStreamNotice("Skipped. Nothing was sent.")
-        return
-    }
+    if (answer == CleanStreamAnswer.SKIP) return
+
     val right = answer == CleanStreamAnswer.CONFIRM
     val contentKey = cleanContentKey ?: return
     val serverUrl = CleanStreamSettings.current.serverUrl
+    val all = cleanSkips + cleanPending
+    val scene = all.firstOrNull { it.cardId() == prompt.segmentId }
+    val ids = scene?.ids.orEmpty()
     // Where it played on this copy, sent with this copy's fingerprint
     val offset = CleanStreamSettings.current.offsetMs
-    val placed = cleanPending.firstOrNull { it.ids.contains(prompt.segmentId) }
-        ?.let { (it.startMs + offset) to (it.endMs + offset) }
-    // Not offered again in this playback either way
-    cleanPending = cleanPending.filterNot { it.ids.contains(prompt.segmentId) }
-    if (!right) cleanDisabledIds += prompt.segmentId
+    val placed = scene?.let { (it.startMs + offset) to (it.endMs + offset) }
+    if (right) {
+        cleanPending = cleanPending.filterNot { it.cardId() == prompt.segmentId }
+    } else {
+        // Not a scene: stop skipping it in this playback too
+        cleanDisabledIds += ids.ifEmpty { listOf(prompt.segmentId) }
+    }
     recomputeMergedSkipIntervals()
-    launchCleanStream("cleanstream review") {
-        if (right) {
-            // This copy's fingerprint lets the scene be lined up on other copies too
-            val ref = withTimeoutOrNull(15_000L) { cleanStreamLocalTimeline() }
-            CleanStreamClient.vote(serverUrl, contentKey, prompt.segmentId, up = true, ref = ref, placed = placed)
-        } else {
-            CleanStreamClient.vote(serverUrl, contentKey, prompt.segmentId, up = false)
+    if (ids.isNotEmpty()) {
+        launchCleanStream("cleanstream review") {
+            if (right) {
+                val ref = withTimeoutOrNull(15_000L) { cleanStreamLocalTimeline() }
+                ids.forEach { CleanStreamClient.vote(serverUrl, contentKey, it, up = true, ref = ref, placed = placed) }
+            } else {
+                ids.forEach { CleanStreamClient.vote(serverUrl, contentKey, it, up = false, reason = "not_a_scene") }
+            }
         }
     }
     val editor = CleanStreamSettings.current.editorKey.isNotBlank()
     showCleanStreamNotice(
-        when {
-            right && editor -> "Confirmed for everyone. Changed your mind? Use Recent decisions on the admin page."
-            right -> "Thanks, you confirmed this scene"
-            editor -> "Removed for everyone. Changed your mind? Use Recent decisions on the admin page."
-            else -> "Thanks, reported as not a scene"
-        }
+        important = true,
+        text = when {
+            right && editor -> CleanText.t("Confirmed for everyone ✓", "تم التأكيد للجميع ✓")
+            right -> CleanText.t("Thanks, you confirmed this scene", "شكراً، أكدت هذا المشهد")
+            editor -> CleanText.t("Removed for everyone. To undo: admin page, Recent decisions", "حُذف للجميع. للتراجع: صفحة الإدارة، القرارات الأخيرة")
+            else -> CleanText.t("Thanks, reported as not a scene", "شكراً، تم الإبلاغ أنه ليس مشهداً")
+        },
     )
 }

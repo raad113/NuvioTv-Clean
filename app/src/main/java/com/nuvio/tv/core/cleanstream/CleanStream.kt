@@ -73,6 +73,8 @@ data class CleanStreamConfig(
     val sendCrashReports: Boolean = false,
     /** Show the Nuvio Clean rows and collections first on Home (on by default). */
     val cleanRowsFirst: Boolean = true,
+    /** Nuvio Clean's player texts in Arabic instead of English. */
+    val arabic: Boolean = false,
 )
 
 /** Choices offered in settings, cycled by pressing the row. */
@@ -102,6 +104,8 @@ data class CleanSkip(
     val refId: String? = null,
     /** Length of that copy in milliseconds (null if unknown). */
     val durationMs: Long? = null,
+    /** The server's category: "sex", "nudity", "violence", "language"... */
+    val category: String = "",
 ) {
     val key: String get() = "$startMs-$endMs"
 }
@@ -188,6 +192,7 @@ object CleanStreamSettings {
     private const val KEY_APP_ID = "app_id"
     private const val KEY_SEND_REPORTS = "send_crash_reports"
     private const val KEY_CLEAN_ROWS_FIRST = "clean_rows_first"
+    private const val KEY_ARABIC = "clean_text_arabic"
 
     /**
      * A random ID made once for this app install, so the server can keep this
@@ -244,7 +249,13 @@ object CleanStreamSettings {
             editorKey = p.getString(KEY_EDITOR, null) ?: "",
             sendCrashReports = p.getBoolean(KEY_SEND_REPORTS, false),
             cleanRowsFirst = p.getBoolean(KEY_CLEAN_ROWS_FIRST, true),
+            arabic = p.getBoolean(KEY_ARABIC, false),
         )
+    }
+
+    fun setArabic(arabic: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_ARABIC, arabic)?.apply()
+        state.value = state.value.copy(arabic = arabic)
     }
 
     fun setCleanRowsFirst(first: Boolean) {
@@ -481,6 +492,8 @@ object CleanStreamClient {
         severity: String,
         comment: String,
         ref: TimingRef? = null,
+        /** "both" skips the scene; "audio" only mutes it (strong language). */
+        channel: String = "both",
     ): String? = withContext(Dispatchers.IO) {
         val id = URLEncoder.encode(contentId, "UTF-8")
         val payload = JSONObject()
@@ -488,7 +501,7 @@ object CleanStreamClient {
             .put("endMs", endMs)
             .put("category", category)
             .put("severity", severity)
-            .put("channel", "both")
+            .put("channel", channel)
             .put("comment", comment)
             .put("contributor", "nuviotv-clean")
             .apply { ref?.let { put("ref", it.toJson()) } }
@@ -552,6 +565,7 @@ object CleanStreamClient {
                 ids = ids,
                 refId = o.optString("refId").takeIf { it.isNotBlank() && it != "null" },
                 durationMs = o.optLong("durationMs", 0).takeIf { it > 0 },
+                category = o.optString("category"),
             )
         }
         return out.sortedBy { it.startMs }

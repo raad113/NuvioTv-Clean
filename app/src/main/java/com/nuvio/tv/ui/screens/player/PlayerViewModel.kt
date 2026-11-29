@@ -263,6 +263,7 @@ class PlayerViewModel @Inject constructor(
     /** NuvioTv-Clean: the ♥ button marks the start, then the end, of a scene to share. */
     fun onCleanStreamMark() = controller.toggleCleanStreamMark()
     fun onCleanStreamReview(answer: CleanStreamAnswer) = controller.answerCleanStreamReview(answer)
+    fun onCleanStreamMarkKind(kind: CleanStreamMarkKind?) = controller.chooseCleanStreamMark(kind)
     fun onCleanStreamTimingOpen() = controller.openCleanStreamTiming()
     fun onCleanStreamTimingAdjust(deltaMs: Long) = controller.adjustCleanStreamTiming(deltaMs)
     fun onCleanStreamTimingReset() = controller.resetCleanStreamTiming()

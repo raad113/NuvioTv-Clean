@@ -95,15 +95,34 @@ fun CleanStreamSettingsContent(
                     }
                     item(key = "cleanstream_skip_mode") {
                         SettingsActionRow(
-                            title = "How to skip (this profile)",
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("How scenes are handled (this profile)", "طريقة التعامل مع المشاهد (هذا الملف الشخصي)"),
                             subtitle = if (config.skipWithButton) {
-                                "A \"Skip\" button appears during each flagged scene, like Skip Intro. Press it to skip, or keep watching"
+                                com.nuvio.tv.core.cleanstream.CleanText.t(
+                                    "For adults: a small card shows during each flagged scene. Press Down to use it: Skip, Right or Wrong",
+                                    "للكبار: تظهر بطاقة صغيرة أثناء كل مشهد. اضغط للأسفل لاستخدامها: تخطي، صحيح أو خطأ",
+                                )
                             } else {
-                                "Flagged scenes are skipped by themselves, with a short notice"
+                                com.nuvio.tv.core.cleanstream.CleanText.t(
+                                    "For children: every flagged scene is skipped by itself, with no way to go back or report",
+                                    "للأطفال: يتم تخطي كل مشهد تلقائياً، دون إمكانية الرجوع أو الإبلاغ",
+                                )
                             },
-                            value = if (config.skipWithButton) "Show a Skip button" else "Skip automatically",
+                            value = if (config.skipWithButton) com.nuvio.tv.core.cleanstream.CleanText.t("Ask me (adults)", "اسألني (للكبار)")
+                            else com.nuvio.tv.core.cleanstream.CleanText.t("Skip by itself (children)", "تخطٍ تلقائي (للأطفال)"),
                             onClick = { CleanStreamSettings.setSkipWithButton(!config.skipWithButton) },
                             enabled = config.enabled,
+                            modifier = Modifier
+                        )
+                    }
+                    item(key = "cleanstream_language") {
+                        SettingsActionRow(
+                            title = "Nuvio Clean language / لغة نوفيو كلين",
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                "Language of the scene card, messages and timing panel while watching",
+                                "لغة بطاقة المشهد والرسائل ولوحة التوقيت أثناء المشاهدة",
+                            ),
+                            value = if (config.arabic) "العربية" else "English",
+                            onClick = { CleanStreamSettings.setArabic(!config.arabic) },
                             modifier = Modifier
                         )
                     }
@@ -117,20 +136,6 @@ fun CleanStreamSettingsContent(
                             },
                             value = if (config.cleanRowsFirst) "On" else "Off",
                             onClick = { CleanStreamSettings.setCleanRowsFirst(!config.cleanRowsFirst) },
-                            modifier = Modifier
-                        )
-                    }
-                    item(key = "cleanstream_review") {
-                        SettingsActionRow(
-                            title = "Review unconfirmed scenes (this profile)",
-                            subtitle = if (config.reviewScenes) {
-                                "Unconfirmed scenes still show a Skip button. If you let one play, you are asked when it ends whether it was right, to confirm or remove it for everyone. For adults only"
-                            } else {
-                                "For adults who want to help: watch scenes others marked and say whether they were right. Off: they are offered as a Skip button"
-                            },
-                            value = if (config.reviewScenes) "On" else "Off",
-                            onClick = { CleanStreamSettings.setReviewScenes(!config.reviewScenes) },
-                            enabled = config.enabled,
                             modifier = Modifier
                         )
                     }

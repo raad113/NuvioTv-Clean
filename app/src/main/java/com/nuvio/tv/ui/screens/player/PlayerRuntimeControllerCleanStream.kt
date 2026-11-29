@@ -48,7 +48,7 @@ private const val CLEAN_SEEK_GUARD_MS = 1_500L
 /** Stop this long before the end of a scene: we land just after its end anyway. */
 private const val CLEAN_END_MARGIN_MS = 300L
 
-private const val CLEAN_NOTICE_MS = 3_000L
+private const val CLEAN_NOTICE_MS = 5_000L
 private const val CLEAN_START_NOTICE_MS = 6_000L
 
 /** Extra quiet time around a subtitle line that contains strong language. */
@@ -136,14 +136,22 @@ internal fun PlayerRuntimeController.fetchCleanStreamSkips(id: String?, season: 
             // with a hint on how to mark a scene that was missed (hold OK on any remote)
             if (cleanStartNoticeKey != contentKey) {
                 cleanStartNoticeKey = contentKey
-                showCleanStreamNotice(durationMs = CLEAN_START_NOTICE_MS, text =
-                run {
-                    val total = skips.size + result.pending.size
-                    val unconfirmed = if (result.pending.isEmpty()) "" else " (${result.pending.size} unconfirmed)"
-                    if (total > 0) "Nuvio Clean: $total scene${if (total == 1) "" else "s"} flagged$unconfirmed · Hold OK to mark a missed scene"
-                    else "Nuvio Clean: hold OK to mark a scene to skip"
-                }
-                )
+                val total = skips.size + result.pending.size
+                val buttons = CleanStreamSettings.current.skipWithButton
+                showCleanStreamNotice(durationMs = CLEAN_START_NOTICE_MS, important = true, text = when {
+                    total > 0 && buttons -> com.nuvio.tv.core.cleanstream.CleanText.t(
+                        "Nuvio Clean · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} · ▼ to answer a scene · Hold OK to mark one",
+                        "نوفيو كلين · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} · ▼ للرد على مشهد · اضغط مطولاً على OK لتحديد مشهد",
+                    )
+                    total > 0 -> com.nuvio.tv.core.cleanstream.CleanText.t(
+                        "Nuvio Clean · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} will be skipped",
+                        "نوفيو كلين · سيتم تخطي ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)}",
+                    )
+                    else -> com.nuvio.tv.core.cleanstream.CleanText.t(
+                        "Nuvio Clean · Hold OK to mark a scene",
+                        "نوفيو كلين · اضغط مطولاً على OK لتحديد مشهد",
+                    )
+                })
             }
         }
     }
@@ -190,7 +198,6 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
         return
     }
     if (config.skipWithButton) trackCleanStreamAsk(positionMs, config.offsetMs)
-    if (config.reviewScenes) trackCleanStreamReview(positionMs, config.offsetMs)
     // Timing adjustment and safety margin from settings
     val startShift = config.offsetMs - config.marginMs
     val endShift = config.offsetMs + config.marginMs
@@ -227,12 +234,15 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
         // With audio passed straight to a soundbar/receiver the app cannot change the volume
         if (!isUsingMpvEngine() && isAudioOutputBypassing && !cleanPassthroughNoticeShown) {
             cleanPassthroughNoticeShown = true
-            showCleanStreamNotice("Muting doesn't work while audio is passed through to your sound system. Turn off passthrough in audio settings to use it.")
+            showCleanStreamNotice(important = true, text = com.nuvio.tv.core.cleanstream.CleanText.t(
+                "Muting doesn't work while audio is passed through to your sound system. Turn off passthrough in audio settings to use it.",
+                "الكتم لا يعمل أثناء تمرير الصوت إلى نظام الصوت. أوقف التمرير (Passthrough) من إعدادات الصوت.",
+            ))
         }
         setCleanStreamMuted(true)
         cleanMutedKey = muteKey
         // Subtitle mutes are short and frequent, so they stay silent
-        if (muteTarget !== subtitleMute) showCleanStreamNotice("Muted: ${muteTarget.label}")
+        if (muteTarget !== subtitleMute) showCleanStreamNotice(com.nuvio.tv.core.cleanstream.CleanText.t("Muted: language", "كتم: ألفاظ"))
     }
 
     if (active == null || active.channel == "audio") return
@@ -249,9 +259,8 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     val target = (active.endMs + endShift + 50).coerceIn(0L, duration)
     seekPlaybackTo(target, SeekParameters.EXACT, exact = true)
     scheduleProgressSyncAfterSeek()
-    val seconds = ((active.endMs - active.startMs) / 1000).coerceAtLeast(1)
-    showCleanStreamNotice("Skipped ${seconds}s: ${active.label}")
-    offerCleanStreamUndo(active, target)
+    // Profiles that skip by themselves are for children: no "Go back", nothing to report
+    showCleanStreamNotice(com.nuvio.tv.core.cleanstream.CleanText.t("Skipped a scene", "تم تخطي مشهد"))
 }
 
 /**
@@ -362,7 +371,15 @@ private fun PlayerRuntimeController.setCleanStreamMuted(muted: Boolean) {
 }
 
 /** Reuses the small "Source: ..." pill that the player already shows. */
-internal fun PlayerRuntimeController.showCleanStreamNotice(text: String, durationMs: Long = CLEAN_NOTICE_MS) {
+internal fun PlayerRuntimeController.showCleanStreamNotice(
+    text: String,
+    durationMs: Long = CLEAN_NOTICE_MS,
+    /** Important messages (results, warnings) are not replaced by minor ones while showing. */
+    important: Boolean = false,
+) {
+    val now = SystemClock.elapsedRealtime()
+    if (!important && now < cleanImportantNoticeUntil) return
+    if (important) cleanImportantNoticeUntil = now + durationMs
     hideStreamSourceIndicatorJob?.cancel()
     _uiState.update { it.copy(showStreamSourceIndicator = true, streamSourceIndicatorText = text) }
     hideStreamSourceIndicatorJob = launchCleanStream("cleanstream") {
@@ -392,17 +409,8 @@ private fun PlayerRuntimeController.cleanStreamPendingIntervalsUnsafe(): List<Sk
     val config = CleanStreamSettings.current
     if (!config.enabled) return emptyList()
     // Confirmed scenes as a "Skip <scene>" button, for profiles that prefer to press it
-    val buttons = if (config.skipWithButton) {
-        cleanSkips.filter { it.channel != "audio" && !isCleanSkipDisabled(it) }.map { skip ->
-            SkipInterval(
-                // Shown a little before the scene, in case this copy's timing is slightly off
-                startTime = (skip.startMs + config.offsetMs - config.marginMs - CLEAN_BUTTON_LEAD_MS).coerceAtLeast(0L) / 1000.0,
-                endTime = (skip.endMs + config.offsetMs + config.marginMs) / 1000.0,
-                type = CLEANSTREAM_BUTTON_TYPE_PREFIX + skip.label,
-                provider = CLEANSTREAM_BUTTON_PROVIDER_PREFIX + skip.key,
-            )
-        }
-    } else emptyList()
+    // Every scene is now handled by the scene card (see trackCleanStreamAsk)
+    val buttons = emptyList<SkipInterval>()
     // Unconfirmed scenes get a "Skip (unconfirmed)" button only on profiles that skip
     // with a button; other profiles skip them by themselves
     // (now asked with the Skip / Confirm / Not a scene panel, see trackCleanStreamAsk)
@@ -473,8 +481,9 @@ internal fun PlayerRuntimeController.toggleCleanStreamMark() {
         if (job.isActive) {
             job.cancel()
             cleanShareJob = null
+            cleanPendingMark = null
             _uiState.update { it.copy(cleanShareEndsAt = null) }
-            showCleanStreamNotice("Cancelled. Nothing was shared.")
+            showCleanStreamNotice(important = true, text = com.nuvio.tv.core.cleanstream.CleanText.t("Cancelled. Nothing was shared.", "أُلغي. لم يُرسل شيء."))
             return
         }
     }
@@ -485,44 +494,73 @@ internal fun PlayerRuntimeController.toggleCleanStreamMark() {
     if (start == null) {
         cleanMarkStartMs = position
         _uiState.update { it.copy(cleanStreamMarking = true, cleanStreamMarkStartMs = position) }
-        showCleanStreamNotice("Scene start marked. When it ends, press OK (or the shield).")
+        showCleanStreamNotice(important = true, text = com.nuvio.tv.core.cleanstream.CleanText.t("Scene start marked. When it ends, press OK.", "تم تحديد بداية المشهد. عند نهايته اضغط OK."))
         return
     }
 
     cleanMarkStartMs = null
     _uiState.update { it.copy(cleanStreamMarking = false, cleanStreamMarkStartMs = null) }
     if (position - start < 1_000L) {
-        showCleanStreamNotice("Too short, nothing saved. Hold OK (or press the shield) at the start and again at the end.")
+        showCleanStreamNotice(important = true, text = com.nuvio.tv.core.cleanstream.CleanText.t("Too short, nothing saved.", "قصير جداً، لم يُحفظ شيء."))
         return
     }
 
-    val severity = config.quickSeverity
     // Store times as they are in the reference copy (remove the local timing adjustment)
     val startMs = (start - config.offsetMs).coerceAtLeast(0L)
     val endMs = (position - config.offsetMs).coerceAtLeast(startMs + 1_000L)
-    // A glass note counts down the seconds left to cancel (see CleanStreamShareCountdown)
+    // Ask what kind of scene it was; "Kissing" is sent if nothing is chosen in time
+    cleanPendingMark = startMs to endMs
     _uiState.update { it.copy(cleanShareEndsAt = SystemClock.elapsedRealtime() + CLEAN_SHARE_DELAY_MS) }
     cleanShareJob = launchCleanStream("cleanstream") {
         delay(CLEAN_SHARE_DELAY_MS)
-        _uiState.update { it.copy(cleanShareEndsAt = null) }
+        cleanShareJob = null
+        chooseCleanStreamMark(CleanStreamMarkKind.KISSING)
+    }
+}
+
+/** The kinds of scene a viewer can mark, as stored on the server. */
+enum class CleanStreamMarkKind(val category: String, val severity: String, val comment: String, val channel: String) {
+    KISSING("sex", "low", "Kissing (marked on TV)", "both"),
+    NUDITY("nudity", "medium", "Nudity (marked on TV)", "both"),
+    SEX("sex", "high", "Sexual scene (marked on TV)", "both"),
+    VIOLENCE("violence", "medium", "Violence (marked on TV)", "both"),
+    LANGUAGE("language", "medium", "Strong language (marked on TV)", "audio"),
+}
+
+/** The viewer chose what the marked scene was ([kind]), or cancelled (null). */
+internal fun PlayerRuntimeController.chooseCleanStreamMark(kind: CleanStreamMarkKind?) {
+    val mark = cleanPendingMark ?: return
+    cleanPendingMark = null
+    cleanShareJob?.let { if (it.isActive) it.cancel() }
+    cleanShareJob = null
+    _uiState.update { it.copy(cleanShareEndsAt = null) }
+    if (kind == null) {
+        showCleanStreamNotice(important = true, text = com.nuvio.tv.core.cleanstream.CleanText.t("Cancelled. Nothing was shared.", "أُلغي. لم يُرسل شيء."))
+        return
+    }
+    val contentKey = cleanContentKey ?: return
+    val config = CleanStreamSettings.current
+    launchCleanStream("cleanstream") {
         // This copy's fingerprint, so other copies of the film can line the scene up
         val ref = withTimeoutOrNull(15_000L) { cleanStreamLocalTimeline() }
         val status = CleanStreamClient.contribute(
             serverUrl = config.serverUrl,
             contentId = contentKey,
-            startMs = startMs,
-            endMs = endMs,
-            category = "sex",
-            severity = severity,
-            comment = "Kissing / sexual scene (marked on TV)",
+            startMs = mark.first,
+            endMs = mark.second,
+            category = kind.category,
+            severity = kind.severity,
+            comment = kind.comment,
             ref = ref,
+            channel = kind.channel,
         )
         showCleanStreamNotice(
-            when (status) {
-                null -> "Could not share the scene. Check the internet connection."
-                "approved" -> "Shared ✓ It now applies for everyone. Thank you!"
-                else -> "Shared ✓ It applies for you now, and for everyone once confirmed."
-            }
+            important = true,
+            text = when (status) {
+                null -> com.nuvio.tv.core.cleanstream.CleanText.t("Could not share the scene. Check the internet connection.", "تعذر إرسال المشهد. تحقق من الاتصال بالإنترنت.")
+                "approved" -> com.nuvio.tv.core.cleanstream.CleanText.t("Shared ✓ It now applies for everyone. Thank you!", "تم الإرسال ✓ يطبق الآن للجميع. شكراً!")
+                else -> com.nuvio.tv.core.cleanstream.CleanText.t("Shared ✓ It applies for you now, and for everyone once confirmed.", "تم الإرسال ✓ يطبق لك الآن، وللجميع بعد التأكيد.")
+            },
         )
         // Reload so the new skip applies straight away for this viewer
         cleanSkipsKey = null

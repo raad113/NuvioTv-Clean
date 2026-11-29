@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.nuvio.tv.core.cleanstream.CleanText
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.graphics.Color
@@ -61,7 +62,14 @@ internal fun cleanStreamShieldKey(
     uiState: PlayerUiState,
     hold: CleanOkHold,
     viewModel: PlayerViewModel,
+    /** Moves the focus to the scene card; true when there is one to focus. */
+    onFocusCard: () -> Boolean = { false },
 ): Boolean {
+    // Down on the bare video, while a scene card shows: go to the card's buttons
+    if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && !uiState.showControls && uiState.cleanReview != null) {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) return onFocusCard()
+        return event.action == KeyEvent.ACTION_UP
+    }
     when (event.keyCode) {
         KeyEvent.KEYCODE_PROG_RED, KeyEvent.KEYCODE_BOOKMARK, KeyEvent.KEYCODE_S -> {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) viewModel.onCleanStreamMark()
@@ -163,34 +171,55 @@ private fun GlassButton(
     }
 }
 
-/** Glass note while a marked scene waits to be shared: seconds left, and how to cancel. */
+/**
+ * After a scene was marked: "What was it?" with the kinds and Cancel. Kissing
+ * is sent if nothing is chosen before the countdown ends. Takes the focus,
+ * since the viewer has just pressed OK.
+ */
 @Composable
-internal fun CleanStreamShareCountdown(endsAt: Long?, modifier: Modifier = Modifier) {
+internal fun CleanStreamMarkChoicePanel(
+    endsAt: Long?,
+    onChoose: (CleanStreamMarkKind?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     if (endsAt == null) return
     var now by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    val firstFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(endsAt) {
+        runCatching { firstFocus.requestFocus() }
         while (now < endsAt) {
-            kotlinx.coroutines.delay(200)
+            kotlinx.coroutines.delay(250)
             now = android.os.SystemClock.elapsedRealtime()
         }
     }
     val seconds = ((endsAt - now + 999) / 1000).coerceAtLeast(0)
-    val shape = RoundedCornerShape(50)
-    Row(
+    val shape = RoundedCornerShape(14.dp)
+    androidx.compose.foundation.layout.Column(
         modifier = modifier
+            .widthIn(max = 520.dp)
             .glassPanel(shape)
-            .padding(horizontal = 18.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .closeOnBack { onChoose(null) },
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        androidx.tv.material3.Icon(
-            imageVector = androidx.compose.material.icons.Icons.Filled.Shield,
-            contentDescription = null,
-            tint = Color.White.copy(alpha = 0.8f),
-            modifier = Modifier.size(18.dp),
+        Text(
+            text = CleanText.t("What was it?  (sent as Kissing in $seconds s)", "ما نوع المشهد؟  (يرسل كتقبيل خلال $seconds ث)"),
+            color = Color.White.copy(alpha = 0.9f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            style = GlassTextStyle,
         )
-        Text(text = "Sharing in $seconds s", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, style = GlassTextStyle)
-        Text(text = "Hold OK to cancel", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, style = GlassTextStyle)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GlassButton(CleanText.t("Kissing", "تقبيل"), { onChoose(CleanStreamMarkKind.KISSING) }, Modifier.focusRequester(firstFocus))
+            GlassButton(CleanText.t("Nudity", "عري"), { onChoose(CleanStreamMarkKind.NUDITY) })
+            GlassButton(CleanText.t("Sex", "جنس"), { onChoose(CleanStreamMarkKind.SEX) })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GlassButton(CleanText.t("Violence", "عنف"), { onChoose(CleanStreamMarkKind.VIOLENCE) })
+            GlassButton(CleanText.t("Language", "ألفاظ"), { onChoose(CleanStreamMarkKind.LANGUAGE) })
+            GlassButton(CleanText.t("Cancel", "إلغاء"), { onChoose(null) })
+        }
     }
 }
 
@@ -230,13 +259,13 @@ internal fun CleanStreamMarkingTag(
     ) {
         Box(modifier = Modifier.size(10.dp).graphicsLayer { alpha = pulse }.background(Color.White, CircleShape))
         Text(
-            text = "Marking  %d:%02d".format(seconds / 60, seconds % 60),
+            text = CleanText.t("Marking", "جاري التحديد") + "  %d:%02d".format(seconds / 60, seconds % 60),
             color = Color.White,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = "Press OK to end",
+            text = CleanText.t("Press OK to end", "اضغط OK للإنهاء"),
             color = Color.White.copy(alpha = 0.85f),
             fontSize = 13.sp,
         )
@@ -244,22 +273,31 @@ internal fun CleanStreamMarkingTag(
 }
 
 /**
- * A small question about an unconfirmed scene, in the bottom-right corner:
- * while it plays "Skip / Confirm / Not a scene / x"; after it played (when not
- * answered) "Yes / Not a scene / x". x and Back close it without answering.
+ * The scene card, in the bottom-right corner. It does not take the focus by
+ * itself (Down moves the focus to it, see cleanStreamShieldKey); [focusRequester]
+ * is its first button. x and Back close it without answering.
  */
 @Composable
 internal fun CleanStreamReviewPanel(
     prompt: CleanStreamReviewPrompt,
     onAnswer: (CleanStreamAnswer) -> Unit,
+    focusRequester: androidx.compose.ui.focus.FocusRequester,
     modifier: Modifier = Modifier,
 ) {
-    val firstFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-    androidx.compose.runtime.LaunchedEffect(prompt.segmentId, prompt.ask) { runCatching { firstFocus.requestFocus() } }
+    // After "Wrong", the focus moves to the new first button
+    androidx.compose.runtime.LaunchedEffect(prompt.segmentId, prompt.wrongChoice) {
+        if (prompt.wrongChoice) runCatching { focusRequester.requestFocus() }
+    }
     val shape = RoundedCornerShape(14.dp)
+    val state = when {
+        prompt.wrongChoice -> CleanText.t("What is wrong?", "ما الخطأ؟")
+        !prompt.ask -> CleanText.t("Was it right?", "هل كان صحيحاً؟")
+        prompt.confirmed -> CleanText.t("confirmed", "مؤكد")
+        else -> CleanText.t("unconfirmed", "غير مؤكد")
+    }
     androidx.compose.foundation.layout.Column(
         modifier = modifier
-            .widthIn(max = 420.dp)
+            .widthIn(max = 460.dp)
             .glassPanel(shape)
             .padding(horizontal = 12.dp, vertical = 9.dp)
             .closeOnBack { onAnswer(CleanStreamAnswer.DISMISS) },
@@ -273,7 +311,7 @@ internal fun CleanStreamReviewPanel(
                 modifier = Modifier.size(13.dp),
             )
             Text(
-                text = if (prompt.ask) "Unconfirmed: ${prompt.label}" else "Was it right? ${prompt.label}",
+                text = "${prompt.label} · $state",
                 color = Color.White.copy(alpha = 0.9f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -283,13 +321,22 @@ internal fun CleanStreamReviewPanel(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (prompt.ask) {
-                GlassButton("Skip", { onAnswer(CleanStreamAnswer.SKIP) }, Modifier.focusRequester(firstFocus))
-                GlassButton("Confirm", { onAnswer(CleanStreamAnswer.CONFIRM) })
-            } else {
-                GlassButton("Yes", { onAnswer(CleanStreamAnswer.CONFIRM) }, Modifier.focusRequester(firstFocus))
+            val first = Modifier.focusRequester(focusRequester)
+            when {
+                prompt.wrongChoice -> {
+                    GlassButton(CleanText.t("Not a scene", "ليس مشهداً"), { onAnswer(CleanStreamAnswer.NOT_A_SCENE) }, first)
+                    GlassButton(CleanText.t("Wrong time", "توقيت خاطئ"), { onAnswer(CleanStreamAnswer.WRONG_TIME) })
+                }
+                !prompt.ask -> {
+                    GlassButton(CleanText.t("✓ Right", "✓ صحيح"), { onAnswer(CleanStreamAnswer.CONFIRM) }, first)
+                    GlassButton(CleanText.t("✗ Wrong", "✗ خطأ"), { onAnswer(CleanStreamAnswer.WRONG) })
+                }
+                else -> {
+                    GlassButton(CleanText.t("Skip", "تخطي"), { onAnswer(CleanStreamAnswer.SKIP) }, first)
+                    if (!prompt.confirmed) GlassButton(CleanText.t("✓ Right", "✓ صحيح"), { onAnswer(CleanStreamAnswer.CONFIRM) })
+                    GlassButton(CleanText.t("✗ Wrong", "✗ خطأ"), { onAnswer(CleanStreamAnswer.WRONG) })
+                }
             }
-            GlassButton("Not a scene", { onAnswer(CleanStreamAnswer.NOT_A_SCENE) })
             GlassButton("✕", { onAnswer(CleanStreamAnswer.DISMISS) })
         }
     }

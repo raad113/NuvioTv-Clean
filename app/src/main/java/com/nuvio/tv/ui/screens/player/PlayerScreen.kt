@@ -250,6 +250,10 @@ fun PlayerScreen(
     val containerFocusRequester = remember { FocusRequester() }
     // NuvioTv-Clean: whether OK is held down for the shield shortcut (see cleanStreamShieldKey)
     val cleanOkHold = remember { CleanOkHold() }
+    // NuvioTv-Clean: the scene card's first button, and whether the card (or the
+    // "What was it?" choice) has the focus, so the player leaves keys to it
+    val cleanCardFocus = remember { FocusRequester() }
+    var cleanCardHasFocus by remember { mutableStateOf(false) }
     val liveTvPlayer = com.nuvio.tv.ui.reshaped.livetv.rememberLiveTvPlayer(viewModel.controller, containerFocusRequester) // Nuvio RS hook: Live TV
     val playPauseFocusRequester = remember { FocusRequester() }
     val progressBarFocusRequester = remember { FocusRequester() }
@@ -859,7 +863,7 @@ fun PlayerScreen(
                         uiState.showSubtitleStylePanel || uiState.showSpeedDialog ||
                         uiState.showSubtitleDelayOverlay || uiState.showSubtitleTimingDialog ||
                         uiState.showMoreDialog ||
-                        uiState.cleanReview != null || // NuvioTv-Clean: "Was this scene right?"
+                        cleanCardHasFocus || // NuvioTv-Clean: the scene card or the "What was it?" choice
                         shouldConfirmNextEpisodeOnEnd ||
                         uiState.postPlayMode is PostPlayMode.StillWatching ||
                         postPlayRecommendationState.isVisible ||
@@ -868,7 +872,8 @@ fun PlayerScreen(
                 if (panelOrDialogOpen) return@onKeyEvent false
 
                 // NuvioTv-Clean: shield shortcut (hold OK; red, Bookmark or S key), see cleanStreamShieldKey
-                if (cleanStreamShieldKey(keyEvent.nativeKeyEvent, uiState, cleanOkHold, viewModel)) return@onKeyEvent true
+                if (cleanStreamShieldKey(keyEvent.nativeKeyEvent, uiState, cleanOkHold, viewModel,
+                        onFocusCard = { runCatching { cleanCardFocus.requestFocus() }.isSuccess })) return@onKeyEvent true
 
                 if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_UP) {
                     when (keyEvent.nativeKeyEvent.keyCode) {
@@ -1723,35 +1728,45 @@ fun PlayerScreen(
 
         // NuvioTv-Clean: questions about an unconfirmed scene (while it plays, or after it played).
         // When the panel goes away by itself (scene over), give focus back to the player.
-        val cleanPanelShown = uiState.cleanReview != null
+        val cleanPanelShown = uiState.cleanReview != null || uiState.cleanShareEndsAt != null
         var cleanPanelWasShown by remember { mutableStateOf(false) }
         LaunchedEffect(cleanPanelShown) {
-            if (!cleanPanelShown && cleanPanelWasShown) runCatching { containerFocusRequester.requestFocus() }
+            if (!cleanPanelShown) {
+                if (cleanPanelWasShown && cleanCardHasFocus) runCatching { containerFocusRequester.requestFocus() }
+                cleanCardHasFocus = false
+            }
             cleanPanelWasShown = cleanPanelShown
         }
-        uiState.cleanReview?.let { review ->
-            CleanStreamReviewPanel(
-                prompt = review,
-                onAnswer = { answer ->
-                    viewModel.onCleanStreamReview(answer)
+        // Small, in the bottom-right corner, clear of the subtitles in the middle
+        val cleanCardPlace = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(end = 32.dp, bottom = 40.dp)
+            .zIndex(6f)
+            .onFocusChanged { cleanCardHasFocus = it.hasFocus }
+        if (uiState.cleanShareEndsAt != null) {
+            // "What was it?" right after a scene was marked (takes the focus)
+            CleanStreamMarkChoicePanel(
+                endsAt = uiState.cleanShareEndsAt,
+                onChoose = { kind ->
+                    viewModel.onCleanStreamMarkKind(kind)
                     runCatching { containerFocusRequester.requestFocus() }
                 },
-                // Small, in the bottom-right corner, clear of the subtitles in the middle
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 32.dp, bottom = 40.dp)
-                    .zIndex(6f)
+                modifier = cleanCardPlace,
             )
+        } else {
+            uiState.cleanReview?.let { review ->
+                CleanStreamReviewPanel(
+                    prompt = review,
+                    focusRequester = cleanCardFocus,
+                    onAnswer = { answer ->
+                        viewModel.onCleanStreamReview(answer)
+                        // "Wrong" keeps the card open with its two choices
+                        if (answer != CleanStreamAnswer.WRONG) runCatching { containerFocusRequester.requestFocus() }
+                    },
+                    modifier = cleanCardPlace,
+                )
+            }
         }
-
-        // NuvioTv-Clean: glass countdown while a marked scene can still be cancelled
-        CleanStreamShareCountdown(
-            endsAt = uiState.cleanShareEndsAt,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 32.dp, end = 40.dp)
-                .zIndex(5f)
-        )
 
         // NuvioTv-Clean: red tag while a scene is being marked, until its end is marked
         CleanStreamMarkingTag(
