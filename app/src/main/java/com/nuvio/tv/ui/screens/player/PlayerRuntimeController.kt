@@ -590,6 +590,10 @@ class PlayerRuntimeController(
     internal val cleanAiMuteSeen: MutableSet<String> = mutableSetOf()
     internal var cleanAiMuteStream: String? = null
     internal var cleanAiMutePolledAt: Long = 0L
+    // Playback health for the sync report: loading pauses so far
+    internal var cleanBufferingSince: Long = 0L
+    internal var cleanBufferingCount: Int = 0
+    internal var cleanBufferingTotalMs: Long = 0L
     // Subtitle language check: the shown "Arabic" subtitle must be in Arabic script
     internal var subLangGuardKey: String? = null
     internal var subLangGuardDone: Boolean = false

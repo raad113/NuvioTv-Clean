@@ -44,6 +44,7 @@ internal fun PlayerRuntimeController.sendCleanStreamSyncReport() {
         appendLine("Selected add-on subtitle: ${selected?.let { "${it.lang} (${it.id.take(24)})" } ?: "none (built-in or off)"}")
         appendLine("Subtitle delay: ${state.subtitleDelayMs} ms  Sync: ${selected?.url?.let { cleanSubtitleSync(it)?.first } ?: "none"}")
         appendLine("Add-on subtitles: ${state.addonSubtitles.joinToString { it.lang }.take(300)}")
+        appendLine(cleanStreamHealthLine())
         appendLine("Local fingerprint: ${cleanLocalRef?.let { "${it.kind}, ${it.cues.size} lines" } ?: "none"}")
         appendLine("Skips: ${cleanSkipsRaw.size} confirmed, ${cleanPendingRaw.size} unconfirmed, anchors ${cleanAnchors.size}, corrections ${cleanCorrections.size}")
         appendLine("Mutes ready: ${cleanSubtitleMutes.size}  AI mutes (heard): ${cleanAiMutes.size}  Words heard: ${runCatching { com.nuvio.tv.ui.screens.player.audiosync.AudioSyncFallback.heardWords(this@sendCleanStreamSyncReport).size }.getOrDefault(0)}  Mute setting: ${config.subtitleMuteEnabled}  Skip button: ${config.skipWithButton}")
