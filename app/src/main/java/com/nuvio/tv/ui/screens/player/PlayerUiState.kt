@@ -214,6 +214,10 @@ data class PlayerUiState(
     val cleanStreamMarkStartMs: Long? = null,
     /** When a just-marked scene will be shared (elapsedRealtime), while it can still be cancelled. */
     val cleanShareEndsAt: Long? = null,
+    /** Playback resumed from here (ms, null if only a percentage is known): offer "Start over". */
+    val cleanResumeOffer: Long? = null,
+    /** The resume offer is showing. */
+    val cleanResumeOfferShown: Boolean = false,
     /** "Was this scene right?" after an unconfirmed scene played (review setting), or null. */
     val cleanReview: CleanStreamReviewPrompt? = null,
     // NuvioTv-Clean: the "Skip timing for this film" panel

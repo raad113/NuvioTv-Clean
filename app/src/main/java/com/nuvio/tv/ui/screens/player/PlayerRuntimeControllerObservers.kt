@@ -556,6 +556,7 @@ internal fun PlayerRuntimeController.loadSavedProgressFor(season: Int?, episode:
 
             if (saved.isInProgress()) {
                 pendingResumeProgress = saved
+                offerCleanStreamStartOver(saved) // NuvioTv-Clean: "Resumed from 12:34 · Continue / Start over"
                 if (isUsingMpvEngine()) {
                     _uiState.update { it.copy(pendingSeekPosition = null) }
                     mpvView?.let { view ->

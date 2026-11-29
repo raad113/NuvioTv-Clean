@@ -264,6 +264,7 @@ class PlayerViewModel @Inject constructor(
     fun onCleanStreamMark() = controller.toggleCleanStreamMark()
     fun onCleanStreamReview(answer: CleanStreamAnswer) = controller.answerCleanStreamReview(answer)
     fun onCleanStreamMarkKind(kind: CleanStreamMarkKind?) = controller.chooseCleanStreamMark(kind)
+    fun onCleanStreamStartOver(startOver: Boolean) = controller.answerCleanStreamStartOver(startOver)
     fun onCleanStreamTimingOpen() = controller.openCleanStreamTiming()
     fun onCleanStreamTimingAdjust(deltaMs: Long) = controller.adjustCleanStreamTiming(deltaMs)
     fun onCleanStreamTimingReset() = controller.resetCleanStreamTiming()

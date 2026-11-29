@@ -585,6 +585,8 @@ class PlayerRuntimeController(
     internal var cleanShareJob: kotlinx.coroutines.Job? = null
     // The scene just marked, waiting for its kind to be chosen (start, end on the reference copy)
     internal var cleanPendingMark: Pair<Long, Long>? = null
+    // "Resumed from ... · Continue / Start over" (hides by itself after a few seconds)
+    internal var cleanResumeOfferJob: kotlinx.coroutines.Job? = null
     // Until when an important Nuvio Clean message must not be replaced by a minor one
     internal var cleanImportantNoticeUntil: Long = 0L
     internal var cleanSubtitleMutes: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()

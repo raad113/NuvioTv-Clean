@@ -223,6 +223,46 @@ internal fun CleanStreamMarkChoicePanel(
     }
 }
 
+/** "Resumed from 12:34" with Continue (selected) and Start over. */
+@Composable
+internal fun CleanStreamResumePanel(
+    positionMs: Long?,
+    onAnswer: (startOver: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val firstFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(50)
+        runCatching { firstFocus.requestFocus() }
+    }
+    val shape = RoundedCornerShape(14.dp)
+    val time = positionMs?.let { ms ->
+        val s = ms / 1000
+        if (s >= 3600) "%d:%02d:%02d".format(s / 3600, (s / 60) % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+    }
+    androidx.compose.foundation.layout.Column(
+        modifier = modifier
+            .widthIn(max = 420.dp)
+            .glassPanel(shape)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .closeOnBack { onAnswer(false) },
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Text(
+            text = if (time != null) CleanText.t("Resumed from $time", "استئناف من $time") else CleanText.t("Resumed where you left off", "استئناف من حيث توقفت"),
+            color = Color.White.copy(alpha = 0.9f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            style = GlassTextStyle,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GlassButton(CleanText.t("▶ Continue", "▶ متابعة"), { onAnswer(false) }, Modifier.focusRequester(firstFocus))
+            GlassButton(CleanText.t("⟲ Start over", "⟲ من البداية"), { onAnswer(true) })
+        }
+    }
+}
+
 /** Red glass "Marking" tag with the scene's length so far, shown until the end is marked. */
 @Composable
 internal fun CleanStreamMarkingTag(
