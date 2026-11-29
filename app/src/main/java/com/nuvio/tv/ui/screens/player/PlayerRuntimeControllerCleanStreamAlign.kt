@@ -188,6 +188,8 @@ internal fun PlayerRuntimeController.maybeAlignCleanStreamSkips() {
             CleanStreamClient.fetchRef(serverUrl, c.refId)?.let { c to it }
         }
         var matchedCorrection: Long? = null
+        // How each skip without a fingerprint was placed, for the sync report
+        val placedHow = java.util.concurrent.ConcurrentHashMap<String, String>()
 
         // Skips without a fingerprint quote their dialogue: find those lines in the English
         // subtitle, then follow the subtitle to this copy (as the swear-word muting does)
@@ -223,6 +225,7 @@ internal fun PlayerRuntimeController.maybeAlignCleanStreamSkips() {
             val map = toViewer ?: return null
             val start = map(skip.startMs) ?: return null
             val end = (map(skip.endMs) ?: (start + (skip.endMs - skip.startMs))).coerceAtLeast(start + 500)
+            placedHow[skip.key] = "by dialogue"
             return skip.copy(startMs = start, endMs = end)
         }
 
@@ -237,6 +240,7 @@ internal fun PlayerRuntimeController.maybeAlignCleanStreamSkips() {
                 val transform = if (copy.cues == local.cues) CleanStreamAligner.Transform(1.0, 0L)
                 else CleanStreamAligner.transformAt(local, copy, shiftedStart) ?: continue
                 matchedCorrection = correction.offsetMs
+                placedHow[skip.key] = "by shared timing correction ${if (correction.offsetMs > 0) "+" else ""}${correction.offsetMs / 100 / 10.0} s"
                 val start = transform.map(shiftedStart)
                 val end = transform.map(skip.endMs + correction.offsetMs).coerceAtLeast(start + 500)
                 return skip.copy(startMs = start, endMs = end)
@@ -276,7 +280,7 @@ internal fun PlayerRuntimeController.maybeAlignCleanStreamSkips() {
             val how = when {
                 r.refId != null && refs[r.refId] == null -> "fingerprint not downloaded"
                 r.refId != null -> "by fingerprint"
-                else -> "no fingerprint"
+                else -> placedHow[r.key] ?: if (a2.startMs != r.startMs) "no fingerprint, by frame rate" else "no fingerprint, not moved"
             }
             cleanDiag("  ${r.label}: ${formatDiagTime(r.startMs)} -> ${formatDiagTime(a2.startMs)} (moved ${(a2.startMs - r.startMs) / 100 / 10.0} s, $how)")
         }
@@ -406,8 +410,11 @@ internal fun PlayerRuntimeController.resetCleanStreamTiming() {
 internal fun PlayerRuntimeController.closeCleanStreamTiming() {
     _uiState.update { it.copy(cleanTimingPanelVisible = false) }
     val contentKey = cleanContentKey ?: return
-    val value = CleanStreamSettings.titleOffset(contentKey)
-    if (value == null || value == cleanTimingAtOpen) return
+    val stored = CleanStreamSettings.titleOffset(contentKey)
+    // Reset while a shared correction was in use: send 0, which takes back this TV's
+    // shared correction (and, with an editor key, the shared one for this copy)
+    val value = stored ?: if (cleanTimingAtOpen != null && cleanTimingAtOpen != 0L) 0L else return
+    if (value == cleanTimingAtOpen) return
     val serverUrl = CleanStreamSettings.current.serverUrl
     launchCleanStream("cleanstream align") {
         val ref = withTimeoutOrNull(15_000L) { cleanStreamLocalTimeline() }
