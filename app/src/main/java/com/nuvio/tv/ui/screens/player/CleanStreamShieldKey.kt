@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -120,32 +121,27 @@ private val MarkingRed = Color(0xFFE53935)
 
 /** A dark glass card for panels over the video. */
 private fun Modifier.glassPanel(shape: androidx.compose.ui.graphics.Shape): Modifier = this
-    .shadow(10.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
     .background(
-        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x732A313A), Color(0x59161A20))),
+        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x59202630), Color(0x40101418))),
         shape,
     )
     .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f))), shape)
 
-/** A pill-shaped glass button; [tint] colours the glass (white for a neutral one). */
+/**
+ * A small pill-shaped glass button: almost clear, a thin light edge, and only a
+ * little brighter (no colour) when focused, so it never distracts from the film.
+ */
 @Composable
 private fun GlassButton(
     text: String,
     onClick: () -> Unit,
-    tint: Color,
     modifier: Modifier = Modifier,
 ) {
     var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    val scale by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.06f else 1f, label = "glassScale")
     val shape = RoundedCornerShape(50)
-    // Clear glass: mostly see-through, a little brighter when focused
-    val top = tint.copy(alpha = if (focused) 0.30f else 0.12f)
-    val bottom = tint.copy(alpha = if (focused) 0.14f else 0.04f)
     Box(
         modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .then(if (focused) Modifier.shadow(18.dp, shape, ambientColor = tint, spotColor = tint) else Modifier)
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bottom)), shape)
+            .background(Color.White.copy(alpha = if (focused) 0.22f else 0.06f), shape)
             .border(if (focused) 1.5.dp else 1.dp, if (focused) GlassEdgeFocused else GlassEdge, shape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(
@@ -153,23 +149,15 @@ private fun GlassButton(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 22.dp, vertical = 11.dp),
+            .padding(horizontal = 12.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // A thin highlight along the top edge, as light on glass
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(horizontal = 10.dp)
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(Color.White.copy(alpha = if (focused) 0.6f else 0.3f))
-        )
         Text(
             text = text,
-            color = Color.White,
-            fontSize = 15.sp,
-            fontWeight = if (focused) FontWeight.Bold else FontWeight.SemiBold,
+            color = Color.White.copy(alpha = if (focused) 1f else 0.85f),
+            fontSize = 12.sp,
+            fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
             style = GlassTextStyle,
         )
     }
@@ -198,7 +186,7 @@ internal fun CleanStreamShareCountdown(endsAt: Long?, modifier: Modifier = Modif
         androidx.tv.material3.Icon(
             imageVector = androidx.compose.material.icons.Icons.Filled.Shield,
             contentDescription = null,
-            tint = Mint,
+            tint = Color.White.copy(alpha = 0.8f),
             modifier = Modifier.size(18.dp),
         )
         Text(text = "Sharing in $seconds s", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, style = GlassTextStyle)
@@ -256,9 +244,9 @@ internal fun CleanStreamMarkingTag(
 }
 
 /**
- * Questions about an unconfirmed scene on dark glass with glass buttons:
- * while it plays, "Skip / Confirm & skip / Not a scene"; after it played (review
- * setting), "Yes, skip it for everyone / Not a scene". Back closes it.
+ * A small question about an unconfirmed scene, in the bottom-right corner:
+ * while it plays "Skip / Confirm / Not a scene / x"; after it played (when not
+ * answered) "Yes / Not a scene / x". x and Back close it without answering.
  */
 @Composable
 internal fun CleanStreamReviewPanel(
@@ -268,56 +256,41 @@ internal fun CleanStreamReviewPanel(
 ) {
     val firstFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(prompt.segmentId, prompt.ask) { runCatching { firstFocus.requestFocus() } }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(14.dp)
     androidx.compose.foundation.layout.Column(
         modifier = modifier
+            .widthIn(max = 420.dp)
             .glassPanel(shape)
-            .padding(horizontal = 22.dp, vertical = 18.dp)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
             .closeOnBack { onAnswer(CleanStreamAnswer.DISMISS) },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             androidx.tv.material3.Icon(
                 imageVector = androidx.compose.material.icons.Icons.Filled.Shield,
                 contentDescription = null,
-                tint = Mint,
-                modifier = Modifier.size(20.dp),
+                tint = Color.White.copy(alpha = 0.8f),
+                modifier = Modifier.size(13.dp),
             )
             Text(
-                text = if (prompt.ask) "Unconfirmed scene: ${prompt.label}" else "Was this scene marked right?",
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
+                text = if (prompt.ask) "Unconfirmed: ${prompt.label}" else "Was it right? ${prompt.label}",
+                color = Color.White.copy(alpha = 0.9f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                style = GlassTextStyle,
             )
         }
-        Text(
-            text = if (prompt.ask) "Someone marked this scene. Skip it, confirm it, or say it is not a scene."
-            else "Marked as: ${prompt.label}",
-            color = Color.White.copy(alpha = 0.75f),
-            fontSize = 14.sp,
-        )
-        Row(
-            modifier = Modifier.padding(top = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (prompt.ask) {
-                GlassButton(
-                    text = "⏭  Skip",
-                    onClick = { onAnswer(CleanStreamAnswer.SKIP) },
-                    tint = Color.White,
-                    modifier = Modifier.focusRequester(firstFocus),
-                )
-                GlassButton(text = "✓  Confirm & skip", onClick = { onAnswer(CleanStreamAnswer.CONFIRM) }, tint = Mint)
-                GlassButton(text = "✗  Not a scene", onClick = { onAnswer(CleanStreamAnswer.NOT_A_SCENE) }, tint = Color(0xFFFF6B6B))
+                GlassButton("Skip", { onAnswer(CleanStreamAnswer.SKIP) }, Modifier.focusRequester(firstFocus))
+                GlassButton("Confirm", { onAnswer(CleanStreamAnswer.CONFIRM) })
             } else {
-                GlassButton(
-                    text = "✓  Yes, skip it for everyone",
-                    onClick = { onAnswer(CleanStreamAnswer.CONFIRM) },
-                    tint = Mint,
-                    modifier = Modifier.focusRequester(firstFocus),
-                )
-                GlassButton(text = "✗  Not a scene", onClick = { onAnswer(CleanStreamAnswer.NOT_A_SCENE) }, tint = Color(0xFFFF6B6B))
+                GlassButton("Yes", { onAnswer(CleanStreamAnswer.CONFIRM) }, Modifier.focusRequester(firstFocus))
             }
+            GlassButton("Not a scene", { onAnswer(CleanStreamAnswer.NOT_A_SCENE) })
+            GlassButton("✕", { onAnswer(CleanStreamAnswer.DISMISS) })
         }
     }
 }

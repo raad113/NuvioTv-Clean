@@ -204,8 +204,8 @@ fun SkipIntroButton(
             // NuvioTv-Clean: its buttons are glass (translucent, light edge, mint when focused)
             colors = if (isCleanStreamInterval) CardDefaults.colors(
                 // Clear glass: the picture shows through; focused it brightens a little with a mint tint
-                containerColor = Color.White.copy(alpha = 0.10f),
-                focusedContainerColor = Color(0xFF3EE0A8).copy(alpha = 0.22f),
+                containerColor = Color.White.copy(alpha = 0.06f),
+                focusedContainerColor = Color.White.copy(alpha = 0.20f),
             ) else CardDefaults.colors(
                 containerColor = NuvioPrimitives.neutral875.copy(alpha = 0.85f),
                 focusedContainerColor = NuvioTheme.colors.Secondary
@@ -220,9 +220,7 @@ fun SkipIntroButton(
                     shape = RoundedCornerShape(50),
                 ),
             ) else CardDefaults.border(),
-            glow = if (isCleanStreamInterval) CardDefaults.glow(
-                focusedGlow = androidx.tv.material3.Glow(elevationColor = Color(0xFF3EE0A8), elevation = 12.dp),
-            ) else CardDefaults.glow(),
+            glow = CardDefaults.glow(),
             shape = CardDefaults.shape(shape = if (isCleanStreamInterval) RoundedCornerShape(50) else RoundedCornerShape(NuvioTheme.radii.md))
         ) {
             androidx.compose.foundation.layout.Column(

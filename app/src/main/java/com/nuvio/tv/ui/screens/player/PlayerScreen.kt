@@ -1736,9 +1736,10 @@ fun PlayerScreen(
                     viewModel.onCleanStreamReview(answer)
                     runCatching { containerFocusRequester.requestFocus() }
                 },
+                // Small, in the bottom-right corner, clear of the subtitles in the middle
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 48.dp, bottom = 120.dp)
+                    .padding(end = 32.dp, bottom = 40.dp)
                     .zIndex(6f)
             )
         }
