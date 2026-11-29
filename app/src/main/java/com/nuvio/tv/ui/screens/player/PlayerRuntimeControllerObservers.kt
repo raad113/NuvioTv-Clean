@@ -606,6 +606,7 @@ internal suspend fun PlayerRuntimeController.loadSavedProgressSuspend(season: In
     progress?.let { saved ->
         if (saved.isInProgress()) {
             pendingResumeProgress = saved
+            offerCleanStreamStartOver(saved) // NuvioTv-Clean: "Resumed from 12:34 · Continue / Start over"
             Log.d(
                 PlayerRuntimeController.TAG,
                 "loadSavedProgressSuspend: set pendingResumeProgress " +
