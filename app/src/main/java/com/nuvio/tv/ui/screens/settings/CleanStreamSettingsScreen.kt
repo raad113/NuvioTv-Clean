@@ -139,16 +139,7 @@ fun CleanStreamSettingsContent(
                             modifier = Modifier
                         )
                     }
-                    item(key = "cleanstream_server") {
-                        SettingsActionRow(
-                            title = "CleanStream server",
-                            subtitle = "Where skip data is loaded from. Use your own server to share skips with family and friends",
-                            value = config.serverUrl.removePrefix("https://").removePrefix("http://"),
-                            onClick = { showServerDialog = true },
-                            enabled = config.enabled,
-                            modifier = Modifier
-                        )
-                    }
+                    // The server row is hidden: users don't need to see or change the server address
                     item(key = "cleanstream_editor_key") {
                         SettingsActionRow(
                             title = "Editor key",

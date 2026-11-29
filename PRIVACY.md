@@ -6,7 +6,7 @@ Nuvio Clean is a free, non-commercial, unofficial Android TV app based on the op
 
 ## Scene skipping (the Nuvio Clean server)
 
-Skip data comes from a CleanStream server run for this project (by default `familyskips.duckdns.org`; you can change it in Settings > Nuvio Clean).
+Skip data comes from the CleanStream server run for this project.
 
 **When you watch something**, the app asks the server for the skips of that title. The request contains the title's IMDb or TMDB id and your filter settings. To show poster tags, it also sends the ids of the titles on screen.
 
