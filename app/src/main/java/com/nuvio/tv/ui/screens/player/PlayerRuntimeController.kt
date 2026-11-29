@@ -605,6 +605,8 @@ class PlayerRuntimeController(
     // Timing corrections for skips without a fingerprint, and the one that matched this copy
     internal var cleanCorrections: List<com.nuvio.tv.core.cleanstream.TimingCorrection> = emptyList()
     internal var cleanMatchedCorrectionMs: Long? = null
+    // Typical automatic shift of the scenes without a fingerprint on this copy (see maybeAlignCleanStreamSkips)
+    @Volatile internal var cleanAutoShiftMs: Long? = null
     // Dialogue quoted by skips without a fingerprint, and the English subtitle lines matched against it
     // The title the start-of-playback notice was last shown for
     internal var cleanStartNoticeKey: String? = null

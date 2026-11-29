@@ -168,7 +168,8 @@ internal fun PlayerRuntimeController.maybeAlignCleanStreamSkips() {
         val selected = state.selectedAddonSubtitle
         // Lining up by dialogue needs this copy's timing only when the English subtitle is not the one shown
         val anchorsNeedLocal = english != null && english.url != selected?.url
-        val needsLocal = manualOffset == null &&
+        // (also with this TV's own adjustment: it is added on top of the automatic placement)
+        val needsLocal =
             (all.any { it.refId != null } || (all.any { it.refId == null } && (cleanCorrections.isNotEmpty() || anchorsNeedLocal)))
         val local = if (!needsLocal) null else {
             // Let the video buffer first, unless a scene comes very early in the film
@@ -190,10 +191,11 @@ internal fun PlayerRuntimeController.maybeAlignCleanStreamSkips() {
         var matchedCorrection: Long? = null
         // How each skip without a fingerprint was placed, for the sync report
         val placedHow = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val autoShifts = mutableListOf<Long>()
 
         // Skips without a fingerprint quote their dialogue: find those lines in the English
         // subtitle, then follow the subtitle to this copy (as the swear-word muting does)
-        val toViewer: ((Long) -> Long?)? = if (english == null || manualOffset != null || all.none { it.refId == null }) null else {
+        val toViewer: ((Long) -> Long?)? = if (english == null || all.none { it.refId == null }) null else {
             if (cleanAnchorCuesKey != english.url) {
                 cleanAnchorCues = SubtitleProfanity.loadCues(english.url, english.headers)
                 cleanAnchorCuesKey = english.url
@@ -255,19 +257,20 @@ internal fun PlayerRuntimeController.maybeAlignCleanStreamSkips() {
                 if (skip.refId == null) byDialogue(skip)?.let { return@withContext it }
                 val transform = (if (local != null && ref != null) CleanStreamAligner.transformAt(local, ref, skip.startMs) else null)
                     ?: CleanStreamAligner.frameRateTransform(duration, ref?.durationMs ?: skip.durationMs)
+                if (transform != null && skip.refId == null) placedHow[skip.key] = "by frame rate"
                 when {
                     transform != null -> skip.copy(
                         startMs = transform.map(skip.startMs),
                         endMs = transform.map(skip.endMs).coerceAtLeast(transform.map(skip.startMs) + 500),
                     )
-                    // This TV's own adjustment wins over corrections shared by others
-                    skip.refId == null && manualOffset == null -> corrected(skip) ?: skip
+                    skip.refId == null -> corrected(skip) ?: skip
                     else -> skip
                 }
             }
-            // This TV's own adjustment for the film moves the scenes without a fingerprint
-            // (those with one are already lined up with this copy)
+            // This TV's own adjustment is a fine-tune on top of the automatic placement (by
+            // dialogue, shared correction or frame rate), for scenes without a fingerprint
             if (skip.refId != null) return placed
+            synchronized(autoShifts) { autoShifts += placed.startMs - skip.startMs }
             val manual = manualOffset ?: return placed
             return placed.copy(
                 startMs = (placed.startMs + manual).coerceAtLeast(0L),
@@ -277,12 +280,16 @@ internal fun PlayerRuntimeController.maybeAlignCleanStreamSkips() {
 
         val aligned = raw.map { line(it) }
         val alignedPending = pendingRaw.map { line(it) }
+        // Typical automatic shift of the scenes without a fingerprint, so a shared timing
+        // fix can include it (shared corrections count from the stored times)
+        cleanAutoShiftMs = synchronized(autoShifts) { autoShifts.sorted().getOrNull(autoShifts.size / 2) }
         cleanDiag("Align: this copy ${local?.let { "${it.kind}, ${it.cues.size} lines" } ?: "no fingerprint"}, ${refs.size} marked-copy fingerprints, manual adjustment ${manualOffset ?: "none"}")
         (raw + pendingRaw).zip(aligned + alignedPending).take(40).forEach { (r, a2) ->
             val how = when {
                 r.refId != null && refs[r.refId] == null -> "fingerprint not downloaded"
                 r.refId != null -> "by fingerprint"
-                else -> placedHow[r.key] ?: if (a2.startMs != r.startMs) "no fingerprint, by frame rate" else "no fingerprint, not moved"
+                else -> (placedHow[r.key] ?: "no fingerprint, not moved automatically") +
+                    (manualOffset?.let { " + your adjustment ${if (it > 0) "+" else ""}${it / 100 / 10.0} s" } ?: "")
             }
             cleanDiag("  ${r.label}: ${formatDiagTime(r.startMs)} -> ${formatDiagTime(a2.startMs)} (moved ${(a2.startMs - r.startMs) / 100 / 10.0} s, $how)")
         }
@@ -383,7 +390,8 @@ internal fun PlayerRuntimeController.openCleanStreamTiming() {
         showCleanStreamNotice("Skip timing is not available for this video")
         return
     }
-    val start = CleanStreamSettings.titleOffset(contentKey) ?: cleanMatchedCorrectionMs ?: 0L
+    // This TV's fine-tune on top of the automatic placement (0 when none)
+    val start = CleanStreamSettings.titleOffset(contentKey) ?: 0L
     cleanTimingAtOpen = start
     _uiState.update { it.copy(cleanTimingPanelVisible = true, cleanTimingOffsetMs = start) }
 }
@@ -401,7 +409,7 @@ internal fun PlayerRuntimeController.adjustCleanStreamTiming(deltaMs: Long) {
 internal fun PlayerRuntimeController.resetCleanStreamTiming() {
     val contentKey = cleanContentKey ?: return
     CleanStreamSettings.setTitleOffset(contentKey, null)
-    _uiState.update { it.copy(cleanTimingOffsetMs = cleanMatchedCorrectionMs ?: 0L) }
+    _uiState.update { it.copy(cleanTimingOffsetMs = 0L) }
     maybeAlignCleanStreamSkips()
 }
 
@@ -412,11 +420,10 @@ internal fun PlayerRuntimeController.resetCleanStreamTiming() {
 internal fun PlayerRuntimeController.closeCleanStreamTiming() {
     _uiState.update { it.copy(cleanTimingPanelVisible = false) }
     val contentKey = cleanContentKey ?: return
-    val stored = CleanStreamSettings.titleOffset(contentKey)
-    // Reset while a shared correction was in use: send 0, which takes back this TV's
-    // shared correction (and, with an editor key, the shared one for this copy)
-    val value = stored ?: if (cleanTimingAtOpen != null && cleanTimingAtOpen != 0L) 0L else return
-    if (value == cleanTimingAtOpen) return
+    val stored = CleanStreamSettings.titleOffset(contentKey) ?: 0L
+    if (stored == (cleanTimingAtOpen ?: 0L)) return
+    // Shared corrections count from the stored times: send the automatic shift plus this TV's fine-tune
+    val value = stored + (cleanAutoShiftMs ?: 0L)
     val serverUrl = CleanStreamSettings.current.serverUrl
     launchCleanStream("cleanstream align") {
         val ref = withTimeoutOrNull(15_000L) { cleanStreamLocalTimeline() }
