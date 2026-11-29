@@ -8,7 +8,7 @@
     <circle cx="75" cy="110" r="26" fill="#3d4a60" stroke="#ffd166" stroke-width="3"/>
     <text x="75" y="117" text-anchor="middle" font-size="18" fill="#ffffff" font-weight="700">OK</text>
     <text x="75" y="70" text-anchor="middle" font-size="16" fill="#ffffff">▲</text>
-    <text x="75" y="160" text-anchor="middle" font-size="16" fill="#ffd166">▼</text>
+    <text x="75" y="160" text-anchor="middle" font-size="16" fill="#ffffff">▼</text>
     <text x="30" y="116" text-anchor="middle" font-size="16" fill="#ffffff">◀</text>
     <text x="120" y="116" text-anchor="middle" font-size="16" fill="#ffffff">▶</text>
     <circle cx="45" cy="215" r="18" fill="#2e3849" stroke="#ffd166" stroke-width="2"/>
@@ -19,9 +19,9 @@
   <g font-size="19" fill="#ffffff">
     <text x="280" y="120"><tspan fill="#ffd166" font-weight="700">Hold OK</tspan>   start marking a scene (video only, controls hidden)</text>
     <text x="280" y="170"><tspan fill="#ffd166" font-weight="700">Press OK</tspan>   end the mark  ·  otherwise play / pause as usual</text>
-    <text x="280" y="220"><tspan fill="#ffd166" font-weight="700">▼ Down</tspan>   move to the scene card while it shows</text>
-    <text x="280" y="270"><tspan fill="#ffd166" font-weight="700">◀ ▶</tspan>   seek  ·  on the card: move between its buttons</text>
-    <text x="280" y="320"><tspan fill="#ffd166" font-weight="700">↩ Back</tspan>   close the card without answering</text>
+    <text x="280" y="220"><tspan fill="#ffd166" font-weight="700">OK on the card</tspan>   press the selected button</text>
+    <text x="280" y="270"><tspan fill="#ffd166" font-weight="700">◀ ▶</tspan>   seek  ·  while the card shows: move between its buttons</text>
+    <text x="280" y="320"><tspan fill="#ffd166" font-weight="700">↩ Back</tspan>   close the card and give the remote back to the film</text>
   </g>
   <text x="280" y="364" font-size="15" fill="#ffffff" fill-opacity="0.7">Works with Google TV, Mi Box, Fire TV and TV-maker remotes.</text><text x="280" y="386" font-size="15" fill="#ffffff" fill-opacity="0.7">The red, Bookmark or S key also marks a scene, where your remote has one.</text>
 </svg>

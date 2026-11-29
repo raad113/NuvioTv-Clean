@@ -140,8 +140,8 @@ internal fun PlayerRuntimeController.fetchCleanStreamSkips(id: String?, season: 
                 val buttons = CleanStreamSettings.current.skipWithButton
                 showCleanStreamNotice(durationMs = CLEAN_START_NOTICE_MS, important = true, text = when {
                     total > 0 && buttons -> com.nuvio.tv.core.cleanstream.CleanText.t(
-                        "Nuvio Clean · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} · ▼ to answer a scene · Hold OK to mark one",
-                        "نوفيو كلين · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} · ▼ للرد على مشهد · اضغط مطولاً على OK لتحديد مشهد",
+                        "Nuvio Clean · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} · Hold OK to mark a missed scene",
+                        "نوفيو كلين · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} · اضغط مطولاً على OK لتحديد مشهد فات",
                     )
                     total > 0 -> com.nuvio.tv.core.cleanstream.CleanText.t(
                         "Nuvio Clean · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} will be skipped",

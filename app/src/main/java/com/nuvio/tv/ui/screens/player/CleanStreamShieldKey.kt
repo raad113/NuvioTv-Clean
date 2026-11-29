@@ -273,9 +273,8 @@ internal fun CleanStreamMarkingTag(
 }
 
 /**
- * The scene card, in the bottom-right corner. It does not take the focus by
- * itself (Down moves the focus to it, see cleanStreamShieldKey); [focusRequester]
- * is its first button. x and Back close it without answering.
+ * The scene card, in the bottom-right corner. Its first button ([focusRequester])
+ * is selected as soon as it shows; x and Back close it without answering.
  */
 @Composable
 internal fun CleanStreamReviewPanel(
@@ -285,9 +284,11 @@ internal fun CleanStreamReviewPanel(
     modifier: Modifier = Modifier,
 ) {
     // After "Wrong", the focus moves to the new first button
-    // After "Wrong" or "Skip" the buttons change: the focus moves to the new first button
-    androidx.compose.runtime.LaunchedEffect(prompt.segmentId, prompt.wrongChoice, prompt.skipped) {
-        if (prompt.wrongChoice || prompt.skipped) runCatching { focusRequester.requestFocus() }
+    // Selected as soon as it shows (and again when its buttons change), so left and
+    // right move between its buttons instead of seeking; Back gives the remote back
+    androidx.compose.runtime.LaunchedEffect(prompt.segmentId, prompt.ask, prompt.wrongChoice, prompt.skipped) {
+        kotlinx.coroutines.delay(50) // let the buttons appear first
+        runCatching { focusRequester.requestFocus() }
     }
     val shape = RoundedCornerShape(14.dp)
     val state = when {

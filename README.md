@@ -36,7 +36,7 @@ Any TV remote works. You only need OK, the arrows and Back.
 
 ### During a film
 
-When a flagged scene comes, a small card appears in the bottom-right corner. It does not take over the remote: OK still pauses and the arrows still seek. Press **Down** to use the card:
+When a flagged scene comes, a small card appears in the bottom-right corner with its first button selected. Left and right move between its buttons, OK presses one, and **Back** closes the card and gives the remote back to the film:
 
 ![The scene card in the bottom-right corner of the screen](assets/readme/clean-scene-card.svg)
 
@@ -129,11 +129,10 @@ https://github.com/raad113/NuvioTv-Clean/releases/latest/download/NuvioTv-Clean.
 |---|---|
 | الضغط مطولًا على **OK** | بدء تحديد مشهد (أثناء الفيديو والأزرار مخفية) |
 | الضغط على **OK** | إنهاء التحديد، وإلا فهو تشغيل وإيقاف مؤقت كالمعتاد |
-| **▼ للأسفل** | الانتقال إلى بطاقة المشهد عند ظهورها |
-| **◀ ▶** | التقديم والتأخير، وعلى البطاقة التنقل بين أزرارها |
+| **◀ ▶** | التقديم والتأخير، وعند ظهور البطاقة التنقل بين أزرارها |
 | **رجوع** | إغلاق البطاقة دون إرسال شيء |
 
-**أثناء الفيلم:** عند مشهد مُعلَّم تظهر بطاقة صغيرة في الزاوية السفلية اليمنى، ولا تتحكم بالريموت: يبقى OK للإيقاف المؤقت والأسهم للتقديم. اضغط **للأسفل** لاستخدامها:
+**أثناء الفيلم:** عند مشهد مُعلَّم تظهر بطاقة صغيرة في الزاوية السفلية اليمنى وزرها الأول محدد. اليمين واليسار للتنقل بين أزرارها، وOK للضغط، و**رجوع** يغلقها ويعيد الريموت للفيلم:
 
 | أثناء المشهد | |
 |---|---|

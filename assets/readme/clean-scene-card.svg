@@ -25,8 +25,8 @@
   <g font-size="17" fill="#ffd166">
     <path d="M745 380 L745 312" stroke="#ffd166" stroke-width="2" fill="none"/>
     <text x="745" y="272" text-anchor="middle">Small card, bottom-right corner</text>
-    <text x="745" y="296" text-anchor="middle" font-size="15" fill="#ffffff" fill-opacity="0.85">Press ▼ (Down) to use it</text>
+    <text x="745" y="296" text-anchor="middle" font-size="15" fill="#ffffff" fill-opacity="0.85">First button already selected</text>
   </g>
   <text x="32" y="48" font-size="26" fill="#ffffff" font-weight="700">While a flagged scene plays</text>
-  <text x="32" y="80" font-size="17" fill="#ffffff" fill-opacity="0.8">OK still pauses and the arrows still seek. The card never takes over the remote.</text>
+  <text x="32" y="80" font-size="17" fill="#ffffff" fill-opacity="0.8">The card is selected: ◀ ▶ move between its buttons, OK presses one, Back closes it.</text>
 </svg>
