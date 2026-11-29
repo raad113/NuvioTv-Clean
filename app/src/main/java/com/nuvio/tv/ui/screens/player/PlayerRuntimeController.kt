@@ -585,6 +585,13 @@ class PlayerRuntimeController(
     internal var cleanShareJob: kotlinx.coroutines.Job? = null
     // The scene just marked, waiting for its kind to be chosen (start, end on the reference copy)
     internal var cleanPendingMark: Pair<Long, Long>? = null
+    // Subtitle language check: the shown "Arabic" subtitle must be in Arabic script
+    internal var subLangGuardKey: String? = null
+    internal var subLangGuardDone: Boolean = false
+    internal val subLangGuardTried: MutableSet<String> = mutableSetOf()
+    internal var subLangGuardArabic: Int = 0
+    internal var subLangGuardLatin: Int = 0
+    internal var subLangGuardVersion: Long = -1L
     // "Resumed from ... · Continue / Start over" (hides by itself after a few seconds)
     internal var cleanResumeOfferJob: kotlinx.coroutines.Job? = null
     // Until when an important Nuvio Clean message must not be replaced by a minor one

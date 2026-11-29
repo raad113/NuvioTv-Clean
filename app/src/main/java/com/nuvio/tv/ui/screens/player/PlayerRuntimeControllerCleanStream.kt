@@ -190,6 +190,8 @@ internal fun PlayerRuntimeController.applyCleanStreamSkips(positionMs: Long) {
 }
 
 private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long) {
+    // Make sure an "Arabic" subtitle really is Arabic (works whatever Nuvio Clean's settings)
+    checkShownSubtitleLanguage()
     val config = CleanStreamSettings.current
     refreshCleanStreamSubtitleMutes(config)
     maybeAlignCleanStreamSkips()
