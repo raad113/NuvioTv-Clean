@@ -142,7 +142,7 @@ internal fun PlayerRuntimeController.maybeAlignCleanStreamSkips() {
     val manualOffset = cleanContentKey?.let { CleanStreamSettings.titleOffset(it) }
     // An English subtitle, to line up skips without a fingerprint by the dialogue they quote
     val english = if (cleanAnchors.isEmpty()) null
-        else state.selectedAddonSubtitle?.takeIf { pickEnglishSubtitle(listOf(it)) != null } ?: pickEnglishSubtitle(state.addonSubtitles)
+        else state.selectedAddonSubtitle?.takeIf { pickEnglishSubtitle(listOf(it)) != null } ?: cleanEnglishSubtitle()
     val baseKey = "$cleanSkipsKey|$currentStreamUrl|${state.selectedAddonSubtitle?.url}|${state.subtitleDelayMs}|$hasDuration|$manualOffset|${english?.url}"
     val syncId = state.selectedAddonSubtitle?.url?.let { cleanSubtitleSync(it)?.first }
     val key = "$baseKey|$syncId"

@@ -54,7 +54,9 @@ fun PosterOptionsDialog(
     onDismiss: () -> Unit,
     onDetails: () -> Unit,
     onToggleLibrary: () -> Unit,
-    onToggleWatched: () -> Unit
+    onToggleWatched: () -> Unit,
+    /** NuvioTv-Clean: extra actions (label to action), e.g. an editor's "Confirm all scenes". */
+    extraActions: List<Pair<String, () -> Unit>> = emptyList(),
 ) {
     val primaryFocusRequester = remember { FocusRequester() }
 
@@ -119,6 +121,19 @@ fun PosterOptionsDialog(
                         stringResource(R.string.hero_mark_watched)
                     }
                 )
+            }
+        }
+
+        extraActions.forEach { (label, action) ->
+            Button(
+                onClick = action,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.colors(
+                    containerColor = NuvioTheme.colors.BackgroundCard,
+                    contentColor = NuvioTheme.colors.TextPrimary
+                )
+            ) {
+                Text(label)
             }
         }
     }
@@ -249,7 +264,8 @@ fun PosterOptionsHost(
                     controller.toggleSeriesWatched()
                 }
                 controller.dismiss()
-            }
+            },
+            extraActions = com.nuvio.tv.ui.components.cleanStreamEditorPosterActions(target) { controller.dismiss() },
         )
     }
 

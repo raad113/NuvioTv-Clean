@@ -30,6 +30,7 @@ import com.nuvio.tv.core.cleanstream.CleanStreamBadges
 import com.nuvio.tv.core.cleanstream.CleanStreamSettings
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.MetaPreview
+import kotlinx.coroutines.launch
 
 // Same look as the pale "#17 Today" tabs that catalog posters carry at the top
 private val TabBackground = Color(0xFFD3F0F6)
@@ -117,4 +118,49 @@ internal fun badgeKeyFor(item: MetaPreview): String? {
     val tmdb = Regex("^tmdb:(\\d+)").find(item.id)?.groupValues?.get(1) ?: return null
     val kind = if (item.type == ContentType.MOVIE) "movie" else "tv"
     return "tmdb:$kind:$tmdb"
+}
+
+/* ------------------------------------------------------------------ */
+/* Trusted editors: confirm or unconfirm a whole film from its poster  */
+/* ------------------------------------------------------------------ */
+
+/** Outlives the poster menu, which closes as soon as an action is chosen. */
+private val editorScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+
+/**
+ * Extra poster-menu actions (hold OK on a poster) for trusted editors: "confirm
+ * all scenes" when the film has unconfirmed ones, "mark scenes unconfirmed" when
+ * it has confirmed ones. Nothing for viewers without an editor key, for shows,
+ * or for films without skips.
+ */
+@Composable
+fun cleanStreamEditorPosterActions(item: MetaPreview, onDone: () -> Unit): List<Pair<String, () -> Unit>> {
+    val config by CleanStreamSettings.flow.collectAsState()
+    if (!config.enabled || config.editorKey.isBlank() || item.type != ContentType.MOVIE) return emptyList()
+    val key = badgeKeyFor(item)?.takeIf { it.startsWith("tt") } ?: return emptyList()
+    // Also for posters from the Nuvio Clean rows (their tags are drawn into the image)
+    LaunchedEffect(key) { CleanStreamBadges.request(key) }
+    val badges by CleanStreamBadges.badges.collectAsState()
+    val badge = badges[key] ?: return emptyList()
+    if (!badge.clean && !badge.hasUnconfirmed) return emptyList()
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val t = com.nuvio.tv.core.cleanstream.CleanText::t
+    fun run(confirm: Boolean) {
+        val serverUrl = config.serverUrl
+        editorScope.launch {
+            val changed = com.nuvio.tv.core.cleanstream.CleanStreamClient.editorSetTitle(serverUrl, key, confirm)
+            CleanStreamBadges.refresh(key)
+            val text = when {
+                changed == null -> t("Could not change the scenes. Check the connection and your editor key.", "تعذر تغيير المشاهد. تحقق من الاتصال ومفتاح المحرر.")
+                confirm -> t("$changed scene(s) confirmed for everyone", "تم تأكيد $changed مشهد للجميع")
+                else -> t("$changed scene(s) are unconfirmed again", "أصبح $changed مشهد غير مؤكد")
+            }
+            android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
+        }
+        onDone()
+    }
+    return buildList {
+        if (badge.hasUnconfirmed) add(t("Nuvio Clean: confirm all scenes", "نوفيو كلين: تأكيد كل المشاهد") to { run(true) })
+        if (badge.clean) add(t("Nuvio Clean: mark scenes unconfirmed", "نوفيو كلين: إلغاء تأكيد المشاهد") to { run(false) })
+    }
 }

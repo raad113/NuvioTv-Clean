@@ -89,6 +89,12 @@ object CleanStreamBadges {
         }
     }
 
+    /** Load a title's tags again (e.g. after an editor confirmed its skips). */
+    fun refresh(imdbId: String, isShow: Boolean = false) {
+        requested.remove(imdbId)
+        request(imdbId, isShow)
+    }
+
     private fun fetch(ids: List<String>) {
         val server = CleanStreamSettings.current.serverUrl.trimEnd('/')
         val shows = ids.filter { it in showIds }

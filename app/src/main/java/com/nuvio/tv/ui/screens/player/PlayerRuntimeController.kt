@@ -606,6 +606,11 @@ class PlayerRuntimeController(
     // Dialogue quoted by skips without a fingerprint, and the English subtitle lines matched against it
     // The title the start-of-playback notice was last shown for
     internal var cleanStartNoticeKey: String? = null
+    // Every subtitle the add-ons returned (also languages hidden from the list), and an English
+    // subtitle fetched in the background when none of them is English (for timing and muting only)
+    @Volatile internal var cleanAllAddonSubtitles: List<com.nuvio.tv.domain.model.Subtitle> = emptyList()
+    @Volatile internal var cleanFallbackEnglish: com.nuvio.tv.domain.model.Subtitle? = null
+    internal var cleanFallbackEnglishKey: String? = null
     // What Nuvio Clean did with this film's timing, for the "Send sync report" button
     internal val cleanDiagLines: java.util.ArrayDeque<String> = java.util.ArrayDeque()
     // "Review unconfirmed scenes": how long each was watched, which were asked about

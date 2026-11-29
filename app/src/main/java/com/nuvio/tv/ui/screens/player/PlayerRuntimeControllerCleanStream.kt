@@ -280,7 +280,7 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
     // The subtitle being watched (shown, so its timing is right once synced) and,
     // when that is not English, an English one for the words actually spoken
     val shown = state.selectedAddonSubtitle
-    val english = pickEnglishSubtitle(state.addonSubtitles)?.takeIf { it.url != shown?.url }
+    val english = cleanEnglishSubtitle()?.takeIf { it.url != shown?.url }
     if (shown == null && english == null) return
     val sync = shown?.let { cleanSubtitleSync(it.url) }
     // The subtitle delay is part of the key: mutes are stored at the times they happen on screen
@@ -347,6 +347,25 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
         }
         if (cleanSubtitleSourceKey == key) cleanSubtitleMutes = mutes.sortedBy { it.startMs }
     }
+}
+
+/**
+ * The English subtitle used for timing and muting, never shown: one the add-ons
+ * returned (even if hidden by "show only preferred languages"), else one fetched
+ * in the background. Starts that fetch the first time none is found.
+ */
+internal fun PlayerRuntimeController.cleanEnglishSubtitle(): Subtitle? {
+    pickEnglishSubtitle(_uiState.value.addonSubtitles)?.let { return it }
+    pickEnglishSubtitle(cleanAllAddonSubtitles)?.let { return it }
+    val key = cleanContentKey ?: return null
+    if (cleanFallbackEnglishKey == key) return cleanFallbackEnglish
+    cleanFallbackEnglishKey = key
+    cleanFallbackEnglish = null
+    launchCleanStream("cleanstream english") {
+        val found = CleanStreamClient.fetchEnglishSubtitle(key)
+        if (cleanFallbackEnglishKey == key) cleanFallbackEnglish = found
+    }
+    return null
 }
 
 /** An English subtitle from the subtitle add-ons, for the words actually spoken. */

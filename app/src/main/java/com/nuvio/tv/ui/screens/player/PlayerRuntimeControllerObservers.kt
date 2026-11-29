@@ -140,10 +140,12 @@ internal fun PlayerRuntimeController.fetchAddonSubtitles() {
         try {
             val subtitles = fetchAddonSubtitlesNow(
                 onSubtitlesEmitted = { currentList ->
+                    cleanAllAddonSubtitles = currentList // NuvioTv-Clean: English for timing, even if hidden
                     com.nuvio.tv.ui.screens.player.audiosync.AudioSyncFallback.offerSubtitles(this@fetchAddonSubtitles, currentList) // Nuvio RS hook: audio sync references
                     _uiState.update { it.copy(addonSubtitles = currentList) }
                 }
             )
+            cleanAllAddonSubtitles = subtitles // NuvioTv-Clean: English for timing, even if hidden
             com.nuvio.tv.ui.screens.player.audiosync.AudioSyncFallback.offerSubtitles(this@fetchAddonSubtitles, subtitles) // Nuvio RS hook: audio sync references
             val visibleSubtitles = filterToVisibleAddonSubtitles(subtitles)
             Log.d(PlayerRuntimeController.TAG, "fetchAddonSubtitles done: ${subtitles.size} subs, visible=${visibleSubtitles.size}, persistedPref=${persistedTrackPreference?.subtitle?.javaClass?.simpleName}")

@@ -510,6 +510,59 @@ object CleanStreamClient {
         runCatching { JSONObject(body).optString("status", "pending") }.getOrDefault("pending")
     }
 
+    /**
+     * Trusted editors only: confirm every unconfirmed skip of a title, or make every
+     * confirmed one unconfirmed again ([confirm] false). Returns the number changed,
+     * or null when it failed (no editor key, no connection...).
+     */
+    suspend fun editorSetTitle(serverUrl: String, contentId: String, confirm: Boolean): Int? = withContext(Dispatchers.IO) {
+        val id = URLEncoder.encode(contentId, "UTF-8")
+        val payload = JSONObject().put("action", if (confirm) "confirm" else "unconfirm").toString()
+        val body = request("POST", "${serverUrl.trimEnd('/')}/api/editor/titles/$id", payload) ?: return@withContext null
+        runCatching { JSONObject(body).optInt("changed", 0) }.getOrNull()
+    }
+
+    /**
+     * An English subtitle for [contentId] ("tt1234567" or "tt1234567:1:2") from
+     * OpenSubtitles' public Stremio add-on, used only to time skips and mutes
+     * when the viewer's own subtitle add-ons have no English one. Null if none.
+     */
+    suspend fun fetchEnglishSubtitle(contentId: String): com.nuvio.tv.domain.model.Subtitle? = withContext(Dispatchers.IO) {
+        try {
+            val type = if (contentId.contains(':')) "series" else "movie"
+            val url = "https://opensubtitles-v3.strem.io/subtitles/$type/${URLEncoder.encode(contentId, "UTF-8").replace("%3A", ":")}.json"
+            val connection = URL(url).openConnection() as HttpURLConnection
+            val body = try {
+                connection.connectTimeout = 10_000
+                connection.readTimeout = 15_000
+                connection.setRequestProperty("User-Agent", "NuvioTv-Clean")
+                if (connection.responseCode != 200) return@withContext null
+                connection.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                connection.disconnect()
+            }
+            val list = JSONObject(body).optJSONArray("subtitles") ?: return@withContext null
+            for (i in 0 until list.length()) {
+                val o = list.optJSONObject(i) ?: continue
+                val lang = o.optString("lang").lowercase()
+                val subUrl = o.optString("url")
+                if ((lang == "eng" || lang == "en" || lang.startsWith("en-")) && subUrl.startsWith("http")) {
+                    return@withContext com.nuvio.tv.domain.model.Subtitle(
+                        id = "nuvioclean-en-" + o.optString("id", i.toString()),
+                        url = subUrl,
+                        lang = "eng",
+                        addonName = "OpenSubtitles (Nuvio Clean timing)",
+                        addonLogo = null,
+                    )
+                }
+            }
+            null
+        } catch (e: Exception) {
+            Log.w(TAG, "No English subtitle for timing: ${e.message}")
+            null
+        }
+    }
+
     /** Small HTTP helper: returns the body for 2xx responses, otherwise null. */
     private fun request(method: String, url: String, jsonBody: String? = null): String? {
         val connection = try {

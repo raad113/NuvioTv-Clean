@@ -2174,6 +2174,7 @@ internal suspend fun PlayerRuntimeController.prepareStreamStartSubtitles(
 internal fun PlayerRuntimeController.applyStartupSubtitlePreparation(startupSubtitlePreparation: StartupSubtitlePreparation) {
     attachedAddonSubtitleKeys = startupSubtitlePreparation.attachedSubtitles.distinctBy { addonSubtitleKey(it) }.map(::addonSubtitleKey).toSet()
     if (!startupSubtitlePreparation.fetchCompleted) return
+    cleanAllAddonSubtitles = startupSubtitlePreparation.fetchedSubtitles // NuvioTv-Clean
     _uiState.update { it.copy(addonSubtitles = startupSubtitlePreparation.fetchedSubtitles, isLoadingAddonSubtitles = false, addonSubtitlesError = null) }
 }
 
