@@ -35,10 +35,17 @@ data class CleanStreamReviewPrompt(
     val confirmed: Boolean = false,
     /** "Wrong" was pressed: show "Not a scene / Wrong time". */
     val wrongChoice: Boolean = false,
+    /** Just skipped: for a few seconds offer "Go back" and "Wrong". */
+    val skipped: Boolean = false,
+    /** Start of the scene on this copy, for "Go back". */
+    val startMs: Long = 0L,
 )
 
 /** The viewer's answer on the scene card. */
-enum class CleanStreamAnswer { SKIP, CONFIRM, WRONG, NOT_A_SCENE, WRONG_TIME, DISMISS }
+enum class CleanStreamAnswer { SKIP, CONFIRM, WRONG, NOT_A_SCENE, WRONG_TIME, GO_BACK, DISMISS }
+
+/** How long "Skipped · Go back · Wrong" stays after Skip. */
+private const val AFTER_SKIP_SHOW_MS = 6_000L
 
 /** Show the card this long before the scene starts. */
 private const val ASK_LEAD_MS = 2_000L
@@ -52,6 +59,8 @@ private fun CleanSkip.cardId(): String = ids.firstOrNull() ?: key
 /** Called on each progress tick on profiles with the Skip button. */
 internal fun PlayerRuntimeController.trackCleanStreamAsk(positionMs: Long, offsetMs: Long) {
     val current = _uiState.value.cleanReview
+    // "Skipped · Go back · Wrong" stays for its few seconds whatever plays now
+    if (current?.skipped == true) return
     fun playing(s: CleanSkip) = s.channel != "audio" && s.cardId() !in cleanAskDone && !isCleanSkipDisabled(s) &&
         positionMs >= s.startMs + offsetMs - ASK_LEAD_MS && positionMs < s.endMs + offsetMs
     val confirmed = cleanSkips.firstOrNull { playing(it) }
@@ -67,6 +76,7 @@ internal fun PlayerRuntimeController.trackCleanStreamAsk(positionMs: Long, offse
                         label = CleanText.kind(active.category, active.label),
                         ask = true,
                         endMs = active.endMs + offsetMs,
+                        startMs = active.startMs + offsetMs,
                         confirmed = confirmed != null,
                     ))
                 }
@@ -101,6 +111,8 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
     val prompt = _uiState.value.cleanReview ?: return
     // "Wrong": ask what was wrong, keep the card
     if (answer == CleanStreamAnswer.WRONG) {
+        // Keep the question open until answered (also after a skip)
+        cleanReviewJob?.cancel()
         _uiState.update { it.copy(cleanReview = prompt.copy(wrongChoice = true)) }
         return
     }
@@ -114,6 +126,14 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
             openCleanStreamTiming()
             return
         }
+        CleanStreamAnswer.GO_BACK -> {
+            // Watch the skipped part after all (the card does not come back for it)
+            if (!isPartyControlLocked) {
+                seekPlaybackTo((prompt.startMs - 2_000L).coerceAtLeast(0L), androidx.media3.exoplayer.SeekParameters.EXACT, exact = true)
+                scheduleProgressSyncAfterSeek()
+            }
+            return
+        }
         else -> Unit
     }
 
@@ -123,7 +143,16 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
         seekPlaybackTo((prompt.endMs + 300).coerceAtMost(duration), androidx.media3.exoplayer.SeekParameters.EXACT, exact = true)
         scheduleProgressSyncAfterSeek()
     }
-    if (answer == CleanStreamAnswer.SKIP) return
+    if (answer == CleanStreamAnswer.SKIP) {
+        // For a few seconds: "Skipped · Go back · Wrong", in case it was not the right scene or time
+        val after = prompt.copy(skipped = true, wrongChoice = false)
+        _uiState.update { it.copy(cleanReview = after) }
+        cleanReviewJob = launchCleanStream("cleanstream review") {
+            delay(AFTER_SKIP_SHOW_MS)
+            _uiState.update { if (it.cleanReview == after) it.copy(cleanReview = null) else it }
+        }
+        return
+    }
 
     val right = answer == CleanStreamAnswer.CONFIRM
     val contentKey = cleanContentKey ?: return

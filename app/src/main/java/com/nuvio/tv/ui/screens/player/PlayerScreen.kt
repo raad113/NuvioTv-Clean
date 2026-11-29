@@ -1761,7 +1761,8 @@ fun PlayerScreen(
                     onAnswer = { answer ->
                         viewModel.onCleanStreamReview(answer)
                         // "Wrong" keeps the card open with its two choices
-                        if (answer != CleanStreamAnswer.WRONG) runCatching { containerFocusRequester.requestFocus() }
+                        // "Wrong" and "Skip" keep the card open (with "Go back / Wrong" after a skip)
+                        if (answer != CleanStreamAnswer.WRONG && answer != CleanStreamAnswer.SKIP) runCatching { containerFocusRequester.requestFocus() }
                     },
                     modifier = cleanCardPlace,
                 )

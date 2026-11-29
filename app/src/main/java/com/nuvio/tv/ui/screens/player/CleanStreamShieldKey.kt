@@ -285,12 +285,14 @@ internal fun CleanStreamReviewPanel(
     modifier: Modifier = Modifier,
 ) {
     // After "Wrong", the focus moves to the new first button
-    androidx.compose.runtime.LaunchedEffect(prompt.segmentId, prompt.wrongChoice) {
-        if (prompt.wrongChoice) runCatching { focusRequester.requestFocus() }
+    // After "Wrong" or "Skip" the buttons change: the focus moves to the new first button
+    androidx.compose.runtime.LaunchedEffect(prompt.segmentId, prompt.wrongChoice, prompt.skipped) {
+        if (prompt.wrongChoice || prompt.skipped) runCatching { focusRequester.requestFocus() }
     }
     val shape = RoundedCornerShape(14.dp)
     val state = when {
         prompt.wrongChoice -> CleanText.t("What is wrong?", "ما الخطأ؟")
+        prompt.skipped -> CleanText.t("skipped", "تم التخطي")
         !prompt.ask -> CleanText.t("Was it right?", "هل كان صحيحاً؟")
         prompt.confirmed -> CleanText.t("confirmed", "مؤكد")
         else -> CleanText.t("unconfirmed", "غير مؤكد")
@@ -326,6 +328,10 @@ internal fun CleanStreamReviewPanel(
                 prompt.wrongChoice -> {
                     GlassButton(CleanText.t("Not a scene", "ليس مشهداً"), { onAnswer(CleanStreamAnswer.NOT_A_SCENE) }, first)
                     GlassButton(CleanText.t("Wrong time", "توقيت خاطئ"), { onAnswer(CleanStreamAnswer.WRONG_TIME) })
+                }
+                prompt.skipped -> {
+                    GlassButton(CleanText.t("↩ Go back", "↩ رجوع للمشهد"), { onAnswer(CleanStreamAnswer.GO_BACK) }, first)
+                    GlassButton(CleanText.t("✗ Wrong", "✗ خطأ"), { onAnswer(CleanStreamAnswer.WRONG) })
                 }
                 !prompt.ask -> {
                     GlassButton(CleanText.t("✓ Right", "✓ صحيح"), { onAnswer(CleanStreamAnswer.CONFIRM) }, first)
