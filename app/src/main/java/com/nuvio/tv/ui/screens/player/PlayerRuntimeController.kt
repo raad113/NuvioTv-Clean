@@ -585,6 +585,11 @@ class PlayerRuntimeController(
     internal var cleanShareJob: kotlinx.coroutines.Job? = null
     // The scene just marked, waiting for its kind to be chosen (start, end on the reference copy)
     internal var cleanPendingMark: Pair<Long, Long>? = null
+    // AI muting: swear words the speech sync heard in the audio, as short mutes
+    @Volatile internal var cleanAiMutes: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()
+    internal val cleanAiMuteSeen: MutableSet<String> = mutableSetOf()
+    internal var cleanAiMuteStream: String? = null
+    internal var cleanAiMutePolledAt: Long = 0L
     // Subtitle language check: the shown "Arabic" subtitle must be in Arabic script
     internal var subLangGuardKey: String? = null
     internal var subLangGuardDone: Boolean = false

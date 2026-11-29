@@ -363,6 +363,10 @@ internal class AudioSyncFallback private constructor(
             synchronized(fallbacks) { fallbacks[runtime] }?.stop()
         }
 
+        /** NuvioTv-Clean: the words the audio sync recognised for [runtime]'s stream, if it listened. */
+        fun heardWords(runtime: PlayerRuntimeController): List<com.nuvio.tv.ui.screens.player.audiosync.asr.HeardWord> =
+            synchronized(fallbacks) { fallbacks[runtime] }?.controller?.heardWords().orEmpty()
+
         private fun isLoopback(url: String): Boolean = runCatching {
             val host = Uri.parse(url).host.orEmpty().lowercase()
             host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "[::1]"

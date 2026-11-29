@@ -199,6 +199,7 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
         releaseCleanStreamMute()
         return
     }
+    refreshCleanStreamAiMutes()
     if (config.skipWithButton) trackCleanStreamAsk(positionMs, config.offsetMs)
     // Timing adjustment and safety margin from settings
     val startShift = config.offsetMs - config.marginMs
@@ -218,7 +219,7 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
         cleanSubtitleMutes.firstOrNull {
             positionMs >= it.startMs - SUBTITLE_MUTE_PAD_MS &&
                 positionMs < it.endMs + SUBTITLE_MUTE_PAD_MS
-        }
+        } ?: cleanAiMuteAt(positionMs) // or a swear word the speech sync heard in the audio
     } else null
 
     val muteTarget: CleanSkip? = when {

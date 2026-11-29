@@ -138,6 +138,10 @@ internal class AudioSubtitleSyncController(
     @Volatile
     private var asr: AsrSyncEngine? = null
 
+    /** NuvioTv-Clean: English words recognised in the dialogue so far (media seconds, word). */
+    fun heardWords(): List<com.nuvio.tv.ui.screens.player.audiosync.asr.HeardWord> =
+        runCatching { asr?.heardWords() }.getOrNull().orEmpty()
+
     @Volatile
     private var recognizer: SpeechToText? = null
     private val recognizerLoading = AtomicBoolean(false)
