@@ -594,6 +594,8 @@ class PlayerRuntimeController(
     internal var cleanBufferingSince: Long = 0L
     internal var cleanBufferingCount: Int = 0
     internal var cleanBufferingTotalMs: Long = 0L
+    // Editor hints from hearing-impaired subtitles: looked for once per playback
+    internal var cleanHintsStarted: Boolean = false
     // Subtitle language check: the shown "Arabic" subtitle must be in Arabic script
     internal var subLangGuardKey: String? = null
     internal var subLangGuardDone: Boolean = false

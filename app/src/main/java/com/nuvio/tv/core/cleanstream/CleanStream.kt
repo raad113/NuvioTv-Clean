@@ -349,6 +349,15 @@ object CleanStreamSettings {
         prefs?.edit()?.putLong(KEY_LEARNED_SHIFT_PREFIX + copyKey, shiftMs)?.apply()
     }
 
+    private const val KEY_HINTS_DONE_PREFIX = "hints_done_"
+
+    /** Hearing-impaired subtitle hints were already looked for on this copy (title and file). */
+    fun hintsDone(copyKey: String): Boolean = prefs?.getBoolean(KEY_HINTS_DONE_PREFIX + copyKey, false) == true
+
+    fun setHintsDone(copyKey: String) {
+        prefs?.edit()?.putBoolean(KEY_HINTS_DONE_PREFIX + copyKey, true)?.apply()
+    }
+
     /** This profile: true shows a "Skip" button for each scene instead of skipping by itself. */
     fun setSkipWithButton(withButton: Boolean) {
         prefs?.edit()?.putBoolean(KEY_SKIP_BUTTON_PREFIX + activeProfileId, withButton)?.apply()
@@ -541,7 +550,12 @@ object CleanStreamClient {
      * OpenSubtitles' public Stremio add-on, used only to time skips and mutes
      * when the viewer's own subtitle add-ons have no English one. Null if none.
      */
-    suspend fun fetchEnglishSubtitle(contentId: String): com.nuvio.tv.domain.model.Subtitle? = withContext(Dispatchers.IO) {
+    suspend fun fetchEnglishSubtitle(contentId: String): com.nuvio.tv.domain.model.Subtitle? =
+        fetchEnglishSubtitles(contentId, 1).firstOrNull()
+
+    /** Up to [max] English subtitles for [contentId] from the same source (see above). */
+    suspend fun fetchEnglishSubtitles(contentId: String, max: Int): List<com.nuvio.tv.domain.model.Subtitle> = withContext(Dispatchers.IO) {
+        val found = mutableListOf<com.nuvio.tv.domain.model.Subtitle>()
         try {
             val type = if (contentId.contains(':')) "series" else "movie"
             val url = "https://opensubtitles-v3.strem.io/subtitles/$type/${URLEncoder.encode(contentId, "UTF-8").replace("%3A", ":")}.json"
@@ -550,19 +564,20 @@ object CleanStreamClient {
                 connection.connectTimeout = 10_000
                 connection.readTimeout = 15_000
                 connection.setRequestProperty("User-Agent", "NuvioTv-Clean")
-                if (connection.responseCode != 200) return@withContext null
+                if (connection.responseCode != 200) return@withContext found
                 connection.inputStream.bufferedReader().use { it.readText() }
             } finally {
                 connection.disconnect()
             }
-            val list = JSONObject(body).optJSONArray("subtitles") ?: return@withContext null
+            val list = JSONObject(body).optJSONArray("subtitles") ?: return@withContext found
             for (i in 0 until list.length()) {
+                if (found.size >= max) break
                 val o = list.optJSONObject(i) ?: continue
                 val lang = o.optString("lang").lowercase()
                 val subUrl = o.optString("url")
                 if ((lang == "eng" || lang == "en" || lang.startsWith("en-")) && subUrl.startsWith("http")) {
-                    return@withContext com.nuvio.tv.domain.model.Subtitle(
-                        id = "nuvioclean-en-" + o.optString("id", i.toString()),
+                    found += com.nuvio.tv.domain.model.Subtitle(
+                        id = "nuvioclean-en-" + o.optString("id", i.toString()) + " " + o.optString("subtitleFileName"),
                         url = subUrl,
                         lang = "eng",
                         addonName = "OpenSubtitles (Nuvio Clean timing)",
@@ -570,11 +585,25 @@ object CleanStreamClient {
                     )
                 }
             }
-            null
         } catch (e: Exception) {
             Log.w(TAG, "No English subtitle for timing: ${e.message}")
-            null
         }
+        found
+    }
+
+    /**
+     * Send possible scenes found in a hearing-impaired subtitle, placed on this copy
+     * ([ref] is its timing fingerprint), for an editor to check. True when accepted.
+     */
+    suspend fun sendHints(serverUrl: String, contentId: String, hints: List<CleanStreamSoundNotes.Hint>, ref: TimingRef): Boolean = withContext(Dispatchers.IO) {
+        val id = URLEncoder.encode(contentId, "UTF-8").replace("%3A", ":")
+        val list = org.json.JSONArray()
+        hints.forEach { h ->
+            list.put(JSONObject().put("startMs", h.startMs).put("endMs", h.endMs).put("kind", h.kind)
+                .put("notes", org.json.JSONArray(h.notes)))
+        }
+        val payload = JSONObject().put("hints", list).put("ref", ref.toJson()).toString()
+        request("POST", "${serverUrl.trimEnd('/')}/api/hints/$id", payload) != null
     }
 
     /** Small HTTP helper: returns the body for 2xx responses, otherwise null. */

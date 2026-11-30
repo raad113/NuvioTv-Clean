@@ -117,6 +117,7 @@ internal fun PlayerRuntimeController.fetchCleanStreamSkips(id: String?, season: 
     cleanSubtitleSourceKey = null
     cleanSubtitleMutes = emptyList()
     releaseCleanStreamMute()
+    cleanHintsStarted = false
 
     launchCleanStream("cleanstream") {
         val result = withTimeoutOrNull(20_000L) { CleanStreamClient.fetchSkips(contentKey, config) }
@@ -209,6 +210,7 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
         return
     }
     refreshCleanStreamAiMutes()
+    maybeFindCleanStreamHints(positionMs)
     if (config.skipWithButton) trackCleanStreamAsk(positionMs, config.offsetMs)
     // Timing adjustment and safety margin from settings
     val startShift = config.offsetMs - config.marginMs
