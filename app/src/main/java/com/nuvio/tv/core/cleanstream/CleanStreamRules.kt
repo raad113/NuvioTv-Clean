@@ -62,15 +62,60 @@ object CleanStreamRules {
         marginMs: Long,
         endMarginMs: Long,
         isDisabled: (CleanSkip) -> Boolean = { false },
-    ): CleanSkip? = candidates.firstOrNull {
-        positionMs >= it.startMs + offsetMs - marginMs &&
-            positionMs < it.endMs + offsetMs + marginMs - endMarginMs &&
-            !isDisabled(it)
+    ): CleanSkip? {
+        val playing = candidates.filter {
+            positionMs >= it.startMs + offsetMs - marginMs &&
+                positionMs < it.endMs + offsetMs + marginMs - endMarginMs &&
+                !isDisabled(it)
+        }
+        // A scene to skip wins over a word mute at the same moment: otherwise a mute
+        // listed first would hide an overlapping nudity or sex scene and it would play
+        return playing.firstOrNull { it.channel != "audio" } ?: playing.firstOrNull()
     }
+
+    /**
+     * The word mute playing at [positionMs] (channel "audio"), looked up on its own
+     * so it still mutes while an overlapping scene is shown on the scene card.
+     */
+    fun activeMute(
+        positionMs: Long,
+        candidates: List<CleanSkip>,
+        offsetMs: Long,
+        marginMs: Long,
+        endMarginMs: Long,
+        isDisabled: (CleanSkip) -> Boolean = { false },
+    ): CleanSkip? = activeScene(positionMs, candidates.filter { it.channel == "audio" }, offsetMs, marginMs, endMarginMs, isDisabled)
 
     /** Where a skip of [scene] lands: just after its padded end, never past the video's end. */
     fun skipTarget(scene: CleanSkip, offsetMs: Long, marginMs: Long, durationMs: Long): Long =
         (scene.endMs + offsetMs + marginMs + 50).coerceIn(0L, if (durationMs > 0) durationMs else Long.MAX_VALUE)
+
+    /**
+     * Like [skipTarget], but when the landing point is inside another scene to skip
+     * (scenes back to back, or overlapping once padded), it jumps past that one too.
+     * Without this the second scene would play for a moment, because the player
+     * waits a little after each jump before it jumps again.
+     */
+    fun skipTargetThrough(
+        scene: CleanSkip,
+        candidates: List<CleanSkip>,
+        offsetMs: Long,
+        marginMs: Long,
+        endMarginMs: Long,
+        durationMs: Long,
+        isDisabled: (CleanSkip) -> Boolean = { false },
+    ): Long {
+        val skippable = candidates.filter { it.channel != "audio" }
+        var target = skipTarget(scene, offsetMs, marginMs, durationMs)
+        // Each step moves forward, so this ends; the limit is only a safety net
+        repeat(skippable.size) {
+            val next = activeScene(target, skippable, offsetMs, marginMs, endMarginMs, isDisabled) ?: return target
+            val further = skipTarget(next, offsetMs, marginMs, durationMs)
+            if (further <= target) return target
+            target = further
+        }
+        return target
+    }
 
     /**
      * The times to send for a scene the viewer marked from [startPositionMs]

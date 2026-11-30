@@ -352,8 +352,19 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
         } ?: cleanAiMuteAt(positionMs) // or a swear word the speech sync heard in the audio
     } else null
 
+    // A word mute from the skip data, looked up on its own: a scene shown on the
+    // scene card at the same moment must not stop the word from being muted
+    val dataMute: CleanSkip? = com.nuvio.tv.core.cleanstream.CleanStreamRules.activeMute(
+        positionMs = positionMs,
+        candidates = candidates,
+        offsetMs = config.offsetMs,
+        marginMs = config.marginMs,
+        endMarginMs = CLEAN_END_MARGIN_MS,
+        isDisabled = { isCleanSkipDisabled(it) },
+    )
+
     val muteTarget: CleanSkip? = when {
-        active?.channel == "audio" -> active
+        dataMute != null -> dataMute
         subtitleMute != null -> subtitleMute
         else -> null
     }
@@ -388,8 +399,15 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     if (now - cleanLastSeekAt < CLEAN_SEEK_GUARD_MS) return
     cleanLastSeekAt = now
 
-    val target = com.nuvio.tv.core.cleanstream.CleanStreamRules.skipTarget(
-        active, config.offsetMs, config.marginMs, currentPlaybackDurationMs(),
+    // Past this scene and any scene that starts where it ends
+    val target = com.nuvio.tv.core.cleanstream.CleanStreamRules.skipTargetThrough(
+        scene = active,
+        candidates = candidates,
+        offsetMs = config.offsetMs,
+        marginMs = config.marginMs,
+        endMarginMs = CLEAN_END_MARGIN_MS,
+        durationMs = currentPlaybackDurationMs(),
+        isDisabled = { isCleanSkipDisabled(it) },
     )
     seekPlaybackTo(target, SeekParameters.EXACT, exact = true)
     scheduleProgressSyncAfterSeek()

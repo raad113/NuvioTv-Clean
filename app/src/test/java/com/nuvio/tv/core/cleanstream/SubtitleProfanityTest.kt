@@ -59,4 +59,17 @@ class SubtitleProfanityTest {
         assertEquals(1_000L, mutes[0].startMs)
         assertFalse(SubtitleProfanity.buildPattern("").matcher("hello there").find())
     }
+
+    @Test
+    fun findsWordsHiddenWithStarsAndGodDamnAsTwoWords() {
+        fun mutes(line: String) = SubtitleProfanity.findMutes(listOf(SubtitleProfanity.Cue(0, 1_000, line)), "").size
+        assertEquals(1, mutes("What the f*** is that?"))
+        assertEquals(1, mutes("Oh, sh*t."))
+        assertEquals(1, mutes("You motherf***er!"))
+        assertEquals(1, mutes("God damn it."))
+        assertEquals(1, mutes("God-damn it."))
+        // Sound notes and ordinary words are left alone
+        assertEquals(0, mutes("*sighs* Good night, Dan."))
+        assertEquals(0, mutes("God, Dan, you scared me."))
+    }
 }

@@ -148,4 +148,31 @@ class CleanStreamRulesTest {
         val name = CleanStreamSavedSkips.fileName("tt1234567:1:2", "{\"a\":\"b\"}")
         assertTrue(name.matches(Regex("^[0-9a-f]{40}\\.json$")))
     }
+
+    // --- Overlapping and back-to-back scenes -------------------------------
+
+    @Test
+    fun aSceneToSkipWinsOverAWordMuteAtTheSameMoment() {
+        // A confirmed word mute listed before an overlapping unconfirmed nudity scene
+        val word = CleanSkip(startMs = 12_000, endMs = 13_000, channel = "audio", label = "Language")
+        val list = CleanStreamRules.candidates(true, listOf(word), listOf(scene))
+        assertEquals(scene, CleanStreamRules.activeScene(12_500, list, 0, 1_000, 300))
+        // ...and the word is still found as a mute
+        assertEquals(word, CleanStreamRules.activeMute(12_500, list, 0, 1_000, 300))
+        assertNull(CleanStreamRules.activeMute(15_000, list, 0, 1_000, 300))
+    }
+
+    @Test
+    fun aSkipJumpsPastScenesThatFollowStraightAway() {
+        val next = CleanSkip(startMs = 20_500, endMs = 25_000, channel = "both", label = "Sex")
+        val later = CleanSkip(startMs = 60_000, endMs = 70_000, channel = "both", label = "Violence")
+        val list = listOf(scene, next, later)
+        // Lands after "next", not inside it, and stops before the later scene
+        assertEquals(26_050L, CleanStreamRules.skipTargetThrough(scene, list, 0, 1_000, 300, durationMs = 0))
+        // A word mute right after a scene is muted, not jumped over
+        val word = CleanSkip(startMs = 20_500, endMs = 22_000, channel = "audio", label = "Language")
+        assertEquals(21_050L, CleanStreamRules.skipTargetThrough(scene, listOf(scene, word), 0, 1_000, 300, durationMs = 0))
+        // Never past the end of the video
+        assertEquals(24_000L, CleanStreamRules.skipTargetThrough(scene, list, 0, 1_000, 300, durationMs = 24_000))
+    }
 }
