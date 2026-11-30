@@ -1,0 +1,155 @@
+# Nuvio Clean (Android TV app)
+
+A family-friendly fork of NuvioTV Reshaped for Android TV. It skips flagged
+scenes (nudity, sex, kissing, violence) and mutes strong language, using skip
+data from the project's own skip server, "CleanStream" (repository
+`raad113/stremio-cleanstream`). The owner works from a TV remote and a phone,
+not a computer: explain things step by step and keep messages plain.
+
+## Working rules
+
+- **Never** put API keys, the admin token, editor keys, `.env` values or the
+  server's address in chat, commits, docs or code comments. Keys live only in
+  GitHub secrets or the server's `.env`. Don't commit keystores.
+- The server address is a build default (`DEFAULT_SERVER_URL` in
+  `core/cleanstream/CleanStream.kt`). Users are not shown it: the server row in
+  Settings > Nuvio Clean is hidden on purpose. Don't add it back to the README,
+  PRIVACY.md or the UI.
+- Give times in Pacific time.
+- Kotlin can't be compiled in the cloud session (no Android SDK). Every app
+  change is compiled by the GitHub build, so push, then check the build (see
+  below). Pure Kotlin files (no Android imports) can be tested locally with a
+  small standalone Gradle project (Kotlin JVM plugin 2.0.21 from the Gradle
+  cache, `gradle test --offline`): `CleanStreamAnchors`, `CleanStreamAligner`,
+  `CleanStreamSoundNotes` and their tests were checked this way.
+- Don't delete the inherited Reshaped workflows without the owner's explicit
+  "yes". Most of them are disabled in the GitHub UI.
+
+## Builds and releases
+
+- Branch `ccr-ec2cc868-lz49fa` is the default branch. A push builds it
+  (`.github/workflows/build-nuviotv-clean.yml`). A newer push cancels the
+  running build. `[skip ci]` in the commit message skips the build.
+- Version `1.0.<run number>`, versionCode `100000 + run`.
+- A compile error shows about 2–3 minutes into the "Unit tests (CleanStream)"
+  step. In the job log, grep `e: file://`. A full build takes about 20 minutes.
+- **Every build is a Nightly** (a GitHub pre-release, not "latest").
+  **Stable** is GitHub's "latest" release. Make a tested nightly stable with the
+  "Promote to stable" workflow (`promote-stable.yml`, input: the build number).
+  It also marks newer builds as nightlies.
+- The Downloader code `2307851` and the in-app Stable channel get the Stable
+  build. The in-app channel picker shows Stable and Nightly only (Nightly is
+  the old "Beta" channel, and the Tester option was removed).
+- GitHub access from the cloud session: only `gh api` (REST) works. The
+  repository is `raad113/nuviotv-clean` (the old name `nuviotv-reshaped`
+  redirects for git but not for the API).
+
+## Where the Nuvio Clean code is
+
+App code: `app/src/main/java/com/nuvio/tv/`. Nuvio Clean files mostly start
+with `CleanStream`, or are marked `NuvioTv-Clean:` in comments.
+
+- `core/cleanstream/CleanStream.kt`: server client (`CleanStreamClient`),
+  settings (`CleanStreamSettings`, some per profile), `TimingRef` fingerprints.
+- `core/cleanstream/SubtitleProfanity.kt`: swear-word finding in subtitles.
+- `core/cleanstream/CleanStreamSoundNotes.kt`: editor hints from
+  hearing-impaired subtitles.
+- `core/cleanstream/CleanText.kt`: English/Arabic texts (`t(en, ar)`).
+- `core/cleanstream/CrashRecorder.kt`: crash and error reports (sent only when
+  "Send crash reports" is on; a repeating error is reported once per 30 min).
+- `ui/screens/player/PlayerRuntimeControllerCleanStream*.kt`: player logic.
+  `...CleanStream.kt` (skips, mutes, English subtitle), `...Align.kt` (placing
+  scenes on this copy), `...Review.kt` (scene card), `...Resume.kt`,
+  `...Diag.kt` (sync report), `...Health.kt` (loading pauses),
+  `...Hints.kt`, `...AiMute.kt`, `...SubtitleLanguageGuard.kt`,
+  `...SubtitleReleaseMatch.kt`.
+- `ui/screens/player/CleanStreamAnchors.kt` (dialogue placement),
+  `CleanStreamAligner.kt` (fingerprint/subtitle alignment),
+  `CleanStreamShieldKey.kt` (remote keys, glass panels and buttons),
+  `CleanStreamTimingDialog.kt`.
+- `ui/screens/settings/CleanStreamSettingsScreen.kt`.
+- Home: Nuvio Clean rows first (setting), edited films first in "Recently
+  added". Poster shield and release tags: `ui/components/CleanStreamPosterBadges.kt`.
+
+## How it behaves (agreed with the owner)
+
+**Scene card (adult profiles, "skip with a button").** It appears at the
+bottom right and takes focus: Left/Right move between buttons, OK presses, Back
+closes. While a scene plays: **Skip · Don't skip · ✕**. After Skip, for 6 s:
+**↩ Go back · ✗ Wrong · ✕**. After a watched scene, for 15 s: **✓ Right ·
+✗ Wrong · ✕**. Wrong asks "Not a scene / Wrong time" (Wrong time opens the
+timing panel). Viewers only judge a scene after seeing it.
+
+**Children's profiles ("skip by itself").** Every flagged scene, unconfirmed
+ones too, is skipped silently with a short "Skipped a scene". No card and no
+going back.
+
+**Marking a missed scene.** Hold OK to start (red "Marking" tag), press OK to
+end, then choose Kissing, Nudity, Sex, Violence or Language (Language is saved
+as a mute). Cancel sends nothing. With no choice after 10 s it is sent as
+Kissing. Kissing is category `sex`, severity `low`.
+
+**Muting.** Strong language comes from the skip data (always, including
+unconfirmed), from the shown subtitle, and from an English subtitle fetched in
+the background (OpenSubtitles' Stremio add-on) and placed on this copy. On by
+default for every profile. A "safety margin" setting (default 1 s) pads skips
+and mutes.
+
+**Editors.** An editor key (created on the server's admin page) makes marks,
+votes and timing fixes count straight away. Holding OK on a poster offers
+"confirm all scenes" or "mark scenes unconfirmed". Every editor decision can
+be undone on the admin page.
+
+**Other.** Resume card "Continue / Start over". Arabic option for all Nuvio
+Clean texts. An "Arabic" subtitle that isn't Arabic script (built-in tracks
+only) switches once to an Arabic add-on subtitle. Among subtitles in the
+preferred language, the one whose name best matches the video's release
+(2160p/4K, Remux, DV, group...) is picked. Subtitle AutoSync is on by default.
+
+## Timing: how scenes are placed on the viewer's copy
+
+1. Scenes with a **fingerprint** (`refId`: line times of the copy they were
+   marked on) are aligned to this copy's fingerprint (built-in subtitle line
+   times, or the shown subtitle once synced).
+2. Scenes **without** a fingerprint (mostly imported VideoSkip data) are placed
+   **by dialogue**: the data names swear words near each scene ("anchors"),
+   which are found in the English subtitle (`CleanStreamAnchors`, with a
+   whole-film straight-line fit that follows the real film speed, and local
+   fits only where nearby words disagree), then the English subtitle is
+   aligned to this copy. Otherwise: frame rate, then shared timing
+   corrections, then the shift of the nearest placed scenes.
+3. This TV's own timing adjustment is added on top (scenes without a
+   fingerprint only).
+4. Before the alignment finishes, the shift learned for this copy last time
+   (per title and file) is used, else the shared correction.
+
+Accuracy limit: imported scenes were marked by hand, so their own start and
+end can be 1–2 s off; no sync fixes that. Editors fix such scenes by marking
+them again.
+
+The **sync report** (timer button > Send sync report) explains every step.
+The owner pastes it from the admin page; read it before guessing. It shows the
+selected subtitle, the sync, this copy's fingerprint, how each scene was
+placed, mutes, hints, loading pauses (connection problems) and any "Error in"
+lines.
+
+## Things tried and set aside
+
+- **AI listening for swear words** (Reshaped's speech recognition): stage 1 is
+  in the app (uses only words already heard, costs nothing) but rarely runs,
+  because the speech engine stops once AutoSync succeeds. Keeping it listening
+  all film was judged too heavy for TV boxes. Subtitle-based muting is the
+  chosen approach.
+- **Auto-skipping from hearing-impaired subtitles**: tested on real files; most
+  free English subtitles have no sound notes, and the notes are vague. Kept
+  only as **editor hints** (admin page "Possible scenes to check"); nothing is
+  skipped because of them.
+
+## Plans for later
+
+- Phone app (touch) and Windows, probably based on `DavidVamaiotu/NuvioMobile-Reshaped`
+  (Kotlin Multiplatform; the owner would fork it).
+- LG webOS and Samsung Tizen via `raad113/nuvio-native-legacy`.
+- All on the same skip server.
+- Audio description tracks as an editor-hint source (speech recognition once
+  per film, opt-in), if the subtitle hints prove useful.
