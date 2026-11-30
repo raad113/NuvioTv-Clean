@@ -60,7 +60,7 @@ data class CleanStreamConfig(
     /** Severity given to scenes marked with the shield button: "low", "medium" or "high". */
     val quickSeverity: String = "medium",
     /** Per profile: mute strong language found in the subtitles. */
-    val subtitleMuteEnabled: Boolean = false,
+    val subtitleMuteEnabled: Boolean = true, // on by default for every profile
     /** Per profile: extra words to mute, separated by commas. */
     val customMuteWords: String = "",
     /** Per profile: show a "Skip" button to press (the default), or skip scenes by themselves. */
@@ -242,7 +242,7 @@ object CleanStreamSettings {
             marginMs = p.getLong(KEY_MARGIN, 1_000L),
             offsetMs = p.getLong(KEY_OFFSET, 0L),
             quickSeverity = p.getString(KEY_QUICK_SEVERITY, null) ?: "medium",
-            subtitleMuteEnabled = p.getBoolean(KEY_SUB_MUTE_PREFIX + activeProfileId, false),
+            subtitleMuteEnabled = p.getBoolean(KEY_SUB_MUTE_PREFIX + activeProfileId, true),
             customMuteWords = p.getString(KEY_SUB_WORDS_PREFIX + activeProfileId, null) ?: "",
             skipWithButton = p.getBoolean(KEY_SKIP_BUTTON_PREFIX + activeProfileId, true),
             reviewScenes = p.getBoolean(KEY_REVIEW_PREFIX + activeProfileId, false),
@@ -315,7 +315,7 @@ object CleanStreamSettings {
         activeProfileId = profileId
         val p = prefs ?: return
         state.value = state.value.copy(
-            subtitleMuteEnabled = p.getBoolean(KEY_SUB_MUTE_PREFIX + profileId, false),
+            subtitleMuteEnabled = p.getBoolean(KEY_SUB_MUTE_PREFIX + profileId, true),
             customMuteWords = p.getString(KEY_SUB_WORDS_PREFIX + profileId, null) ?: "",
             skipWithButton = p.getBoolean(KEY_SKIP_BUTTON_PREFIX + profileId, true),
             reviewScenes = p.getBoolean(KEY_REVIEW_PREFIX + profileId, false),

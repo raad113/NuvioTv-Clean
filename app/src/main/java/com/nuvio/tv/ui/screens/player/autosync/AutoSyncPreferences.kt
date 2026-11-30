@@ -23,7 +23,8 @@ internal object AutoSyncPreferences {
     private var lastStartupSessionKey: Int? = null
     private var lastStartupPlaybackKey: String? = null
 
-    private val _enabled = MutableStateFlow(false)
+    // NuvioTv-Clean: on by default, since skips and muting follow the synced subtitle timing
+    private val _enabled = MutableStateFlow(true)
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
     private val _debugLogsEnabled = MutableStateFlow(false)
@@ -43,7 +44,7 @@ internal object AutoSyncPreferences {
         synchronized(lock) {
             if (initialized) return
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            _enabled.value = prefs.getBoolean(KEY_ENABLED, false)
+            _enabled.value = prefs.getBoolean(KEY_ENABLED, true)
             _aggressiveMode.value = prefs.getBoolean(KEY_AGGRESSIVE_MODE, true)
             _debugLogsEnabled.value = prefs.getBoolean(KEY_DEBUG_LOGS, false)
             _syncToleranceMs.value = prefs.getInt(KEY_SYNC_TOLERANCE_MS, 0)
