@@ -372,8 +372,11 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
  * in the background. Starts that fetch the first time none is found.
  */
 internal fun PlayerRuntimeController.cleanEnglishSubtitle(): Subtitle? {
-    pickEnglishSubtitle(_uiState.value.addonSubtitles)?.let { return it }
-    pickEnglishSubtitle(cleanAllAddonSubtitles)?.let { return it }
+    // Of the English subtitles from the add-ons, the one made for the video's release:
+    // timed like the video, so lining it up needs no frame-rate conversion
+    val english = (_uiState.value.addonSubtitles + cleanAllAddonSubtitles).distinctBy { it.url }
+        .filter { pickEnglishSubtitle(listOf(it)) != null }
+    releaseMatchedSubtitle(english)?.let { return it }
     val key = cleanContentKey ?: return null
     if (cleanFallbackEnglishKey == key) return cleanFallbackEnglish
     cleanFallbackEnglishKey = key
