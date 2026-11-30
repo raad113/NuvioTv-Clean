@@ -125,8 +125,13 @@ internal fun PlayerRuntimeController.fetchCleanStreamSkips(id: String?, season: 
             // Used as they are until they are lined up with this copy (maybeAlignCleanStreamSkips)
             cleanSkipsRaw = skips
             cleanPendingRaw = result.pending
-            cleanSkips = skips
-            cleanPending = result.pending
+            // Until the alignment has finished (it needs this copy's subtitles, which take a
+            // little while), scenes without a fingerprint are moved by the shift learned the
+            // last time this copy played, or else by the timing fix others shared
+            val early = cleanStreamProvisionalShift(contentKey, result.corrections)
+            cleanSkips = skips.map { it.shiftedIfUnplaced(early) }
+            cleanPending = result.pending.map { it.shiftedIfUnplaced(early) }
+            if (early != null) cleanDiag("Before alignment: scenes without a fingerprint moved ${early / 100 / 10.0} s (learned or shared)")
             cleanCorrections = result.corrections
             cleanAnchors = result.anchors
             cleanMatchedCorrectionMs = null
@@ -598,3 +603,26 @@ internal fun PlayerRuntimeController.chooseCleanStreamMark(kind: CleanStreamMark
         fetchCleanStreamSkips(contentId, currentSeason, currentEpisode)
     }
 }
+
+/** Title and file: the same copy plays again with the same timing. */
+internal fun PlayerRuntimeController.cleanStreamCopyKey(contentKey: String): String =
+    contentKey + "|" + (currentFilename ?: currentVideoSize?.toString() ?: currentStreamUrl.substringBefore('?').takeLast(80))
+
+/**
+ * Shift used before the alignment finishes: what this copy needed last time, else the
+ * typical timing fix others shared for this title, plus this TV's own adjustment.
+ */
+internal fun PlayerRuntimeController.cleanStreamProvisionalShift(
+    contentKey: String,
+    corrections: List<com.nuvio.tv.core.cleanstream.TimingCorrection>,
+): Long? {
+    val learned = CleanStreamSettings.learnedShift(cleanStreamCopyKey(contentKey))
+    val shared = corrections.map { it.offsetMs }.sorted().let { it.getOrNull(it.size / 2) }
+    val base = learned ?: shared
+    val manual = CleanStreamSettings.titleOffset(contentKey)
+    return if (base == null && manual == null) null else (base ?: 0L) + (manual ?: 0L)
+}
+
+private fun CleanSkip.shiftedIfUnplaced(shift: Long?): CleanSkip =
+    if (shift == null || refId != null) this
+    else copy(startMs = (startMs + shift).coerceAtLeast(0L), endMs = (endMs + shift).coerceAtLeast(500L))

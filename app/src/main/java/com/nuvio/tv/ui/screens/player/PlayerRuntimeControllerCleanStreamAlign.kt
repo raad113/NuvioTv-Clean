@@ -26,13 +26,13 @@ import kotlin.math.abs
 private const val CLEAN_REALIGN_MIN_INTERVAL_MS = 60_000L
 
 /** Wait this long after a film starts before reading its fingerprint, so the video buffers first. */
-private const val CLEAN_ALIGN_START_DELAY_MS = 15_000L
+private const val CLEAN_ALIGN_START_DELAY_MS = 5_000L
 
 /** Scenes placed automatically needed before an unplaced scene borrows their shift. */
 private const val NEARBY_MIN_PLACED = 3
 
 /** ...unless a flagged scene starts within this time of the beginning. */
-private const val CLEAN_ALIGN_EARLY_SCENE_MS = 90_000L
+private const val CLEAN_ALIGN_EARLY_SCENE_MS = 10 * 60_000L
 
 /** Show "lined up" only when a skip moved at least this much. */
 private const val ALIGN_NOTICE_MIN_SHIFT_MS = 1_000L
@@ -334,6 +334,10 @@ internal fun PlayerRuntimeController.maybeAlignCleanStreamSkips() {
         if (cleanSkipsKey != requestKey || cleanSkipsRaw !== raw || cleanPendingRaw !== pendingRaw) return@launchCleanStream
         cleanSkips = aligned
         cleanPending = alignedPending
+        // Remember this copy's shift, so the next playback is right from the first second
+        if (known.size >= NEARBY_MIN_PLACED) {
+            cleanAutoShiftMs?.let { shift -> cleanContentKey?.let { CleanStreamSettings.setLearnedShift(cleanStreamCopyKey(it), shift) } }
+        }
         cleanMatchedCorrectionMs = matchedCorrection
         recomputeMergedSkipIntervals()
         val moved = aligned.zip(raw).maxOfOrNull { (a, r) -> abs(a.startMs - r.startMs) } ?: 0L

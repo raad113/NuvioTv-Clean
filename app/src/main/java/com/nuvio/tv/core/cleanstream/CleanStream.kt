@@ -335,6 +335,20 @@ object CleanStreamSettings {
         }?.apply()
     }
 
+    private const val KEY_LEARNED_SHIFT_PREFIX = "learned_shift_"
+
+    /**
+     * How far the scenes without a fingerprint were moved the last time this copy
+     * ([copyKey]: title and file) was lined up, used straight away the next time it
+     * plays, before the alignment has finished. Null when not known.
+     */
+    fun learnedShift(copyKey: String): Long? =
+        prefs?.takeIf { it.contains(KEY_LEARNED_SHIFT_PREFIX + copyKey) }?.getLong(KEY_LEARNED_SHIFT_PREFIX + copyKey, 0L)
+
+    fun setLearnedShift(copyKey: String, shiftMs: Long) {
+        prefs?.edit()?.putLong(KEY_LEARNED_SHIFT_PREFIX + copyKey, shiftMs)?.apply()
+    }
+
     /** This profile: true shows a "Skip" button for each scene instead of skipping by itself. */
     fun setSkipWithButton(withButton: Boolean) {
         prefs?.edit()?.putBoolean(KEY_SKIP_BUTTON_PREFIX + activeProfileId, withButton)?.apply()
