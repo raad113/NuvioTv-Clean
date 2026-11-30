@@ -1,0 +1,108 @@
+# Nuvio Clean test checklist
+
+Go through this list on the TV before you make a Nightly build Stable
+("Promote to stable"). Each check says what to do with the remote and what
+you should see. If something goes wrong, open the timer button in the player
+and choose **Send sync report**, then note which check failed.
+
+You need two profiles: one adult profile ("skip with a button") and one
+children's profile ("skip by itself"). Use a film that you know has flagged
+scenes. One with two scenes close together is best.
+
+## 1. Install and start
+
+1. Install the new Nightly with the Downloader app, or update it from the
+   app's update screen (Nightly channel).
+2. Open the app and check that the version number (in Settings) matches
+   the build you want to test (1.0.<build number>).
+3. Open Settings > Nuvio Clean and check that the settings you had before
+   are still there.
+
+## 2. Children's profile: scenes are skipped by themselves
+
+1. Switch to the children's profile and start the test film.
+2. When the film starts, a short notice should say how many scenes will be
+   skipped.
+3. Let it play up to a flagged scene. The film should jump past it, and a
+   short "Skipped a scene" notice should appear. No scene card should appear,
+   and there should be no way to go back.
+4. **Scenes close together:** at a spot where two scenes follow each other,
+   the app should jump past both at once. You should not see any part of the
+   second scene.
+5. **A swear word inside a scene:** where a scene also has strong language,
+   the scene should still be skipped, not only muted.
+6. Rewind to just before a scene you already passed.
+   When it plays again, it should be skipped again.
+
+## 3. Adult profile: the scene card
+
+1. Switch to the adult profile and start the same film.
+2. When a scene starts, a card should appear at the bottom right with
+   **Skip · Don't skip · ✕**. Left and Right move between the buttons, OK
+   presses, and Back closes the card.
+3. Press **Skip**. The film should jump past the scene. For about 6 seconds
+   the card should show **↩ Go back · ✗ Wrong · ✕**. Press **Go back** once
+   and check that it returns to the start of the scene.
+4. At the next scene, press **Don't skip** and let it play. When it ends, the
+   card should show **✓ Right · ✗ Wrong · ✕** for about 15 seconds.
+5. Press **Wrong**. It should ask "Not a scene / Wrong time". Choose **Wrong
+   time** and check that the timing panel opens. Press Back to close it.
+6. **A swear word inside a scene:** while the card is showing for a scene that
+   also has strong language, the swear word should still be muted.
+
+## 4. Muting strong language
+
+1. Turn on English subtitles and play a part of the film with swear words.
+   The sound should go quiet for just the swear word and come back straight
+   after.
+2. Play a part where the subtitle hides a swear word with stars (for example
+   "f\*\*\*"). It should be muted too.
+3. Turn subtitles off and play a part with swear words again. They should
+   still be muted, because the app uses an English subtitle in the
+   background. This can take a minute after the film starts.
+4. If you use a soundbar with passthrough turned on, the app should tell you
+   once that muting doesn't work with passthrough.
+
+## 5. Marking a missed scene
+
+1. On the adult profile, hold OK during a quiet part of the film. A red
+   "Marking" tag should appear.
+2. Wait a few seconds and press OK. A list should appear: Kissing, Nudity,
+   Sex, Violence, Language.
+3. Choose **Cancel**. It should say "Cancelled. Nothing was shared."
+4. Mark again and this time don't choose anything. After about 10 seconds it
+   should be sent as Kissing, and a "Shared ✓" notice should appear.
+5. Remove that test mark afterwards on the admin page.
+
+## 6. No internet
+
+1. Play the test film once while online, then stop it.
+2. Unplug the network cable or turn Wi-Fi off on the TV box.
+3. Start the same film again. It should say "Offline · Using the skips saved
+   on this TV" and still skip the scenes.
+4. Start a film you have never played before, still offline:
+   - On the adult profile it should say that the skips couldn't be loaded
+     and that scenes won't be skipped.
+   - On the children's profile it should say the same and pause the film.
+     It should only play after you press Play.
+5. Turn the internet back on while that film is open. Within a few minutes
+   a "Skips loaded" notice should appear.
+
+## 7. Other things to check
+
+1. **Resume:** stop a film partway, then open it again. The card should offer
+   **Continue / Start over**, and both should work.
+2. **Arabic:** switch the Nuvio Clean language to Arabic. The notices and the
+   scene card should be in Arabic. Switch back afterwards.
+3. **Arabic subtitle:** pick an "Arabic" subtitle that is really in another
+   language. The app should switch once to a real Arabic subtitle.
+4. **Home screen:** the Nuvio Clean rows should be at the top (if that setting
+   is on), and edited films should show the shield on their poster.
+5. **Sync report:** in the player, press the timer button and choose **Send
+   sync report**. Check that it arrives on the admin page and has a "Skips:"
+   line.
+
+## When everything passes
+
+Run the "Promote to stable" workflow on GitHub with the build number of this
+Nightly.
