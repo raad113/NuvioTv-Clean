@@ -20,6 +20,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -77,17 +79,17 @@ internal fun CleanStreamTimingDialog(
                     color = NuvioTheme.colors.TextPrimary,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)) {
-                    Button(onClick = { onAdjust(-5_000L) }) { Text("−5 s") }
-                    Button(onClick = { onAdjust(-1_000L) }, modifier = Modifier.focusRequester(firstFocus)) { Text("−1 s") }
-                    Button(onClick = { onAdjust(1_000L) }) { Text("+1 s") }
-                    Button(onClick = { onAdjust(5_000L) }) { Text("+5 s") }
+                    Button(onClick = { onAdjust(-5_000L) }, colors = readable()) { Text("−5 s") }
+                    Button(onClick = { onAdjust(-1_000L) }, modifier = Modifier.focusRequester(firstFocus), colors = readable()) { Text("−1 s") }
+                    Button(onClick = { onAdjust(1_000L) }, colors = readable()) { Text("+1 s") }
+                    Button(onClick = { onAdjust(5_000L) }, colors = readable()) { Text("+5 s") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)) {
-                    Button(onClick = onReset) { Text(com.nuvio.tv.core.cleanstream.CleanText.t("Reset", "إعادة ضبط")) }
-                    Button(onClick = onDismiss) { Text(com.nuvio.tv.core.cleanstream.CleanText.t("Done", "تم")) }
+                    Button(onClick = onReset, colors = readable()) { Text(com.nuvio.tv.core.cleanstream.CleanText.t("Reset", "إعادة ضبط")) }
+                    Button(onClick = onDismiss, colors = readable()) { Text(com.nuvio.tv.core.cleanstream.CleanText.t("Done", "تم")) }
                 }
                 // NuvioTv-Clean: send what the app did with this film's timing, to find timing problems
-                Button(onClick = onSendReport) { Text(com.nuvio.tv.core.cleanstream.CleanText.t("Send sync report", "إرسال تقرير التوقيت")) }
+                Button(onClick = onSendReport, colors = readable()) { Text(com.nuvio.tv.core.cleanstream.CleanText.t("Send sync report", "إرسال تقرير التوقيت")) }
                 Row {
                 }
             }
@@ -103,3 +105,7 @@ private fun describe(offsetMs: Long): String {
     return if (offsetMs < 0) com.nuvio.tv.core.cleanstream.CleanText.t("Scenes $amount earlier", "تقديم المشاهد $amount")
     else com.nuvio.tv.core.cleanstream.CleanText.t("Scenes $amount later", "تأخير المشاهد $amount")
 }
+
+/** The focused button is white: its text must be dark to be read. */
+@Composable
+private fun readable() = ButtonDefaults.colors(focusedContainerColor = Color.White, focusedContentColor = Color.Black)

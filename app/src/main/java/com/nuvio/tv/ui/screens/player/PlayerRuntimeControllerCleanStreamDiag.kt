@@ -60,6 +60,10 @@ internal fun PlayerRuntimeController.sendCleanStreamSyncReport() {
     val steps = synchronized(cleanDiagLines) { cleanDiagLines.joinToString("\n") }
     launchCleanStream("cleanstream report") {
         val sent = withContext(Dispatchers.IO) { CleanStreamClient.sendReportNow("sync", header + steps) }
-        showCleanStreamNotice(if (sent) "Sync report sent. Thank you!" else "Could not send the report. Check the internet connection.")
+        showCleanStreamNotice(
+            important = true,
+            text = if (sent) com.nuvio.tv.core.cleanstream.CleanText.t("Sync report sent. Thank you!", "تم إرسال تقرير التوقيت. شكراً!")
+            else com.nuvio.tv.core.cleanstream.CleanText.t("Could not send the report. Try again in a few minutes.", "تعذر إرسال التقرير. حاول مرة أخرى بعد دقائق."),
+        )
     }
 }

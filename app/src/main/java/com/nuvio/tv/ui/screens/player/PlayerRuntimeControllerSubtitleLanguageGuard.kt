@@ -56,7 +56,7 @@ internal fun PlayerRuntimeController.checkShownSubtitleLanguage() {
     // Clearly not Arabic: switch once to the first Arabic subtitle from the add-ons
     if (subLangGuardArabic > 0 && subLangGuardLatin < subLangGuardArabic * 6) return
     subLangGuardDone = true
-    val next = state.addonSubtitles.firstOrNull { isArabicLang(it.lang) }
+    val next = releaseMatchedSubtitle(state.addonSubtitles.filter { isArabicLang(it.lang) })
     if (next == null) {
         showCleanStreamNotice(important = true, text = CleanText.t(
             "This subtitle is not Arabic, and no other Arabic subtitle was found",

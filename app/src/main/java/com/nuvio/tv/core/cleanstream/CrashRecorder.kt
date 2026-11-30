@@ -44,8 +44,19 @@ object CrashRecorder {
     }
 
     /** Record an error Nuvio Clean caught (the app keeps running), and send it if the viewer chose to. */
+    /** When each kind of handled error was last recorded: the same one repeating is one report. */
+    private val lastHandledAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private const val SAME_ERROR_QUIET_MS = 30 * 60_000L
+
     fun recordHandled(where: String, error: Throwable) {
         Log.w(TAG, "Nuvio Clean error in $where", error)
+        // An error that repeats (e.g. on every playback tick) is reported once in a while only,
+        // so it does not use up the server's report allowance and block the sync report
+        val kind = "$where|${error.javaClass.name}"
+        val now = System.currentTimeMillis()
+        val last = lastHandledAt[kind]
+        if (last != null && now - last < SAME_ERROR_QUIET_MS) return
+        lastHandledAt[kind] = now
         runCatching { write("error", "Handled error in $where", error) }
         sendPendingInBackground()
     }

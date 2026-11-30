@@ -1789,9 +1789,10 @@ internal fun PlayerRuntimeController.tryAutoSelectPreferredSubtitleFromAvailable
         // If internal match is secondary and a primary addon match exists, prefer the addon.
         if (matchedTargetPosition > 0 && addonSubtitlesLoaded) {
             val primaryTarget = targets.first()
-            val primaryAddonMatch = state.addonSubtitles.firstOrNull { subtitle ->
+            // NuvioTv-Clean: of those, the one made for the same release as the video
+            val primaryAddonMatch = releaseMatchedSubtitle(state.addonSubtitles.filter { subtitle ->
                 PlayerSubtitleUtils.matchesLanguageCode(subtitle.lang, primaryTarget)
-            }
+            })
             if (primaryAddonMatch != null) {
                 autoSubtitleSelected = true
                 Log.d(
@@ -1892,10 +1893,11 @@ internal fun PlayerRuntimeController.tryAutoSelectPreferredSubtitleFromAvailable
     val addonMatch = run {
         // Try each target in priority order so primary language is preferred over secondary.
         for (target in targets) {
-            val match = state.addonSubtitles.firstOrNull { subtitle ->
+            // NuvioTv-Clean: of those, the one made for the same release as the video
+            val match = releaseMatchedSubtitle(state.addonSubtitles.filter { subtitle ->
                 (!useForcedSubtitles || !addonSubtitleIsForced(subtitle)) &&
                     PlayerSubtitleUtils.matchesLanguageCode(subtitle.lang, target)
-            }
+            })
             if (match != null) {
                 Log.d(
                     PlayerRuntimeController.TAG,
