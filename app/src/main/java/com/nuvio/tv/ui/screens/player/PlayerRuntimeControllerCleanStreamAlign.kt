@@ -28,6 +28,9 @@ private const val CLEAN_REALIGN_MIN_INTERVAL_MS = 60_000L
 /** Wait this long after a film starts before reading its fingerprint, so the video buffers first. */
 private const val CLEAN_ALIGN_START_DELAY_MS = 15_000L
 
+/** Scenes placed automatically needed before an unplaced scene borrows their shift. */
+private const val NEARBY_MIN_PLACED = 3
+
 /** ...unless a flagged scene starts within this time of the beginning. */
 private const val CLEAN_ALIGN_EARLY_SCENE_MS = 90_000L
 
@@ -267,22 +270,56 @@ internal fun PlayerRuntimeController.maybeAlignCleanStreamSkips() {
                     else -> skip
                 }
             }
-            // This TV's own adjustment is a fine-tune on top of the automatic placement (by
-            // dialogue, shared correction or frame rate), for scenes without a fingerprint
             if (skip.refId != null) return placed
             synchronized(autoShifts) { autoShifts += placed.startMs - skip.startMs }
+            return placed
+        }
+
+        val placedRaw = raw.map { line(it) }
+        val placedPendingRaw = pendingRaw.map { line(it) }
+
+        // Scenes without a fingerprint that nothing could place (too few dialogue matches
+        // near them) take the shift of the nearest scenes that were placed: the difference
+        // between two copies changes slowly through a film, so it is read between them.
+        val known = (raw + pendingRaw).zip(placedRaw + placedPendingRaw)
+            .filter { (r, _) -> r.refId == null && placedHow[r.key] != null }
+            .map { (r, a) -> r.startMs to (a.startMs - r.startMs) }
+            .sortedBy { it.first }
+        fun nearbyShift(t: Long): Long? {
+            if (known.size < NEARBY_MIN_PLACED) return null
+            val before = known.lastOrNull { it.first <= t }
+            val after = known.firstOrNull { it.first >= t }
+            return when {
+                before != null && after != null && after.first > before.first ->
+                    before.second + (after.second - before.second) * (t - before.first) / (after.first - before.first)
+                before != null -> before.second
+                else -> after?.second
+            }
+        }
+        val finalShifts = mutableListOf<Long>()
+        fun finish(r: CleanSkip, a: CleanSkip): CleanSkip {
+            if (r.refId != null) return a
+            var placed = a
+            if (placedHow[r.key] == null) {
+                nearbyShift(r.startMs)?.let { shift ->
+                    placedHow[r.key] = "from nearby scenes ${if (shift > 0) "+" else ""}${shift / 100 / 10.0} s"
+                    placed = r.copy(startMs = (r.startMs + shift).coerceAtLeast(0L), endMs = (r.endMs + shift).coerceAtLeast(500L))
+                }
+            }
+            finalShifts += placed.startMs - r.startMs
+            // This TV's own adjustment is a fine-tune on top of the automatic placement (by
+            // dialogue, shared correction, frame rate or nearby scenes), for scenes without a fingerprint
             val manual = manualOffset ?: return placed
             return placed.copy(
                 startMs = (placed.startMs + manual).coerceAtLeast(0L),
                 endMs = (placed.endMs + manual).coerceAtLeast(500L),
             )
         }
-
-        val aligned = raw.map { line(it) }
-        val alignedPending = pendingRaw.map { line(it) }
+        val aligned = raw.zip(placedRaw).map { (r, a) -> finish(r, a) }
+        val alignedPending = pendingRaw.zip(placedPendingRaw).map { (r, a) -> finish(r, a) }
         // Typical automatic shift of the scenes without a fingerprint, so a shared timing
         // fix can include it (shared corrections count from the stored times)
-        cleanAutoShiftMs = synchronized(autoShifts) { autoShifts.sorted().getOrNull(autoShifts.size / 2) }
+        cleanAutoShiftMs = finalShifts.sorted().getOrNull(finalShifts.size / 2)
         cleanDiag("Align: this copy ${local?.let { "${it.kind}, ${it.cues.size} lines" } ?: "no fingerprint"}, ${refs.size} marked-copy fingerprints, manual adjustment ${manualOffset ?: "none"}")
         (raw + pendingRaw).zip(aligned + alignedPending).take(40).forEach { (r, a2) ->
             val how = when {

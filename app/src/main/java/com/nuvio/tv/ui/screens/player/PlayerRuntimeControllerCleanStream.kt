@@ -289,7 +289,10 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
     if (shown == null && english == null) return
     val sync = shown?.let { cleanSubtitleSync(it.url) }
     // The subtitle delay is part of the key: mutes are stored at the times they happen on screen
-    val key = "${shown?.url}|${english?.url}|${config.customMuteWords}|${sync?.first}|$currentStreamUrl|${state.subtitleDelayMs}"
+    // ...and this copy's timing once known (read by the skip alignment), so the English
+    // words are placed again as soon as it is there
+    val localKey = cleanLocalRef?.let { "${it.kind}${it.cues.size}" }
+    val key = "${shown?.url}|${english?.url}|${config.customMuteWords}|${sync?.first}|$currentStreamUrl|${state.subtitleDelayMs}|$localKey"
     val shownDelayMs = state.subtitleDelayMs.toLong()
     if (key == cleanSubtitleSourceKey) return
     cleanSubtitleSourceKey = key
@@ -316,12 +319,16 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
 
         // 2. Words in the English subtitle, lined up with this copy. Its file may be
         //    timed for another release, so its times are never used as they are.
+        if (english == null) cleanDiag("Mutes: no English subtitle yet")
         if (english != null) {
             val cues = SubtitleProfanity.loadCues(english.url, english.headers)
             val found = SubtitleProfanity.findMutes(cues, words)
+            if (cleanSubtitleSourceKey != key) return@launchCleanStream
+            cleanDiag("Mutes: English subtitle ${english.lang}, ${cues.size} lines, ${found.size} with swear words")
             if (found.isNotEmpty()) {
                 // This copy's real timing: built-in subtitles, or the watched subtitle once synced
-                val local = cleanStreamLocalTimeline()
+                // (already read by the skip alignment, or read now with a time limit)
+                val local = cleanLocalRef ?: withTimeoutOrNull(30_000L) { cleanStreamLocalTimeline() }
                 val englishRef = cues.map { it.startMs to it.endMs }.sortedBy { it.first }.distinct()
                     .takeIf { it.size >= com.nuvio.tv.core.cleanstream.TimingRef.MIN_CUES }
                     ?.let { com.nuvio.tv.core.cleanstream.TimingRef("subtitle", null, it) }
