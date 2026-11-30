@@ -1,0 +1,160 @@
+package com.nuvio.tv.core.cleanstream
+
+import java.io.File
+import java.security.MessageDigest
+
+/*
+ * NuvioTv-Clean: the player's skip decisions, kept free of Android code so
+ * they can be checked by unit tests (CleanStreamRulesTest). The player files
+ * (PlayerRuntimeControllerCleanStream*.kt) call these instead of deciding
+ * inline.
+ */
+
+/** Where a title's skips came from. */
+enum class SkipsSource {
+    /** The skip server answered (with scenes, or with none for this title). */
+    SERVER,
+
+    /** The server could not be reached; the copy saved on this TV last time is used. */
+    SAVED,
+
+    /** The server could not be reached and nothing was saved: nothing will be skipped. */
+    FAILED,
+}
+
+object CleanStreamRules {
+    /** Waits between attempts to load the skips again after a failure (about 9 minutes in all). */
+    val RETRY_DELAYS_MS: List<Long> = listOf(15_000L, 30_000L, 60_000L, 120_000L, 300_000L)
+
+    /** A marked scene shorter than this is not sent. */
+    const val MIN_MARK_MS = 1_000L
+
+    /**
+     * True when an HTTP status from the skip server is a real answer about
+     * the title. 404 means the server knows nothing about it, which is the
+     * same as "no scenes". Anything else (no connection, a timeout, a server
+     * error, a rejected key) is a failure: the viewer must be told that
+     * nothing will be skipped, not shown "no scenes".
+     */
+    fun serverAnswered(httpCode: Int): Boolean = httpCode in 200..299 || httpCode == 404
+
+    /**
+     * The scenes this profile acts on by itself. Profiles that skip by
+     * themselves (children's) skip unconfirmed scenes too, so they stay
+     * protected while the data is checked. Profiles with the scene card
+     * (adults) get confirmed scenes plus unconfirmed word mutes, which cost
+     * nothing if they were marked wrongly; their other unconfirmed scenes are
+     * offered on the card instead.
+     */
+    fun candidates(skipsByThemselves: Boolean, confirmed: List<CleanSkip>, pending: List<CleanSkip>): List<CleanSkip> =
+        if (skipsByThemselves) confirmed + pending else confirmed + pending.filter { it.channel == "audio" }
+
+    /**
+     * The scene playing at [positionMs], with the viewer's timing adjustment
+     * ([offsetMs]) and safety margin ([marginMs]) applied. It stops
+     * [endMarginMs] before the padded end, because a skip lands just after
+     * the end anyway.
+     */
+    fun activeScene(
+        positionMs: Long,
+        candidates: List<CleanSkip>,
+        offsetMs: Long,
+        marginMs: Long,
+        endMarginMs: Long,
+        isDisabled: (CleanSkip) -> Boolean = { false },
+    ): CleanSkip? = candidates.firstOrNull {
+        positionMs >= it.startMs + offsetMs - marginMs &&
+            positionMs < it.endMs + offsetMs + marginMs - endMarginMs &&
+            !isDisabled(it)
+    }
+
+    /** Where a skip of [scene] lands: just after its padded end, never past the video's end. */
+    fun skipTarget(scene: CleanSkip, offsetMs: Long, marginMs: Long, durationMs: Long): Long =
+        (scene.endMs + offsetMs + marginMs + 50).coerceIn(0L, if (durationMs > 0) durationMs else Long.MAX_VALUE)
+
+    /**
+     * The times to send for a scene the viewer marked from [startPositionMs]
+     * to [endPositionMs] on this TV, as they are on the reference copy (this
+     * TV's timing adjustment removed). Null when it is too short to send.
+     */
+    fun markedSpan(startPositionMs: Long, endPositionMs: Long, offsetMs: Long): Pair<Long, Long>? {
+        if (endPositionMs - startPositionMs < MIN_MARK_MS) return null
+        val start = (startPositionMs - offsetMs).coerceAtLeast(0L)
+        val end = (endPositionMs - offsetMs).coerceAtLeast(start + MIN_MARK_MS)
+        return start to end
+    }
+
+    /**
+     * Children's profiles are paused when the skips could not be loaded at
+     * all, so a film never plays unfiltered without a grown-up deciding to
+     * go on (pressing Play). A saved copy is good enough to keep playing.
+     */
+    fun pauseForMissingSkips(source: SkipsSource, skipsByThemselves: Boolean): Boolean =
+        skipsByThemselves && source == SkipsSource.FAILED
+}
+
+/**
+ * The last skip list downloaded for each title and filter setting, kept on
+ * the TV so a title still has its skips when the server can't be reached.
+ * Each entry is one small JSON file (the server's answer as it came).
+ */
+class CleanStreamSavedSkips(private val dir: File, private val maxEntries: Int = 300) {
+
+    /** A saved answer and when it was saved (milliseconds since 1970). */
+    data class Saved(val body: String, val savedAtMs: Long)
+
+    fun save(contentId: String, filterKey: String, body: String) {
+        runCatching {
+            dir.mkdirs()
+            val file = File(dir, fileName(contentId, filterKey))
+            val temp = File(dir, file.name + ".tmp")
+            temp.writeText(body, Charsets.UTF_8)
+            if (!temp.renameTo(file)) {
+                file.delete()
+                temp.renameTo(file)
+            }
+            trim()
+        }
+    }
+
+    fun load(contentId: String, filterKey: String): Saved? = runCatching {
+        val file = File(dir, fileName(contentId, filterKey))
+        if (!file.isFile) null else Saved(file.readText(Charsets.UTF_8), file.lastModified())
+    }.getOrNull()
+
+    /** Keep only the newest [maxEntries] titles. */
+    private fun trim() {
+        val files = dir.listFiles { f -> f.name.endsWith(".json") } ?: return
+        if (files.size <= maxEntries) return
+        files.sortedByDescending { it.lastModified() }.drop(maxEntries).forEach { it.delete() }
+    }
+
+    companion object {
+        /** A safe file name for a title and filter setting. */
+        fun fileName(contentId: String, filterKey: String): String {
+            val digest = MessageDigest.getInstance("SHA-1").digest("$contentId|$filterKey".toByteArray(Charsets.UTF_8))
+            return digest.joinToString("") { "%02x".format(it) } + ".json"
+        }
+    }
+}
+
+/**
+ * One flagged scene on the copy the skip data was made for.
+ * (Kept here, free of Android code, so the rules above can be tested.)
+ */
+data class CleanSkip(
+    val startMs: Long,
+    val endMs: Long,
+    val channel: String,
+    val label: String,
+    /** Server segment ids behind this skip, used for confirming or rejecting it. */
+    val ids: List<String> = emptyList(),
+    /** Timing fingerprint of the copy the skip was marked on (null if unknown). */
+    val refId: String? = null,
+    /** Length of that copy in milliseconds (null if unknown). */
+    val durationMs: Long? = null,
+    /** The server's category: "sex", "nudity", "violence", "language"... */
+    val category: String = "",
+) {
+    val key: String get() = "$startMs-$endMs"
+}

@@ -92,23 +92,7 @@ object CleanStreamTiming {
     }
 }
 
-/** One stretch of video to skip (or, for channel "audio", to mute). */
-data class CleanSkip(
-    val startMs: Long,
-    val endMs: Long,
-    val channel: String,
-    val label: String,
-    /** Server segment ids behind this skip, used for confirming or rejecting it. */
-    val ids: List<String> = emptyList(),
-    /** Timing fingerprint of the copy the skip was marked on (null if unknown). */
-    val refId: String? = null,
-    /** Length of that copy in milliseconds (null if unknown). */
-    val durationMs: Long? = null,
-    /** The server's category: "sex", "nudity", "violence", "language"... */
-    val category: String = "",
-) {
-    val key: String get() = "$startMs-$endMs"
-}
+// CleanSkip (one stretch of video to skip, or for channel "audio" to mute) is in CleanStreamRules.kt
 
 /**
  * Timing fingerprint of one copy of a film: the start and end times of its
@@ -173,6 +157,12 @@ data class CleanStreamSkips(
     val corrections: List<TimingCorrection> = emptyList(),
     /** Dialogue quoted by skips without a fingerprint, to line those skips up by the subtitle. */
     val anchors: List<DialogueAnchor> = emptyList(),
+    /** Where these came from: the server, the copy saved on this TV, or nowhere (failed). */
+    val source: SkipsSource = SkipsSource.SERVER,
+    /** For a saved copy: when it was saved (milliseconds since 1970). */
+    val savedAtMs: Long? = null,
+    /** For a failure: why, in a few words (for the sync report). */
+    val failure: String? = null,
 )
 
 /** A line of dialogue (as quoted, maybe censored) heard at [timeMs] in the skip data's copy. */
@@ -230,6 +220,8 @@ object CleanStreamSettings {
         if (prefs != null) return
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = p
+        // The last skips downloaded for each title, for when the server can't be reached
+        CleanStreamClient.savedSkips = CleanStreamSavedSkips(java.io.File(context.applicationContext.filesDir, "cleanstream_skips"))
         appId = p.getString(KEY_APP_ID, null) ?: java.util.UUID.randomUUID().toString().replace("-", "").also {
             p.edit().putString(KEY_APP_ID, it).apply()
         }
@@ -410,37 +402,68 @@ object CleanStreamClient {
     suspend fun fetchSkips(contentId: String, config: CleanStreamConfig): CleanStreamSkips = withContext(Dispatchers.IO) {
         if (!config.enabled) return@withContext CleanStreamSkips()
         if (!Regex("^tt\\d+(:\\d+:\\d+)?$").matches(contentId)) return@withContext CleanStreamSkips()
-        try {
+        val levels = JSONObject().apply { config.levels.forEach { (cat, level) -> put(cat.key, level.key) } }
+        val filterKey = levels.toString()
+        val (code, body) = try {
             val id = URLEncoder.encode(contentId, "UTF-8")
-            val levels = JSONObject().apply { config.levels.forEach { (cat, level) -> put(cat.key, level.key) } }
-            val query = URLEncoder.encode(levels.toString(), "UTF-8")
-            val body = request("GET", "${config.serverUrl.trimEnd('/')}/api/skips/$id?pending=1&config=$query")
-                ?: return@withContext CleanStreamSkips()
-            val json = JSONObject(body)
-            CleanStreamSkips(
-                skips = parseList(json.optJSONArray("skips")),
-                pending = parseList(json.optJSONArray("pending")),
-                corrections = json.optJSONArray("corrections")?.let { a ->
-                    (0 until a.length()).mapNotNull { i ->
-                        val o = a.optJSONObject(i) ?: return@mapNotNull null
-                        val refId = o.optString("refId").takeIf { it.matches(Regex("^[0-9a-f]{16}$")) } ?: return@mapNotNull null
-                        TimingCorrection(refId, o.optLong("offsetMs", 0))
-                    }
-                }.orEmpty(),
-                anchors = json.optJSONArray("anchors")?.let { a ->
-                    (0 until minOf(a.length(), 400)).mapNotNull { i ->
-                        val o = a.optJSONObject(i) ?: return@mapNotNull null
-                        val text = o.optString("text").take(120).takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                        val t = o.optLong("t", -1L).takeIf { it >= 0 } ?: return@mapNotNull null
-                        DialogueAnchor(t, text)
-                    }
-                }.orEmpty(),
-            )
+            val query = URLEncoder.encode(filterKey, "UTF-8")
+            requestWithStatus("GET", "${config.serverUrl.trimEnd('/')}/api/skips/$id?pending=1&config=$query")
         } catch (e: Exception) {
-            Log.w(TAG, "Could not load skips for $contentId: ${e.message}")
-            CleanStreamSkips()
+            -1 to null
         }
+        if (body != null) {
+            val parsed = runCatching { parseSkips(JSONObject(body)) }.getOrNull()
+            if (parsed != null) {
+                // Kept on the TV for the next time the server can't be reached
+                savedSkips?.save(contentId, filterKey, body)
+                return@withContext parsed
+            }
+        } else if (CleanStreamRules.serverAnswered(code)) {
+            // The server answered that it knows nothing about this title: no scenes
+            return@withContext CleanStreamSkips()
+        }
+        val why = when {
+            body != null -> "unreadable answer"
+            code < 0 -> "no connection"
+            else -> "server answered $code"
+        }
+        Log.w(TAG, "Could not load skips for $contentId: $why")
+        savedCopy(contentId, config, why) ?: CleanStreamSkips(source = SkipsSource.FAILED, failure = why)
     }
+
+    /**
+     * The skips saved on this TV the last time [contentId] was loaded with
+     * these filter levels, or null when there are none.
+     */
+    fun savedCopy(contentId: String, config: CleanStreamConfig, why: String): CleanStreamSkips? {
+        val levels = JSONObject().apply { config.levels.forEach { (cat, level) -> put(cat.key, level.key) } }
+        val saved = savedSkips?.load(contentId, levels.toString()) ?: return null
+        val parsed = runCatching { parseSkips(JSONObject(saved.body)) }.getOrNull() ?: return null
+        return parsed.copy(source = SkipsSource.SAVED, savedAtMs = saved.savedAtMs, failure = why)
+    }
+
+    /** Skip lists saved on this TV (set up by [CleanStreamSettings.init]). */
+    @Volatile internal var savedSkips: CleanStreamSavedSkips? = null
+
+    private fun parseSkips(json: JSONObject): CleanStreamSkips = CleanStreamSkips(
+        skips = parseList(json.optJSONArray("skips")),
+        pending = parseList(json.optJSONArray("pending")),
+        corrections = json.optJSONArray("corrections")?.let { a ->
+            (0 until a.length()).mapNotNull { i ->
+                val o = a.optJSONObject(i) ?: return@mapNotNull null
+                val refId = o.optString("refId").takeIf { it.matches(Regex("^[0-9a-f]{16}$")) } ?: return@mapNotNull null
+                TimingCorrection(refId, o.optLong("offsetMs", 0))
+            }
+        }.orEmpty(),
+        anchors = json.optJSONArray("anchors")?.let { a ->
+            (0 until minOf(a.length(), 400)).mapNotNull { i ->
+                val o = a.optJSONObject(i) ?: return@mapNotNull null
+                val text = o.optString("text").take(120).takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val t = o.optLong("t", -1L).takeIf { it >= 0 } ?: return@mapNotNull null
+                DialogueAnchor(t, text)
+            }
+        }.orEmpty(),
+    )
 
     /**
      * Confirm ("up") or report ("down") a skip.
@@ -607,12 +630,19 @@ object CleanStreamClient {
     }
 
     /** Small HTTP helper: returns the body for 2xx responses, otherwise null. */
-    private fun request(method: String, url: String, jsonBody: String? = null): String? {
+    private fun request(method: String, url: String, jsonBody: String? = null): String? =
+        requestWithStatus(method, url, jsonBody).second
+
+    /**
+     * Like [request], with the HTTP status as well (-1 when there was no
+     * answer at all: no connection, a timeout or a bad address).
+     */
+    private fun requestWithStatus(method: String, url: String, jsonBody: String? = null): Pair<Int, String?> {
         val connection = try {
             URL(url).openConnection() as HttpURLConnection
         } catch (e: Exception) {
             Log.w(TAG, "Bad server address $url: ${e.message}")
-            return null
+            return -1 to null
         }
         return try {
             connection.requestMethod = method
@@ -633,11 +663,12 @@ object CleanStreamClient {
                 connection.setRequestProperty("Content-Type", "application/json")
                 connection.outputStream.use { it.write(jsonBody.toByteArray(Charsets.UTF_8)) }
             }
-            if (connection.responseCode !in 200..299) null
-            else connection.inputStream.bufferedReader().use { it.readText() }
+            val code = connection.responseCode
+            if (code !in 200..299) code to null
+            else code to connection.inputStream.bufferedReader().use { it.readText() }
         } catch (e: Exception) {
             Log.w(TAG, "$method $url failed: ${e.message}")
-            null
+            -1 to null
         } finally {
             connection.disconnect()
         }

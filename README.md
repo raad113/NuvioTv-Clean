@@ -56,6 +56,10 @@ Strong language is muted by itself, both from the skip data and from the subtitl
 
 Set a child's profile to **Skip by itself** (Settings > Nuvio Clean > How scenes are handled). Every flagged scene is then skipped with only a short "Skipped a scene" message. There is no card and no way to go back to a skipped scene.
 
+### If the skip server can't be reached
+
+The app keeps the skips of every film it has played on the TV, so a film you have watched before is still skipped without internet. If a film has nothing saved, the app shows that **scenes won't be skipped** and keeps trying in the background. A children's profile is paused as well, and plays on only when someone presses Play.
+
 ### Mark a scene that was missed
 
 ![Marking a scene: hold OK, press OK, choose what it was](assets/readme/clean-marking.svg)
@@ -147,6 +151,8 @@ https://github.com/raad113/NuvioTv-Clean/releases/latest/download/NuvioTv-Clean.
 بعد انتهاء مشهد شاهدته تسألك البطاقة **"هل كان صحيحًا؟"** لمدة 15 ثانية: **✓ صحيح** يؤكده للجميع، و**✗ خطأ** يسأل: ليس مشهدًا أو توقيت خاطئ، و**✕** أو **رجوع** يغلقها. فأنت تحكم على المشهد بعد مشاهدته فقط. وتُكتم الألفاظ البذيئة تلقائيًا.
 
 **ملفات الأطفال:** اختر **تخطٍّ تلقائي (للأطفال)** من الإعدادات > نوفيو كلين > طريقة التعامل مع المشاهد. يُتخطى عندها كل مشهد مع رسالة قصيرة فقط، دون بطاقة ودون إمكانية الرجوع إلى المشهد.
+
+**إذا تعذر الوصول إلى خادم التخطي:** يحفظ التطبيق على التلفاز مشاهد التخطي لكل فيلم شغّله، فيستمر التخطي في فيلم شاهدته من قبل حتى دون إنترنت. وإذا لم يكن للفيلم شيء محفوظ، يظهر التطبيق أنه **لن يتم تخطي المشاهد** ويواصل المحاولة في الخلفية، ويوقف ملف الأطفال مؤقتًا ولا يتابع إلا عندما يضغط أحد على تشغيل.
 
 **تحديد مشهد فات المجتمع:**
 1. عند بداية المشهد اضغط مطولًا على **OK**، فتظهر علامة حمراء "جاري التحديد".

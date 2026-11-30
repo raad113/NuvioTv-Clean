@@ -78,6 +78,10 @@ internal fun PlayerRuntimeController.fetchCleanStreamSkips(id: String?, season: 
     val config = CleanStreamSettings.config(context).value
     val contentKey = cleanStreamContentId(id, season, episode)
     if (!config.enabled || contentKey == null) {
+        cleanSkipsFetchJob?.cancel()
+        cleanSkipsFetchJob = null
+        cleanMissingSkipsPausePending = false
+        cleanSkipsSource = com.nuvio.tv.core.cleanstream.SkipsSource.SERVER
         cleanSkips = emptyList()
         cleanPending = emptyList()
         cleanSkipsRaw = emptyList()
@@ -119,50 +123,152 @@ internal fun PlayerRuntimeController.fetchCleanStreamSkips(id: String?, season: 
     releaseCleanStreamMute()
     cleanHintsStarted = false
 
-    launchCleanStream("cleanstream") {
-        val result = withTimeoutOrNull(20_000L) { CleanStreamClient.fetchSkips(contentKey, config) }
-            ?: com.nuvio.tv.core.cleanstream.CleanStreamSkips()
+    cleanSkipsSource = com.nuvio.tv.core.cleanstream.SkipsSource.SERVER
+    cleanMissingSkipsPausePending = false
+    cleanPausedForMissingSkips = false
+    cleanSkipsFetchJob?.cancel()
+
+    cleanSkipsFetchJob = launchCleanStream("cleanstream") {
+        var result = loadCleanStreamSkips(contentKey, config)
         // The viewer may have moved to another title while this was loading
-        if (cleanSkipsKey == requestKey) {
-            val skips = result.skips
-            // Used as they are until they are lined up with this copy (maybeAlignCleanStreamSkips)
-            cleanSkipsRaw = skips
-            cleanPendingRaw = result.pending
-            // Until the alignment has finished (it needs this copy's subtitles, which take a
-            // little while), scenes without a fingerprint are moved by the shift learned the
-            // last time this copy played, or else by the timing fix others shared
-            val early = cleanStreamProvisionalShift(contentKey, result.corrections)
-            cleanSkips = skips.map { it.shiftedIfUnplaced(early) }
-            cleanPending = result.pending.map { it.shiftedIfUnplaced(early) }
-            if (early != null) cleanDiag("Before alignment: scenes without a fingerprint moved ${early / 100 / 10.0} s (learned or shared)")
-            cleanCorrections = result.corrections
-            cleanAnchors = result.anchors
-            cleanMatchedCorrectionMs = null
-            cleanAlignKey = null
-            recomputeMergedSkipIntervals()
-            // Once per title (not after a reload, e.g. when a shared scene was just saved),
-            // with a hint on how to mark a scene that was missed (hold OK on any remote)
-            if (cleanStartNoticeKey != contentKey) {
-                cleanStartNoticeKey = contentKey
-                val total = skips.size + result.pending.size
-                val buttons = CleanStreamSettings.current.skipWithButton
-                showCleanStreamNotice(durationMs = CLEAN_START_NOTICE_MS, important = true, text = when {
-                    total > 0 && buttons -> com.nuvio.tv.core.cleanstream.CleanText.t(
-                        "Nuvio Clean · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} · Hold OK to mark a missed scene",
-                        "نوفيو كلين · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} · اضغط مطولاً على OK لتحديد مشهد فات",
-                    )
-                    total > 0 -> com.nuvio.tv.core.cleanstream.CleanText.t(
-                        "Nuvio Clean · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} will be skipped",
-                        "نوفيو كلين · سيتم تخطي ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)}",
-                    )
-                    else -> com.nuvio.tv.core.cleanstream.CleanText.t(
-                        "Nuvio Clean · Hold OK to mark a scene",
-                        "نوفيو كلين · اضغط مطولاً على OK لتحديد مشهد",
-                    )
-                })
+        if (cleanSkipsKey != requestKey) return@launchCleanStream
+        useCleanStreamSkips(contentKey, result)
+        showCleanStreamLoadNotice(contentKey, result)
+
+        // The server could not be reached: try again a few times in the background,
+        // so the skips start working as soon as the connection is back
+        for (wait in com.nuvio.tv.core.cleanstream.CleanStreamRules.RETRY_DELAYS_MS) {
+            if (result.source == com.nuvio.tv.core.cleanstream.SkipsSource.SERVER) break
+            delay(wait)
+            if (cleanSkipsKey != requestKey) return@launchCleanStream
+            val again = loadCleanStreamSkips(contentKey, config)
+            if (cleanSkipsKey != requestKey) return@launchCleanStream
+            if (again.source == com.nuvio.tv.core.cleanstream.SkipsSource.FAILED) {
+                cleanDiag("Skips: still could not load them (${again.failure})")
+                continue
             }
+            if (again.source == com.nuvio.tv.core.cleanstream.SkipsSource.SAVED &&
+                result.source == com.nuvio.tv.core.cleanstream.SkipsSource.SAVED) continue
+            result = again
+            useCleanStreamSkips(contentKey, result)
+            cleanMissingSkipsPausePending = false
+            val total = result.skips.size + result.pending.size
+            val saved = result.source == com.nuvio.tv.core.cleanstream.SkipsSource.SAVED
+            showCleanStreamNotice(durationMs = CLEAN_START_NOTICE_MS, important = true, text = when {
+                saved -> com.nuvio.tv.core.cleanstream.CleanText.t(
+                    "Nuvio Clean · Offline · Using the skips saved on this TV (${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)})",
+                    "نوفيو كلين · بدون اتصال · يستخدم التخطي المحفوظ على هذا التلفاز (${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)})",
+                )
+                cleanPausedForMissingSkips && !_uiState.value.isPlaying -> com.nuvio.tv.core.cleanstream.CleanText.t(
+                    "Nuvio Clean · Skips loaded (${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)}). Press Play to continue.",
+                    "نوفيو كلين · تم تحميل التخطي (${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)}). اضغط تشغيل للمتابعة.",
+                )
+                else -> com.nuvio.tv.core.cleanstream.CleanText.t(
+                    "Nuvio Clean · Skips loaded · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)}",
+                    "نوفيو كلين · تم تحميل التخطي · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)}",
+                )
+            })
         }
     }
+}
+
+/** Ask the server for a title's skips, falling back to the copy saved on this TV. */
+private suspend fun PlayerRuntimeController.loadCleanStreamSkips(
+    contentKey: String,
+    config: com.nuvio.tv.core.cleanstream.CleanStreamConfig,
+): com.nuvio.tv.core.cleanstream.CleanStreamSkips {
+    val result = withTimeoutOrNull(20_000L) { CleanStreamClient.fetchSkips(contentKey, config) }
+        ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            CleanStreamClient.savedCopy(contentKey, config, "server too slow")
+        }
+        ?: com.nuvio.tv.core.cleanstream.CleanStreamSkips(
+            source = com.nuvio.tv.core.cleanstream.SkipsSource.FAILED,
+            failure = "server too slow",
+        )
+    cleanDiag(when (result.source) {
+        com.nuvio.tv.core.cleanstream.SkipsSource.SERVER ->
+            "Skips: loaded from the server (${result.skips.size} confirmed, ${result.pending.size} unconfirmed)"
+        com.nuvio.tv.core.cleanstream.SkipsSource.SAVED ->
+            "Skips: server not reached (${result.failure}), using the copy saved on this TV " +
+                "${result.savedAtMs?.let { java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(it)) }}"
+        com.nuvio.tv.core.cleanstream.SkipsSource.FAILED ->
+            "Skips: could not load them (${result.failure}), nothing saved on this TV: nothing will be skipped"
+    })
+    return result
+}
+
+/** Put a title's skips to use (until they are lined up with this copy). */
+private fun PlayerRuntimeController.useCleanStreamSkips(
+    contentKey: String,
+    result: com.nuvio.tv.core.cleanstream.CleanStreamSkips,
+) {
+    cleanSkipsSource = result.source
+    val skips = result.skips
+    // Used as they are until they are lined up with this copy (maybeAlignCleanStreamSkips)
+    cleanSkipsRaw = skips
+    cleanPendingRaw = result.pending
+    // Until the alignment has finished (it needs this copy's subtitles, which take a
+    // little while), scenes without a fingerprint are moved by the shift learned the
+    // last time this copy played, or else by the timing fix others shared
+    val early = cleanStreamProvisionalShift(contentKey, result.corrections)
+    cleanSkips = skips.map { it.shiftedIfUnplaced(early) }
+    cleanPending = result.pending.map { it.shiftedIfUnplaced(early) }
+    if (early != null) cleanDiag("Before alignment: scenes without a fingerprint moved ${early / 100 / 10.0} s (learned or shared)")
+    cleanCorrections = result.corrections
+    cleanAnchors = result.anchors
+    cleanMatchedCorrectionMs = null
+    cleanAlignKey = null
+    recomputeMergedSkipIntervals()
+}
+
+/**
+ * The notice when a title starts: how many scenes, or a clear warning when
+ * the skips could not be loaded (never the same text as "no scenes").
+ * Children's profiles are also paused when nothing could be loaded.
+ */
+private fun PlayerRuntimeController.showCleanStreamLoadNotice(
+    contentKey: String,
+    result: com.nuvio.tv.core.cleanstream.CleanStreamSkips,
+) {
+    val buttons = CleanStreamSettings.current.skipWithButton
+    if (com.nuvio.tv.core.cleanstream.CleanStreamRules.pauseForMissingSkips(result.source, skipsByThemselves = !buttons)) {
+        // Paused on the next progress tick, once the video is really playing
+        cleanMissingSkipsPausePending = true
+    }
+    // Once per title (not after a reload, e.g. when a shared scene was just saved),
+    // with a hint on how to mark a scene that was missed (hold OK on any remote).
+    // A failure is always shown.
+    if (cleanStartNoticeKey == contentKey && result.source == com.nuvio.tv.core.cleanstream.SkipsSource.SERVER) return
+    cleanStartNoticeKey = contentKey
+    val total = result.skips.size + result.pending.size
+    val text = when {
+        result.source == com.nuvio.tv.core.cleanstream.SkipsSource.FAILED && !buttons -> com.nuvio.tv.core.cleanstream.CleanText.t(
+            "Nuvio Clean couldn't reach the skip server. Scenes won't be skipped. Paused: press Play to watch anyway.",
+            "تعذر على نوفيو كلين الوصول إلى خادم التخطي. لن يتم تخطي المشاهد. تم الإيقاف المؤقت: اضغط تشغيل للمشاهدة على أي حال.",
+        )
+        result.source == com.nuvio.tv.core.cleanstream.SkipsSource.FAILED -> com.nuvio.tv.core.cleanstream.CleanText.t(
+            "Nuvio Clean couldn't load the skips. Scenes won't be skipped. Trying again…",
+            "تعذر على نوفيو كلين تحميل التخطي. لن يتم تخطي المشاهد. جارٍ إعادة المحاولة…",
+        )
+        result.source == com.nuvio.tv.core.cleanstream.SkipsSource.SAVED -> com.nuvio.tv.core.cleanstream.CleanText.t(
+            "Nuvio Clean · Offline · Using the skips saved on this TV (${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)})",
+            "نوفيو كلين · بدون اتصال · يستخدم التخطي المحفوظ على هذا التلفاز (${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)})",
+        )
+        total > 0 && buttons -> com.nuvio.tv.core.cleanstream.CleanText.t(
+            "Nuvio Clean · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} · Hold OK to mark a missed scene",
+            "نوفيو كلين · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} · اضغط مطولاً على OK لتحديد مشهد فات",
+        )
+        total > 0 -> com.nuvio.tv.core.cleanstream.CleanText.t(
+            "Nuvio Clean · ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)} will be skipped",
+            "نوفيو كلين · سيتم تخطي ${com.nuvio.tv.core.cleanstream.CleanText.scenes(total)}",
+        )
+        else -> com.nuvio.tv.core.cleanstream.CleanText.t(
+            "Nuvio Clean · Hold OK to mark a scene",
+            "نوفيو كلين · اضغط مطولاً على OK لتحديد مشهد",
+        )
+    }
+    val warning = result.source != com.nuvio.tv.core.cleanstream.SkipsSource.SERVER
+    showCleanStreamNotice(durationMs = if (warning) 12_000L else CLEAN_START_NOTICE_MS, important = true, text = text)
 }
 
 /**
@@ -191,6 +297,14 @@ private fun PlayerRuntimeController.cleanStreamContentId(id: String?, season: In
 internal fun PlayerRuntimeController.applyCleanStreamSkips(positionMs: Long) {
     // Runs inside the player's progress loop: an error here must never close the app
     try {
+        // A children's profile whose skips could not be loaded: pause once, so a
+        // grown-up decides whether to watch without skipping (by pressing Play)
+        if (cleanMissingSkipsPausePending && positionMs > 0 && _uiState.value.isPlaying && !isPartyControlLocked) {
+            cleanMissingSkipsPausePending = false
+            cleanPausedForMissingSkips = true
+            setPlaybackPaused(true)
+            cleanDiag("Skips: paused this children's profile because nothing could be loaded")
+        }
         applyCleanStreamSkipsUnsafe(positionMs)
     } catch (error: Exception) {
         com.nuvio.tv.core.cleanstream.CrashRecorder.recordHandled("cleanstream tick", error)
@@ -213,17 +327,22 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     maybeFindCleanStreamHints(positionMs)
     if (config.skipWithButton) trackCleanStreamAsk(positionMs, config.offsetMs)
     // Timing adjustment and safety margin from settings
-    val startShift = config.offsetMs - config.marginMs
-    val endShift = config.offsetMs + config.marginMs
     // Profiles that skip by themselves (e.g. children's) also skip unconfirmed scenes,
-    // so they stay protected while the data is being checked
     // so they stay protected while the data is being checked. Unconfirmed word mutes apply
     // on every profile (muting a word costs nothing if it was marked wrongly)
-    val candidates = if (config.skipWithButton) cleanSkips + cleanPending.filter { it.channel == "audio" } else cleanSkips + cleanPending
-    val active: CleanSkip? = candidates.firstOrNull {
-        positionMs >= it.startMs + startShift && positionMs < it.endMs + endShift - CLEAN_END_MARGIN_MS &&
-            !isCleanSkipDisabled(it)
-    }
+    val candidates = com.nuvio.tv.core.cleanstream.CleanStreamRules.candidates(
+        skipsByThemselves = !config.skipWithButton,
+        confirmed = cleanSkips,
+        pending = cleanPending,
+    )
+    val active: CleanSkip? = com.nuvio.tv.core.cleanstream.CleanStreamRules.activeScene(
+        positionMs = positionMs,
+        candidates = candidates,
+        offsetMs = config.offsetMs,
+        marginMs = config.marginMs,
+        endMarginMs = CLEAN_END_MARGIN_MS,
+        isDisabled = { isCleanSkipDisabled(it) },
+    )
 
     // Strong language found in the subtitles (already at on-screen times, delay included)
     val subtitleMute: CleanSkip? = if (config.subtitleMuteEnabled) {
@@ -269,8 +388,9 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     if (now - cleanLastSeekAt < CLEAN_SEEK_GUARD_MS) return
     cleanLastSeekAt = now
 
-    val duration = currentPlaybackDurationMs().takeIf { it > 0 } ?: Long.MAX_VALUE
-    val target = (active.endMs + endShift + 50).coerceIn(0L, duration)
+    val target = com.nuvio.tv.core.cleanstream.CleanStreamRules.skipTarget(
+        active, config.offsetMs, config.marginMs, currentPlaybackDurationMs(),
+    )
     seekPlaybackTo(target, SeekParameters.EXACT, exact = true)
     scheduleProgressSyncAfterSeek()
     // Profiles that skip by themselves are for children: no "Go back", nothing to report
@@ -547,16 +667,14 @@ internal fun PlayerRuntimeController.toggleCleanStreamMark() {
 
     cleanMarkStartMs = null
     _uiState.update { it.copy(cleanStreamMarking = false, cleanStreamMarkStartMs = null) }
-    if (position - start < 1_000L) {
+    // Store times as they are in the reference copy (remove the local timing adjustment)
+    val span = com.nuvio.tv.core.cleanstream.CleanStreamRules.markedSpan(start, position, config.offsetMs)
+    if (span == null) {
         showCleanStreamNotice(important = true, text = com.nuvio.tv.core.cleanstream.CleanText.t("Too short, nothing saved.", "قصير جداً، لم يُحفظ شيء."))
         return
     }
-
-    // Store times as they are in the reference copy (remove the local timing adjustment)
-    val startMs = (start - config.offsetMs).coerceAtLeast(0L)
-    val endMs = (position - config.offsetMs).coerceAtLeast(startMs + 1_000L)
     // Ask what kind of scene it was; "Kissing" is sent if nothing is chosen in time
-    cleanPendingMark = startMs to endMs
+    cleanPendingMark = span
     _uiState.update { it.copy(cleanShareEndsAt = SystemClock.elapsedRealtime() + CLEAN_SHARE_DELAY_MS) }
     cleanShareJob = launchCleanStream("cleanstream") {
         delay(CLEAN_SHARE_DELAY_MS)

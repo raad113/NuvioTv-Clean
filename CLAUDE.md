@@ -52,6 +52,10 @@ with `CleanStream`, or are marked `NuvioTv-Clean:` in comments.
 - `core/cleanstream/CleanStream.kt`: server client (`CleanStreamClient`),
   settings (`CleanStreamSettings`, some per profile), `TimingRef` fingerprints.
 - `core/cleanstream/SubtitleProfanity.kt`: swear-word finding in subtitles.
+- `core/cleanstream/CleanStreamRules.kt`: the player's skip decisions (which
+  scenes a profile skips, the active scene, skip target, marked span, server
+  answers), the skips saved on the TV (`CleanStreamSavedSkips`) and `CleanSkip`.
+  No Android code: tested by `CleanStreamRulesTest`.
 - `core/cleanstream/CleanStreamSoundNotes.kt`: editor hints from
   hearing-impaired subtitles.
 - `core/cleanstream/CleanText.kt`: English/Arabic texts (`t(en, ar)`).
@@ -99,6 +103,16 @@ and mutes.
 votes and timing fixes count straight away. Holding OK on a poster offers
 "confirm all scenes" or "mark scenes unconfirmed". Every editor decision can
 be undone on the admin page.
+
+**Server can't be reached.** The last skip list loaded for each title and
+filter setting is saved on the TV (up to 300) and used offline ("Offline ·
+Using the skips saved on this TV"). With nothing saved, the app says scenes
+won't be skipped, retries for about 9 minutes, and pauses children's profiles
+once until someone presses Play. 404 counts as "no scenes"; any other failure
+is a failure. The sync report has a "Skips:" line.
+
+**Testing.** Before promoting a nightly, go through
+`docs/nuvio-clean-test-checklist.md` on the TV.
 
 **Other.** Resume card "Continue / Start over". Arabic option for all Nuvio
 Clean texts. An "Arabic" subtitle that isn't Arabic script (built-in tracks

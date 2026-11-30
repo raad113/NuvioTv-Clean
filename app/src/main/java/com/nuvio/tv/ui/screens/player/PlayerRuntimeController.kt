@@ -581,6 +581,14 @@ class PlayerRuntimeController(
     internal var cleanLastSeekAt: Long = 0L
     internal var cleanPending: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()
     internal var cleanContentKey: String? = null
+    /** Loads (and, after a failure, reloads) the current title's skips. */
+    internal var cleanSkipsFetchJob: kotlinx.coroutines.Job? = null
+    /** Where the current title's skips came from (server, saved on the TV, or nowhere). */
+    internal var cleanSkipsSource: com.nuvio.tv.core.cleanstream.SkipsSource = com.nuvio.tv.core.cleanstream.SkipsSource.SERVER
+    /** A children's profile is paused on the next tick: the skips could not be loaded. */
+    internal var cleanMissingSkipsPausePending: Boolean = false
+    /** This profile was paused because the skips were missing (tell when they arrive). */
+    internal var cleanPausedForMissingSkips: Boolean = false
     internal var cleanMarkStartMs: Long? = null
     internal var cleanShareJob: kotlinx.coroutines.Job? = null
     // The scene just marked, waiting for its kind to be chosen (start, end on the reference copy)

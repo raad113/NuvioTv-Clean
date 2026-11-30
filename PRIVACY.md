@@ -8,7 +8,7 @@ Nuvio Clean is a free, non-commercial, unofficial Android TV app based on the op
 
 Skip data comes from the CleanStream server run for this project.
 
-**When you watch something**, the app asks the server for the skips of that title. The request contains the title's IMDb or TMDB id and your filter settings. To show poster tags, it also sends the ids of the titles on screen.
+**When you watch something**, the app asks the server for the skips of that title. The request contains the title's IMDb or TMDB id and your filter settings. To show poster tags, it also sends the ids of the titles on screen. The skip list it gets back is kept on your TV, so the title can still be skipped when the server can't be reached. It stays in the app's own storage on the TV and is not sent anywhere. Uninstalling the app or clearing its data removes it.
 
 **When you share, confirm or report a scene** (marking with OK, the scene card's Right and Wrong buttons, or the timer button for skip timing), the server stores:
 - the start and end time of the scene, its category and your vote;
