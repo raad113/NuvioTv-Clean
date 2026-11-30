@@ -38,6 +38,8 @@ internal fun PlayerRuntimeController.launchCleanStream(
     } catch (cancel: kotlinx.coroutines.CancellationException) {
         throw cancel
     } catch (error: Exception) {
+        // Also in the sync report, so a step that stopped half-way shows why
+        runCatching { cleanDiag("Error in $where: ${error.javaClass.simpleName}: ${error.message?.take(160)}") }
         com.nuvio.tv.core.cleanstream.CrashRecorder.recordHandled(where, error)
     }
 }
@@ -326,9 +328,10 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
         //    timed for another release, so its times are never used as they are.
         if (english == null) cleanDiag("Mutes: no English subtitle yet")
         if (english != null) {
-            val cues = SubtitleProfanity.loadCues(english.url, english.headers)
+            // The skip alignment usually has this file already
+            val cues = cleanAnchorCues.takeIf { cleanAnchorCuesKey == english.url && it.isNotEmpty() }
+                ?: SubtitleProfanity.loadCues(english.url, english.headers)
             val found = SubtitleProfanity.findMutes(cues, words)
-            if (cleanSubtitleSourceKey != key) return@launchCleanStream
             cleanDiag("Mutes: English subtitle ${english.lang}, ${cues.size} lines, ${found.size} with swear words")
             if (found.isNotEmpty()) {
                 // This copy's real timing: built-in subtitles, or the watched subtitle once synced
@@ -362,7 +365,10 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
                 }
             }
         }
-        if (cleanSubtitleSourceKey == key) cleanSubtitleMutes = mutes.sortedBy { it.startMs }
+        // Keep the result unless the subtitles themselves changed meanwhile (a newer run
+        // for only a refined sync will replace it with the same words, better placed)
+        val sameSubtitles = "${shown?.url}|${english?.url}|"
+        if (cleanSubtitleSourceKey?.startsWith(sameSubtitles) == true) cleanSubtitleMutes = mutes.sortedBy { it.startMs }
     }
 }
 
