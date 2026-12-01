@@ -105,8 +105,9 @@ active box (only that box shows its number), → or OK keeps it, ← goes back.
 No on-screen keyboard opens on a TV (a tap still opens it on touch screens);
 number keys on a remote still work.
 
-**Muting.** Strong language comes from the skip data (always, including
-unconfirmed), from the shown subtitle, and from an English subtitle fetched in
+**Muting.** Strong language comes from the skip data (including unconfirmed;
+the server only sends word mutes when the Language filter isn't Off, so its
+default is High), from the shown subtitle, and from an English subtitle fetched in
 the background (OpenSubtitles' Stremio add-on) and placed on this copy. On by
 default for every profile. A "safety margin" setting (default 1 s) pads skips
 and mutes.

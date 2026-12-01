@@ -27,7 +27,9 @@ enum class CleanStreamCategory(val key: String, val label: String, val defaultLe
     Nudity("nudity", "Nudity", CleanStreamLevel.High),
     Sex("sex", "Sexual content / kissing", CleanStreamLevel.High),
     Violence("violence", "Violence", CleanStreamLevel.Medium),
-    Language("language", "Language (muted)", CleanStreamLevel.Off),
+    // On by default: the server leaves out every word mute when this is Off, and muting
+    // a word costs nothing (December 2026; "Off" was the default before)
+    Language("language", "Language (muted)", CleanStreamLevel.High),
     Drugs("drugs", "Drugs / alcohol", CleanStreamLevel.Off),
     Fear("fear", "Frightening scenes", CleanStreamLevel.Off),
 }
