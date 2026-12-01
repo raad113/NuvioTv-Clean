@@ -53,6 +53,15 @@ class CleanStreamFirstRun @Inject constructor(
         }
         // Collections belong to a profile: import once for each profile when it becomes active
         scope.launch {
+            // Before any profile's settings are read: profiles that exist already keep
+            // the scene card; only new ones start as children's profiles
+            runCatching {
+                CleanStreamSettings.init(context)
+                val existing = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                    profileManager.profiles.first { it.isNotEmpty() }
+                }
+                if (existing != null) CleanStreamSettings.keepExistingSkipModesOnce(existing.map { it.id })
+            }.onFailure { Log.w(TAG, "Keeping skip modes failed: ${it.message}") }
             profileManager.activeProfileId.collect { profileId ->
                 // Subtitle muting is a per-profile choice
                 CleanStreamSettings.setActiveProfile(context, profileId)

@@ -107,6 +107,10 @@ scenes. One with two scenes close together is best.
    wrong and clear the boxes).
 5. Set a new PIN the same way. It asks for it twice.
 
+6. **New profile:** make a new profile, open Settings > Nuvio Clean with it,
+   and check that "How scenes are handled" says "Skip by itself (children)".
+   Your existing profiles should still say what they said before.
+
 ## 8. Other things to check
 
 1. **Resume:** stop a film partway, then open it again. The card should offer

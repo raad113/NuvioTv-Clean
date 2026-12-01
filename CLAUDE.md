@@ -87,6 +87,9 @@ timing panel). Viewers only judge a scene after seeing it.
 **Children's profiles ("skip by itself").** Every flagged scene, unconfirmed
 ones too, is skipped silently with a short "Skipped a scene". No card and no
 going back.
+New profiles start as children's profiles; the main profile (id 1) starts
+with the scene card. Profiles that existed before December 2026 kept the
+scene card (a one-time step on first start, `keepExistingSkipModesOnce`).
 In a watch party only the host controls playback: a children's profile that
 joined someone else's party is muted but does not skip (the owner's choice,
 December 2026; don't change it).

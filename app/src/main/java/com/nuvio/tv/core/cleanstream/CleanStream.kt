@@ -238,7 +238,7 @@ object CleanStreamSettings {
             quickSeverity = p.getString(KEY_QUICK_SEVERITY, null) ?: "medium",
             subtitleMuteEnabled = p.getBoolean(KEY_SUB_MUTE_PREFIX + activeProfileId, true),
             customMuteWords = p.getString(KEY_SUB_WORDS_PREFIX + activeProfileId, null) ?: "",
-            skipWithButton = p.getBoolean(KEY_SKIP_BUTTON_PREFIX + activeProfileId, true),
+            skipWithButton = p.getBoolean(KEY_SKIP_BUTTON_PREFIX + activeProfileId, defaultSkipWithButton(activeProfileId)),
             reviewScenes = p.getBoolean(KEY_REVIEW_PREFIX + activeProfileId, false),
             editorKey = p.getString(KEY_EDITOR, null) ?: "",
             sendCrashReports = p.getBoolean(KEY_SEND_REPORTS, false),
@@ -311,7 +311,7 @@ object CleanStreamSettings {
         state.value = state.value.copy(
             subtitleMuteEnabled = p.getBoolean(KEY_SUB_MUTE_PREFIX + profileId, true),
             customMuteWords = p.getString(KEY_SUB_WORDS_PREFIX + profileId, null) ?: "",
-            skipWithButton = p.getBoolean(KEY_SKIP_BUTTON_PREFIX + profileId, true),
+            skipWithButton = p.getBoolean(KEY_SKIP_BUTTON_PREFIX + profileId, defaultSkipWithButton(profileId)),
             reviewScenes = p.getBoolean(KEY_REVIEW_PREFIX + profileId, false),
         )
     }
@@ -353,6 +353,30 @@ object CleanStreamSettings {
     }
 
     /** This profile: true shows a "Skip" button for each scene instead of skipping by itself. */
+    private const val KEY_SKIP_MODES_KEPT = "skip_modes_kept_v1"
+
+    /**
+     * How a profile handles scenes until someone chooses: the main profile (id 1) gets
+     * the scene card (adults), every other profile skips by itself (children), so a
+     * new child's profile is protected without anyone having to remember the setting.
+     */
+    fun defaultSkipWithButton(profileId: Int): Boolean = profileId == 1
+
+    /**
+     * Once, on the first start of a version with [defaultSkipWithButton]: profiles that
+     * already exist keep the scene card they had (the old default for every profile).
+     * Only profiles made after this get the children's default.
+     */
+    fun keepExistingSkipModesOnce(existingProfileIds: List<Int>) {
+        val p = prefs ?: return
+        if (p.getBoolean(KEY_SKIP_MODES_KEPT, false)) return
+        val edit = p.edit()
+        existingProfileIds.forEach { id ->
+            if (!p.contains(KEY_SKIP_BUTTON_PREFIX + id)) edit.putBoolean(KEY_SKIP_BUTTON_PREFIX + id, true)
+        }
+        edit.putBoolean(KEY_SKIP_MODES_KEPT, true).apply()
+    }
+
     fun setSkipWithButton(withButton: Boolean) {
         prefs?.edit()?.putBoolean(KEY_SKIP_BUTTON_PREFIX + activeProfileId, withButton)?.apply()
         state.value = state.value.copy(skipWithButton = withButton)
