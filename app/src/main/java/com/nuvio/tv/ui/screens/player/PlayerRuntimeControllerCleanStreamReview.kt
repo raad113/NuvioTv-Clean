@@ -151,8 +151,26 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
 
     // Skip (and Right, while the scene plays): jump to the end of the scene
     if (prompt.ask && (answer == CleanStreamAnswer.SKIP || answer == CleanStreamAnswer.CONFIRM) && !isPartyControlLocked) {
-        val duration = currentPlaybackDurationMs().takeIf { it > 0 } ?: Long.MAX_VALUE
-        seekPlaybackTo((prompt.endMs + 300).coerceAtMost(duration), androidx.media3.exoplayer.SeekParameters.EXACT, exact = true)
+        val config = CleanStreamSettings.current
+        val scenes = (cleanSkips + cleanPending).filter { it.channel != "audio" }
+        val scene = scenes.firstOrNull { it.cardId() == prompt.segmentId }
+        // Past the scene with the safety margin, as on children's profiles, and past any
+        // scene that starts where it ends (the card can't ask about it while it shows "Skipped")
+        val target = if (scene != null) {
+            com.nuvio.tv.core.cleanstream.CleanStreamRules.skipTargetThrough(
+                scene = scene,
+                candidates = scenes,
+                offsetMs = config.offsetMs,
+                marginMs = config.marginMs,
+                endMarginMs = 300L,
+                durationMs = currentPlaybackDurationMs(),
+                isDisabled = { isCleanSkipDisabled(it) },
+            )
+        } else {
+            val duration = currentPlaybackDurationMs().takeIf { it > 0 } ?: Long.MAX_VALUE
+            (prompt.endMs + config.marginMs + 50).coerceAtMost(duration)
+        }
+        seekPlaybackTo(target, androidx.media3.exoplayer.SeekParameters.EXACT, exact = true)
         scheduleProgressSyncAfterSeek()
     }
     if (answer == CleanStreamAnswer.SKIP) {

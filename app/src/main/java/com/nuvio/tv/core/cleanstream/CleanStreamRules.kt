@@ -130,6 +130,25 @@ object CleanStreamRules {
     }
 
     /**
+     * True when a scrub-preview frame covering [windowStartMs]..[windowEndMs] (playback
+     * times) shows any part of a flagged scene, padded by the safety margin. Such frames
+     * are covered up on every profile: a still from a nudity scene is as bad as the scene.
+     * Word mutes ("audio") show nothing, so they don't count.
+     */
+    fun hidesPreviewFrame(
+        windowStartMs: Long,
+        windowEndMs: Long,
+        scenes: List<CleanSkip>,
+        offsetMs: Long,
+        marginMs: Long,
+        isDisabled: (CleanSkip) -> Boolean = { false },
+    ): Boolean = scenes.any {
+        it.channel != "audio" && !isDisabled(it) &&
+            windowStartMs < it.endMs + offsetMs + marginMs &&
+            windowEndMs > it.startMs + offsetMs - marginMs
+    }
+
+    /**
      * Children's profiles are paused when the skips could not be loaded at
      * all, so a film never plays unfiltered without a grown-up deciding to
      * go on (pressing Play). A saved copy is good enough to keep playing.

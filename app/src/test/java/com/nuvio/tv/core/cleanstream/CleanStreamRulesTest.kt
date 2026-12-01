@@ -175,4 +175,23 @@ class CleanStreamRulesTest {
         // Never past the end of the video
         assertEquals(24_000L, CleanStreamRules.skipTargetThrough(scene, list, 0, 1_000, 300, durationMs = 24_000))
     }
+
+    @Test
+    fun scrubPreviewFramesFromAFlaggedSceneAreHidden() {
+        val word = CleanSkip(startMs = 50_000, endMs = 51_000, channel = "audio", label = "Language")
+        val list = listOf(scene, word)
+        // Overlapping the scene, or its 1 s safety margin
+        assertTrue(CleanStreamRules.hidesPreviewFrame(14_000, 16_000, list, 0, 1_000))
+        assertTrue(CleanStreamRules.hidesPreviewFrame(7_000, 9_500, list, 0, 1_000))
+        assertTrue(CleanStreamRules.hidesPreviewFrame(20_500, 22_000, list, 0, 1_000))
+        // Clear of it
+        assertFalse(CleanStreamRules.hidesPreviewFrame(5_000, 8_000, list, 0, 1_000))
+        assertFalse(CleanStreamRules.hidesPreviewFrame(21_000, 25_000, list, 0, 1_000))
+        // A word mute shows nothing, and a scene the viewer turned off is not hidden
+        assertFalse(CleanStreamRules.hidesPreviewFrame(50_000, 51_000, list, 0, 1_000))
+        assertFalse(CleanStreamRules.hidesPreviewFrame(14_000, 16_000, list, 0, 1_000, isDisabled = { it == scene }))
+        // The viewer's timing adjustment moves the scene
+        assertFalse(CleanStreamRules.hidesPreviewFrame(10_000, 12_000, list, 5_000, 0))
+        assertTrue(CleanStreamRules.hidesPreviewFrame(16_000, 17_000, list, 5_000, 0))
+    }
 }

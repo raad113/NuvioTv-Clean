@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 /** Frames either side of the centre: one in full and one cut off by the screen edge. */
@@ -129,6 +130,8 @@ internal fun SeekPreviewFilmstripRow(
     slide: Animatable<Float, AnimationVector1D>,
     frameWidth: Dp,
     modifier: Modifier = Modifier,
+    /** NuvioTv-Clean: true for a frame inside a flagged scene; it is drawn as a plain tile. */
+    hidden: (SeekPreviewThumbnail) -> Boolean = { false },
 ) {
     val frameHeight = frameWidth * 9f / 16f
     val stepPx = with(LocalDensity.current) { (frameWidth + FilmstripGap).toPx() }
@@ -155,7 +158,12 @@ internal fun SeekPreviewFilmstripRow(
                             .background(Color.Black)
                             .then(if (isCenter) Modifier.border(CenterBorder, Color.White, FrameShape) else Modifier)
                     ) {
-                        frame?.thumbnail?.let { thumbnail ->
+                        val shown = frame?.thumbnail?.takeUnless { hidden(it) }
+                        if (shown == null) {
+                            // NuvioTv-Clean: a flagged scene, never shown as a picture
+                            HiddenSceneTile()
+                        }
+                        shown?.let { thumbnail ->
                             val image = remember(thumbnail.bitmap) { thumbnail.bitmap.asImageBitmap() }
                             val painter = remember(image, thumbnail.crop) {
                                 val crop = thumbnail.crop
@@ -179,5 +187,16 @@ internal fun SeekPreviewFilmstripRow(
                 }
             }
         }
+    }
+}
+
+/** NuvioTv-Clean: the tile drawn in place of a frame from a flagged scene. */
+@Composable
+private fun HiddenSceneTile() {
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF1A1A1A)), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.text.BasicText(
+            text = com.nuvio.tv.core.cleanstream.CleanText.t("Hidden scene", "مشهد مخفي"),
+            style = androidx.compose.ui.text.TextStyle(color = Color(0xFFBBBBBB), fontSize = 14.sp),
+        )
     }
 }

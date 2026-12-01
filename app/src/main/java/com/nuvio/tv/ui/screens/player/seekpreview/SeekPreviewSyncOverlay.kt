@@ -83,6 +83,13 @@ internal fun SeekPreviewSyncOverlayHost(viewModel: PlayerViewModel) {
         positionMs = timeline.currentPosition,
         offsetMs = offsetMs,
         suggestedOffsetMs = suggestedOffsetMs,
+        // NuvioTv-Clean: this panel exists because the preview copy's timing is not yet
+        // known, so the picture may come from anywhere near the playing moment: hide it
+        // when a flagged scene is close (the offset plus 10 s either side)
+        hidden = { position, offset ->
+            val reach = kotlin.math.abs(offset.toLong()) + 10_000L
+            viewModel.controller.cleanStreamHidesPreview(position - reach, position + reach)
+        },
         modifier = Modifier
             .focusRequester(focusRequester)
             .onKeyEvent { event ->
@@ -133,7 +140,8 @@ private fun SeekPreviewSyncOverlay(
     positionMs: Long,
     offsetMs: Int,
     suggestedOffsetMs: Long,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hidden: (positionMs: Long, offsetMs: Int) -> Boolean = { _, _ -> false },
 ) {
     val fraction = ((offsetMs - SEEK_PREVIEW_OFFSET_MIN_MS).toFloat() /
         (SEEK_PREVIEW_OFFSET_MAX_MS - SEEK_PREVIEW_OFFSET_MIN_MS).toFloat()).coerceIn(0f, 1f)
@@ -170,7 +178,7 @@ private fun SeekPreviewSyncOverlay(
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SyncPreviewImage(track = track, positionMs = positionMs, offsetMs = offsetMs)
+            SyncPreviewImage(track = track, positionMs = positionMs, offsetMs = offsetMs, hidden = hidden(positionMs, offsetMs))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -238,7 +246,9 @@ private fun SeekPreviewSyncOverlay(
 private fun SyncPreviewImage(
     track: BoundedSeekrTrack?,
     positionMs: Long,
-    offsetMs: Int
+    offsetMs: Int,
+    /** NuvioTv-Clean: a flagged scene is near, so no picture is drawn. */
+    hidden: Boolean = false,
 ) {
     var bitmap by remember(track) { mutableStateOf<android.graphics.Bitmap?>(null) }
     val requestFlow = remember(track) { MutableStateFlow(positionMs to offsetMs) }
@@ -260,7 +270,7 @@ private fun SyncPreviewImage(
             .background(Color.Black)
             .border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
     ) {
-        bitmap?.let { bmp ->
+        bitmap?.takeUnless { hidden }?.let { bmp ->
             Image(
                 bitmap = bmp.asImageBitmap(),
                 contentDescription = null,

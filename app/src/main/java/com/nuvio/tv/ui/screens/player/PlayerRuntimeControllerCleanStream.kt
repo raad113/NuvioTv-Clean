@@ -773,3 +773,23 @@ internal fun PlayerRuntimeController.cleanStreamProvisionalShift(
 private fun CleanSkip.shiftedIfUnplaced(shift: Long?): CleanSkip =
     if (shift == null || refId != null) this
     else copy(startMs = (startMs + shift).coerceAtLeast(0L), endMs = (endMs + shift).coerceAtLeast(500L))
+
+/**
+ * True when a scrub-preview frame covering [startMs]..[endMs] (playback times) would
+ * show part of a flagged scene, confirmed or not, so the filmstrip covers it up.
+ */
+internal fun PlayerRuntimeController.cleanStreamHidesPreview(startMs: Long, endMs: Long): Boolean =
+    try {
+        val config = CleanStreamSettings.current
+        config.enabled && com.nuvio.tv.core.cleanstream.CleanStreamRules.hidesPreviewFrame(
+            windowStartMs = startMs,
+            windowEndMs = endMs,
+            scenes = cleanSkips + cleanPending,
+            offsetMs = config.offsetMs,
+            marginMs = config.marginMs,
+            isDisabled = { isCleanSkipDisabled(it) },
+        )
+    } catch (error: Exception) {
+        com.nuvio.tv.core.cleanstream.CrashRecorder.recordHandled("cleanstream preview", error)
+        false
+    }

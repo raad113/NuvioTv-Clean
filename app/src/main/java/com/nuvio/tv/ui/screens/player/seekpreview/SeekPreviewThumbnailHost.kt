@@ -255,7 +255,15 @@ fun SeekPreviewThumbnailHost(
                     strip = current,
                     slide = slide,
                     frameWidth = frameWidth,
-                    modifier = Modifier.padding(bottom = FrameGapAboveBar)
+                    modifier = Modifier.padding(bottom = FrameGapAboveBar),
+                    // NuvioTv-Clean: cue times are on the preview timeline (position + the
+                    // strip's offset), so the offset is taken off to get playback times
+                    hidden = { thumb ->
+                        viewModel.controller.cleanStreamHidesPreview(
+                            thumb.cueStartMs - current.offsetMs,
+                            thumb.cueEndMs - current.offsetMs,
+                        )
+                    },
                 )
             }
         }
