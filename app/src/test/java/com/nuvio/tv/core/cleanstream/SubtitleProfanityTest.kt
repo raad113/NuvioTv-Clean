@@ -72,4 +72,17 @@ class SubtitleProfanityTest {
         assertEquals(0, mutes("*sighs* Good night, Dan."))
         assertEquals(0, mutes("God, Dan, you scared me."))
     }
+
+    @Test
+    fun arabicSubtitleWordsForEnglishSwearing() {
+        fun hit(text: String) = SubtitleProfanity.findMutes(
+            listOf(SubtitleProfanity.Cue(0, 1_000, text)), "",
+        ).isNotEmpty()
+        assertTrue(hit("تباً لك!"))
+        assertTrue(hit("اللعنة، لقد تأخرنا"))
+        assertTrue(hit("أيها الوغد"))
+        assertTrue(hit("يا ابن العاهرة"))
+        assertFalse(hit("تبارك الله"))
+        assertFalse(hit("مرحباً بك"))
+    }
 }

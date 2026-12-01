@@ -34,6 +34,10 @@ object SubtitleProfanity {
     private val ARABIC_WORDS = listOf(
         "شرموط", "شرموطة", "شرموطه", "قحبة", "قحبه", "منيوك", "منيك", "عرص", "خول",
         "كس امك", "كس أمك", "يلعن", "زب", "طيز",
+        // How Arabic subtitles usually write English swearing ("fuck" = تباً, "damn it" =
+        // اللعنة, "bitch" = عاهرة, "bastard" = وغد): the audio still says the real word
+        "تبا", "سحقا", "اللعنة", "اللعنه", "لعين", "لعينة", "لعينه", "اللعين", "اللعينة", "اللعينه",
+        "عاهرة", "عاهره", "العاهرة", "العاهره", "عاهرات", "داعر", "داعرة", "وغد", "الوغد", "اوغاد",
     )
 
     data class Cue(val startMs: Long, val endMs: Long, val text: String)
