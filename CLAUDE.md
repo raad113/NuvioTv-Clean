@@ -141,7 +141,7 @@ the owner's pick: numbers where they are pressed, the middle one in a centre
 button, 0 at the bottom, row dots beside it; grey (green was tried and dropped); behind it, and behind the profile choice too, three strips of family film
 posters slide like film in a projector, `PinFilmStripBackdrop`, from the server's
 TMDB "Family" row mixed with new PG/PG-13 "Action (PG-13)" and "Drama (PG-13)" rows, without films not for children) shows one row: 1 2 3, 4 5 6 or
-7 8 9 (with 0 under it). ▲/▼ change the row; ◄ enters the row's left number,
+7 8 9 (with 0 under it). ▲/▼ change the row (stopping at 1 2 3 and 7 8 9, no wrapping round); ◄ enters the row's left number,
 OK the middle one, ► the right one; ▼ on the 7 8 9 row enters 0. The wheel stays on its row after a number is entered; only ▲/▼ move it. Nothing shows which one was entered.
 Back deletes one (with none entered it closes). No on-screen keyboard on a
 TV: the overlay takes the remote's keys itself and the hidden text field is

@@ -2227,10 +2227,10 @@ private fun ProfilePinOverlay(
                         true
                     }
 
-                    // The wheel: Up/Down change the row (1 2 3, 4 5 6, 7 8 9); Up on the
-                    // first row goes round to the last one
+                    // The wheel: Up/Down change the row (1 2 3, 4 5 6, 7 8 9). It stops at
+                    // the ends (the owner's choice): Up on 1 2 3 does nothing
                     AndroidKeyEvent.KEYCODE_DPAD_UP -> {
-                        if (!isWorking) pickRow = (pickRow + PinWheelRows.size - 1) % PinWheelRows.size
+                        if (!isWorking && pickRow > 0) pickRow -= 1
                         true
                     }
 
