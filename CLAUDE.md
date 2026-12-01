@@ -164,6 +164,13 @@ votes and timing fixes count straight away. Holding OK on a poster offers
 "change background" (see Chosen artwork). Every editor decision can
 be undone on the admin page.
 
+**Connection check.** Once a minute the app makes three tiny requests (the
+internet, TMDB's picture host, the skip server). A problem seen twice in a row
+shows a short note at the top for 15 s (repeated every 10 min while it lasts,
+"Connection is back" once fixed); it never takes focus
+(`CleanStreamConnectionCheck`, `CleanStreamConnectionNote`). Added after a VPN
+silently stopped every poster loading.
+
 **Server can't be reached.** The last skip list loaded for each title and
 filter setting is saved on the TV (up to 300) and used offline ("Offline ·
 Using the skips saved on this TV"). With nothing saved, the app says scenes
