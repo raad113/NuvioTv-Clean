@@ -2568,9 +2568,9 @@ private fun ProfilePinWheel(row: String, rowIndex: Int, rowCount: Int, zeroBelow
     val size = if (compactMode) 140.dp else 180.dp
     val digitSize = if (compactMode) 22.sp else 30.sp
     val arrowSize = if (compactMode) 11.sp else 15.sp
-    val ink = Color(0xFFF1FAF5)
-    val inkSoft = Color(0xFFA9C9B8)
-    val teal = Color(0xFF5FE3A1)
+    val ink = Color(0xFFEEF2F8)
+    val inkSoft = Color(0xFF9AA6B8)
+    val teal = Color(0xFF3FD0C9)
     val edge = size * 0.10f
 
     @Composable
@@ -2586,9 +2586,9 @@ private fun ProfilePinWheel(row: String, rowIndex: Int, rowCount: Int, zeroBelow
                 .size(size)
                 .shadow(elevation = 16.dp, shape = CircleShape)
                 .clip(CircleShape)
-                // Dark green (the owner's choice)
-                .background(Brush.radialGradient(listOf(Color(0xFF1F5A40), Color(0xFF0E2E21))))
-                .border(BorderStroke(2.dp, Color(0xFF2F7A57)), CircleShape),
+                // Grey (the owner tried dark green and went back to grey)
+                .background(Brush.radialGradient(listOf(Color(0xFF2E3A4E), Color(0xFF1C2431))))
+                .border(BorderStroke(2.dp, Color(0xFF34435A)), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             // ▲: the row above
@@ -2604,7 +2604,7 @@ private fun ProfilePinWheel(row: String, rowIndex: Int, rowCount: Int, zeroBelow
                 modifier = Modifier
                     .size(size * 0.40f)
                     .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(0xFF2C7553), Color(0xFF184A34))))
+                    .background(Brush.radialGradient(listOf(Color(0xFF3A4A63), Color(0xFF263142))))
                     .border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.14f)), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
