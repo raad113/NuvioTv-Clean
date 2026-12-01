@@ -72,6 +72,11 @@ with `CleanStream`, or are marked `NuvioTv-Clean:` in comments.
   `CleanStreamShieldKey.kt` (remote keys, glass panels and buttons),
   `CleanStreamTimingDialog.kt`.
 - `ui/screens/settings/CleanStreamSettingsScreen.kt`.
+- The server's "CleanStream" collection is imported once per profile
+  (`CleanStreamFirstRun`); folders the server adds later are added once to
+  each profile (`addNewCollectionFolders`, a folder the viewer removed is not
+  added again; list new folder ids in `FOLDERS_NEW_SINCE_V1`). New add-on rows
+  arrive with the manifest refresh (every 6 h, or when the app is restarted).
 - Home: Nuvio Clean rows first (setting), edited films first in "Recently
   added". Poster shield and release tags: `ui/components/CleanStreamPosterBadges.kt`.
 

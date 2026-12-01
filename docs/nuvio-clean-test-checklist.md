@@ -114,6 +114,11 @@ scenes. One with two scenes close together is best.
 
 ## 8. Other things to check
 
+0. **New rows:** after an update, force-stop the app once (Android Settings >
+   Apps > Nuvio Clean > Force stop) and open it again. The "CleanStream"
+   collection should have a "Marked, Not Confirmed Yet" folder, and the home
+   screen a "CleanStream - Marked, not confirmed yet" row.
+
 1. **Resume:** stop a film partway, then open it again. The card should offer
    **Continue / Start over**, and both should work.
 2. **Arabic:** switch the Nuvio Clean language to Arabic. The notices and the

@@ -42,6 +42,14 @@ class CleanStreamFirstRun @Inject constructor(
         private const val PREFS = "clean_stream_first_run"
         private const val KEY_ADDON_DONE = "addon_added_v1"
         private const val KEY_COLLECTION_DONE_PREFIX = "collection_imported_v1_"
+        private const val KEY_FOLDERS_OFFERED_PREFIX = "collection_folders_offered_v1_"
+
+        /**
+         * Folders added to the server's collection after profiles had imported it. On the
+         * first start with folder syncing, every other folder counts as already offered,
+         * so folders a viewer removed on purpose don't come back.
+         */
+        private val FOLDERS_NEW_SINCE_V1 = setOf("cs-cleanstream-marked-not-confirmed-yet")
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -67,6 +75,8 @@ class CleanStreamFirstRun @Inject constructor(
                 CleanStreamSettings.setActiveProfile(context, profileId)
                 runCatching { importCollectionOnce(profileId) }
                     .onFailure { Log.w(TAG, "Collection import failed: ${it.message}") }
+                runCatching { addNewCollectionFolders(profileId) }
+                    .onFailure { Log.w(TAG, "Collection folder update failed: ${it.message}") }
             }
         }
     }
@@ -99,6 +109,44 @@ class CleanStreamFirstRun @Inject constructor(
             Log.i(TAG, "Imported ${added.size} CleanStream collections")
         }
         prefs.edit().putBoolean(key, true).apply()
+    }
+
+    /**
+     * The collection is imported once per profile, so folders the server adds later
+     * (such as "Marked, Not Confirmed Yet") would never arrive. This adds each new
+     * folder once, in its place in the server's order. A folder the viewer removes is
+     * not added again, and the viewer's own changes are kept.
+     */
+    private suspend fun addNewCollectionFolders(profileId: Int) {
+        if (!prefs.getBoolean(KEY_COLLECTION_DONE_PREFIX + profileId, false)) return
+        val json = download("${serverUrl()}/collection.json") ?: return // retry on next start
+        val server = collectionsDataStore.importFromJson(json)
+        if (server.isEmpty()) return
+        val serverFolderIds = server.flatMap { c -> c.folders.map { it.id } }.toSet()
+
+        val offeredKey = KEY_FOLDERS_OFFERED_PREFIX + profileId
+        val offered = prefs.getStringSet(offeredKey, null)?.toMutableSet()
+            ?: (serverFolderIds - FOLDERS_NEW_SINCE_V1).toMutableSet()
+
+        val current = collectionsDataStore.getCurrentCollections()
+        var changed = false
+        val updated = current.map { mine ->
+            val theirs = server.firstOrNull { it.id == mine.id } ?: return@map mine
+            val folders = mine.folders.toMutableList()
+            theirs.folders.forEachIndexed { index, folder ->
+                if (folder.id in offered || folders.any { it.id == folder.id }) return@forEachIndexed
+                // After the folder that comes before it on the server, else at the start
+                val before = theirs.folders.take(index).map { it.id }
+                val at = folders.indexOfLast { it.id in before } + 1
+                folders.add(at, folder)
+                changed = true
+                Log.i(TAG, "Added the new folder ${folder.title} to ${mine.title}")
+            }
+            if (folders.size == mine.folders.size) mine else mine.copy(folders = folders)
+        }
+        if (changed) collectionsDataStore.setCollections(updated)
+        offered += serverFolderIds
+        prefs.edit().putStringSet(offeredKey, offered).apply()
     }
 
     private fun download(url: String): String? {
