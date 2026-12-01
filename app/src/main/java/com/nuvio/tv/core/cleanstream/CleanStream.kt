@@ -719,6 +719,8 @@ object CleanStreamClient {
                 refId = o.optString("refId").takeIf { it.isNotBlank() && it != "null" },
                 durationMs = o.optLong("durationMs", 0).takeIf { it > 0 },
                 category = o.optString("category"),
+                disputed = o.optBoolean("disputed", false),
+                forChildren = o.optBoolean("forChildren", true),
             )
         }
         return out.sortedBy { it.startMs }

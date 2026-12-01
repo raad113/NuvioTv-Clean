@@ -66,7 +66,8 @@ internal fun PlayerRuntimeController.trackCleanStreamAsk(positionMs: Long, offse
     fun playing(s: CleanSkip) = s.channel != "audio" && s.cardId() !in cleanAskDone && !isCleanSkipDisabled(s) &&
         positionMs >= s.startMs + offsetMs - ASK_LEAD_MS && positionMs < s.endMs + offsetMs
     val confirmed = cleanSkips.firstOrNull { playing(it) }
-    val pending = if (confirmed == null) cleanPending.firstOrNull { playing(it) } else null
+    // Viewers said "Not a scene" about a disputed one: it waits for an editor, adults aren't asked
+    val pending = if (confirmed == null) cleanPending.firstOrNull { !it.disputed && playing(it) } else null
     val active = confirmed ?: pending
     when {
         active != null -> {

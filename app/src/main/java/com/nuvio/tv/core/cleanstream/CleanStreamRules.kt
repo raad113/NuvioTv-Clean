@@ -47,7 +47,10 @@ object CleanStreamRules {
      * offered on the card instead.
      */
     fun candidates(skipsByThemselves: Boolean, confirmed: List<CleanSkip>, pending: List<CleanSkip>): List<CleanSkip> =
-        if (skipsByThemselves) confirmed + pending else confirmed + pending.filter { it.channel == "audio" }
+        // One viewer's unconfirmed mark waits for a second viewer or an editor before
+        // children skip it (so nobody can cut up films alone); word mutes always apply
+        if (skipsByThemselves) confirmed + pending.filter { it.forChildren || it.channel == "audio" }
+        else confirmed + pending.filter { it.channel == "audio" }
 
     /**
      * The scene playing at [positionMs], with the viewer's timing adjustment
@@ -219,6 +222,17 @@ data class CleanSkip(
     val durationMs: Long? = null,
     /** The server's category: "sex", "nudity", "violence", "language"... */
     val category: String = "",
+    /**
+     * Unconfirmed only: viewers said "Not a scene" and it waits for the admin or an
+     * editor. Children's profiles still skip it; adults are no longer asked.
+     */
+    val disputed: Boolean = false,
+    /**
+     * Unconfirmed only: children's profiles skip it straight away (imported scenes).
+     * False for one viewer's mark that no second viewer or editor has agreed with yet.
+     * True when the server doesn't say (older servers).
+     */
+    val forChildren: Boolean = true,
 ) {
     val key: String get() = "$startMs-$endMs"
 }

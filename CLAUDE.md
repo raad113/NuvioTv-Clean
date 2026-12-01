@@ -86,7 +86,10 @@ timing panel). Viewers only judge a scene after seeing it.
 
 **Children's profiles ("skip by itself").** Every flagged scene, unconfirmed
 ones too, is skipped silently with a short "Skipped a scene". No card and no
-going back.
+going back. Exception: one viewer's own unconfirmed mark (`forChildren: false`
+from the server) waits until a second viewer or an editor agrees; its word
+mutes still apply. "Disputed" scenes (viewers said "Not a scene"; votes never
+remove a scene) are still skipped, and adults are no longer asked about them.
 New profiles start as children's profiles; the main profile (id 1) starts
 with the scene card. Profiles that existed before December 2026 kept the
 scene card (a one-time step on first start, `keepExistingSkipModesOnce`).

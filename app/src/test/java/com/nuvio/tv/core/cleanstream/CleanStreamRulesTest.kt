@@ -194,4 +194,15 @@ class CleanStreamRulesTest {
         assertFalse(CleanStreamRules.hidesPreviewFrame(10_000, 12_000, list, 5_000, 0))
         assertTrue(CleanStreamRules.hidesPreviewFrame(16_000, 17_000, list, 5_000, 0))
     }
+
+    @Test
+    fun childrenSkipOneViewersMarkOnlyOnceAgreed() {
+        val viewersMark = CleanSkip(startMs = 60_000, endMs = 300_000, channel = "both", label = "Kissing", forChildren = false)
+        val viewersWord = CleanSkip(startMs = 70_000, endMs = 71_000, channel = "audio", label = "Language", forChildren = false)
+        val disputed = CleanSkip(startMs = 80_000, endMs = 90_000, channel = "both", label = "Nudity", disputed = true)
+        val list = CleanStreamRules.candidates(true, listOf(scene), listOf(unconfirmedScene, viewersMark, viewersWord, disputed))
+        // Imported unconfirmed scenes and disputed ones are still skipped; a lone viewer's mark is not,
+        // but its word mute still applies
+        assertEquals(listOf(scene, unconfirmedScene, viewersWord, disputed), list)
+    }
 }
