@@ -121,8 +121,18 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                 .socketFactory(NoDelaySocketFactory)
                 .connectTimeout(4, TimeUnit.SECONDS)
                 .readTimeout(5, TimeUnit.SECONDS)
-                .callTimeout(8, TimeUnit.SECONDS)
+                // NuvioTv-Clean: was 8 s; the Nuvio Clean posters below may take longer
+                .callTimeout(30, TimeUnit.SECONDS)
                 .addInterceptor { chain ->
+                    // NuvioTv-Clean: the skip server draws the Nuvio Clean row posters (badge,
+                    // release tag); a home screen asks for hundreds at once, so some take more
+                    // than 5 s the first time. Those got a blank tile and were never retried.
+                    val request = chain.request()
+                    if (request.url.encodedPath.startsWith("/poster/") && request.url.encodedPath.endsWith(".jpg")) {
+                        return@addInterceptor chain.withConnectTimeout(10, TimeUnit.SECONDS)
+                            .withReadTimeout(25, TimeUnit.SECONDS)
+                            .proceed(request)
+                    }
                     try {
                         chain.proceed(chain.request())
                     } catch (e: java.net.SocketTimeoutException) {
