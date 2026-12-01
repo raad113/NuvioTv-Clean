@@ -76,6 +76,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -2348,7 +2349,7 @@ private fun ProfilePinOverlay(
             // NuvioTv-Clean: the number wheel (hidden once all four are entered)
             if (pin.length < ProfilePinLength) {
                 Spacer(modifier = Modifier.height(supportGap))
-                ProfilePinWheel(row = PinWheelRows[pickRow], zeroBelow = pickRow == PinWheelRows.lastIndex, compactMode = shouldUseCompactLayout)
+                ProfilePinWheel(row = PinWheelRows[pickRow], rowIndex = pickRow, rowCount = PinWheelRows.size, zeroBelow = pickRow == PinWheelRows.lastIndex, compactMode = shouldUseCompactLayout)
             }
 
             Spacer(modifier = Modifier.height(supportGap))
@@ -2549,34 +2550,81 @@ private fun ProfilePinBoxes(
 private val PinWheelRows = listOf("123", "456", "789")
 
 /**
- * NuvioTv-Clean: Google TV style number wheel for the profile PIN: a light circle
- * showing one row of numbers, all alike (nothing marks which one will be entered),
- * with an arrow above and, below, an arrow to the next row or, under 7 8 9, the 0.
+ * NuvioTv-Clean: the profile PIN wheel, "remote dial" design (the owner's pick, design A).
+ * Shaped like the remote's round button: each number sits where it is pressed, the
+ * row's left number on the left (◄), the middle one in the centre button (OK), the
+ * right one on the right (►), and under the 7 8 9 row the 0 at the bottom (▼). All
+ * numbers look alike, so nothing marks which one is entered. Three small dots beside
+ * the dial show which row is showing.
  */
 @Composable
-private fun ProfilePinWheel(row: String, zeroBelow: Boolean, compactMode: Boolean) {
-    val size = if (compactMode) 150.dp else 210.dp
-    val dark = Color(0xFF1F1F1F)
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(Color(0xFFDDE3EA)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = "▲", color = dark, fontSize = if (compactMode) 12.sp else 16.sp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                row.forEachIndexed { index, digit ->
-                    if (index > 0) Spacer(modifier = Modifier.width(if (compactMode) 20.dp else 28.dp))
-                    Text(text = digit.toString(), color = dark, fontSize = if (compactMode) 30.sp else 40.sp, fontWeight = FontWeight.Bold)
-                }
+private fun ProfilePinWheel(row: String, rowIndex: Int, rowCount: Int, zeroBelow: Boolean, compactMode: Boolean) {
+    val size = if (compactMode) 156.dp else 220.dp
+    val digitSize = if (compactMode) 24.sp else 34.sp
+    val arrowSize = if (compactMode) 12.sp else 17.sp
+    val ink = Color(0xFFEEF2F8)
+    val inkSoft = Color(0xFF9AA6B8)
+    val teal = Color(0xFF3FD0C9)
+    val edge = size * 0.10f
+
+    @Composable
+    fun Digit(text: String, modifier: Modifier = Modifier) {
+        Text(text = text, color = ink, fontSize = digitSize, fontWeight = FontWeight.SemiBold, modifier = modifier)
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // Keeps the dial centred: as wide as the row dots on the other side
+        Spacer(modifier = Modifier.width(18.dp))
+        Box(
+            modifier = Modifier
+                .size(size)
+                .shadow(elevation = 16.dp, shape = CircleShape)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color(0xFF2E3A4E), Color(0xFF1C2431))))
+                .border(BorderStroke(2.dp, Color(0xFF34435A)), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            // ▲: the row above
+            Text(
+                text = "▲", color = inkSoft, fontSize = arrowSize,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = size * 0.07f)
+            )
+            // ◄ and ►: the row's left and right numbers
+            Digit(row.first().toString(), Modifier.align(Alignment.CenterStart).padding(start = edge))
+            Digit(row.last().toString(), Modifier.align(Alignment.CenterEnd).padding(end = edge))
+            // OK: the middle number, in the centre button
+            Box(
+                modifier = Modifier
+                    .size(size * 0.40f)
+                    .clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Color(0xFF3A4A63), Color(0xFF263142))))
+                    .border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.14f)), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Digit(row[row.length / 2].toString())
             }
-            // Under the last row, the 0 that ▼ enters; otherwise the arrow to the next row
+            // ▼: the next row, or under the last row the 0 that ▼ enters
             if (zeroBelow) {
-                Text(text = "0", color = dark, fontSize = if (compactMode) 30.sp else 40.sp, fontWeight = FontWeight.Bold)
+                Digit("0", Modifier.align(Alignment.BottomCenter).padding(bottom = size * 0.05f))
             } else {
-                Text(text = "▼", color = dark, fontSize = if (compactMode) 12.sp else 16.sp)
+                Text(
+                    text = "▼", color = inkSoft, fontSize = arrowSize,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = size * 0.07f)
+                )
+            }
+        }
+        // Which row is showing
+        Column(
+            modifier = Modifier.padding(start = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            repeat(rowCount) { index ->
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(if (index == rowIndex) teal else Color.White.copy(alpha = 0.25f))
+                )
             }
         }
     }
