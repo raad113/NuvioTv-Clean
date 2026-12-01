@@ -697,6 +697,10 @@ fun MetaDetailsScreen(
             }
             uiState.meta != null -> {
                 val meta = uiState.meta!!
+                // NuvioTv-Clean: a film with strong sexual content gets its poster and backdrop covered
+                remember(meta.id, meta.poster, meta.background) {
+                    com.nuvio.tv.core.cleanstream.CleanStreamSensitiveArt.register(meta.id, meta.poster, meta.background)
+                }
                 val context = LocalContext.current
                 val genresString = remember(meta.genres) {
                     meta.genres.takeIf { it.isNotEmpty() }

@@ -140,6 +140,8 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
         return ImageLoader.Builder(this)
             .components {
+                // NuvioTv-Clean: covered artwork (films with strong sexual content) is not drawn
+                add(com.nuvio.tv.core.cleanstream.CleanStreamSensitiveArt.Interceptor())
                 add(CustomPosterFallbackInterceptor())
                 if (Build.VERSION.SDK_INT >= 28) {
                     add(AnimatedImageDecoder.Factory())

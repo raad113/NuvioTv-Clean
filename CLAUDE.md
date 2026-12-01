@@ -117,6 +117,12 @@ Kissing. Kissing is category `sex`, severity `low`.
 stretch and each word mute from the skip data as a small yellow mark, with
 "Nuvio Clean · N scenes · N muted words" above it (`CleanStreamSkipMarks`).
 
+**Covered artwork.** Films and shows with strong sexual content or nudity in
+the skip data (server `GET /api/sensitive-artwork`) get their posters and
+backdrops covered everywhere (the card shows the name): cards and the details
+page note the picture addresses, and an image-loader interceptor refuses them
+(`CleanStreamSensitiveArt`). The list is kept on the TV for offline use.
+
 **Scrub pictures.** On every profile, a scrub-preview frame inside a flagged
 scene (confirmed or not, with the safety margin) is drawn as a grey "Hidden
 scene" tile; the Preview Sync panel hides its picture when a scene is near.
