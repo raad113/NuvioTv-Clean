@@ -534,6 +534,9 @@ fun HomeScreen(
             onDismiss = viewModel::cancelPosterListPickerRemoval
         )
     }
+
+    // NuvioTv-Clean: the one-time "Add the recommended add-ons?" question
+    com.nuvio.tv.ui.components.CleanStreamStarterAddonsDialog()
 }
 
 @Composable

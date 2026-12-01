@@ -56,6 +56,8 @@ class CleanStreamFirstRun @Inject constructor(
     private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
     fun start() {
+        // The starter add-ons question adds through the add-on store
+        CleanStreamStarterAddons.addAddon = { url -> addonRepository.addAddon(url) }
         scope.launch {
             runCatching { addAddonOnce() }.onFailure { Log.w(TAG, "Add-on setup failed: ${it.message}") }
             runCatching { keepAddonCurrent() }.onFailure { Log.w(TAG, "Add-on refresh failed: ${it.message}") }
@@ -78,6 +80,8 @@ class CleanStreamFirstRun @Inject constructor(
                     .onFailure { Log.w(TAG, "Collection import failed: ${it.message}") }
                 runCatching { addNewCollectionFolders(profileId) }
                     .onFailure { Log.w(TAG, "Collection folder update failed: ${it.message}") }
+                runCatching { offerStarterAddons(profileId) }
+                    .onFailure { Log.w(TAG, "Starter add-ons check failed: ${it.message}") }
             }
         }
     }
@@ -128,6 +132,22 @@ class CleanStreamFirstRun @Inject constructor(
         clean.filterNot { it.baseUrl.trim().trimEnd('/').equals(ours, ignoreCase = true) }
             .forEach { addonRepository.removeAddon(it.baseUrl) }
         Log.i(TAG, "CleanStream add-on moved to the app's skip server")
+    }
+
+    /**
+     * Ask once per add-on set whether to add the owner's starter add-ons (see
+     * CleanStreamStarterAddons). Profiles that share the main profile's add-ons
+     * share its answer.
+     */
+    private suspend fun offerStarterAddons(profileId: Int) {
+        CleanStreamStarterAddons.clear()
+        val profile = profileManager.profiles.value.firstOrNull { it.id == profileId }
+        val storeKey = if (profile?.usesPrimaryAddons == true) 1 else profileId
+        if (CleanStreamStarterAddons.wasAsked(context, storeKey)) return
+        val installed = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+            addonRepository.getInstalledAddons().first { it.isNotEmpty() }
+        }.orEmpty()
+        CleanStreamStarterAddons.check(context, storeKey, installed.map { it.baseUrl })
     }
 
     private suspend fun importCollectionOnce(profileId: Int) {

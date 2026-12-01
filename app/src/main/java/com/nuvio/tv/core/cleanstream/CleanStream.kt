@@ -655,6 +655,22 @@ object CleanStreamClient {
         request("POST", "${serverUrl.trimEnd('/')}/api/hints/$id", payload) != null
     }
 
+    /**
+     * The starter add-ons the owner picked (see CleanStreamStarterAddons): an empty
+     * list when there are none, null when the server couldn't be reached.
+     */
+    suspend fun fetchStarterAddons(serverUrl: String): List<StarterAddon>? = withContext(Dispatchers.IO) {
+        val body = request("GET", "${serverUrl.trimEnd('/')}/api/starter-addons") ?: return@withContext null
+        runCatching {
+            val array = JSONObject(body).optJSONArray("addons") ?: return@runCatching emptyList<StarterAddon>()
+            (0 until minOf(array.length(), 20)).mapNotNull { i ->
+                val o = array.optJSONObject(i) ?: return@mapNotNull null
+                val url = o.optString("url").takeIf { it.startsWith("https://") } ?: return@mapNotNull null
+                StarterAddon(name = o.optString("name").ifBlank { url }.take(60), url = url)
+            }
+        }.getOrNull()
+    }
+
     /** Small HTTP helper: returns the body for 2xx responses, otherwise null. */
     private fun request(method: String, url: String, jsonBody: String? = null): String? =
         requestWithStatus(method, url, jsonBody).second

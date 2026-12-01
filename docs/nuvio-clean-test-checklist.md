@@ -114,6 +114,11 @@ scenes. One with two scenes close together is best.
 
 ## 8. Other things to check
 
+0. **Starter add-ons** (needs at least one on the admin page): on a profile
+   that was never asked, Home asks "Add the recommended add-ons?". "Add them"
+   adds them (Settings > Add-ons); after a restart or an update it is not
+   asked again.
+
 0. **New rows:** after an update, force-stop the app once (Android Settings >
    Apps > Nuvio Clean > Force stop) and open it again. The "CleanStream"
    collection should have a "Marked, Not Confirmed Yet" folder, and the home

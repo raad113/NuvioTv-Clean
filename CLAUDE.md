@@ -125,6 +125,13 @@ Back deletes one (with none entered it closes). No on-screen keyboard on a
 TV: the overlay takes the remote's keys itself and the hidden text field is
 focused only after a tap (touch screens). Number keys still work.
 
+**Starter add-ons.** The owner lists plain add-on addresses on the server's
+admin page ("Starter add-ons"; the server refuses any with settings or keys).
+On Home the app asks once per add-on set (the main one, or a profile with its
+own add-ons) "Add the recommended add-ons?" (Add them / No thanks; Back = no).
+The answer is kept on the TV and survives updates; with no list on the server
+nothing is asked yet (`CleanStreamStarterAddons`).
+
 **Muting.** Strong language comes from the skip data (including unconfirmed;
 the server only sends word mutes when the Language filter isn't Off, so its
 default is High), from the shown subtitle, and from an English subtitle fetched in
