@@ -60,6 +60,9 @@ class CleanStreamFirstRun @Inject constructor(
         CleanStreamStarterAddons.addAddon = { url -> addonRepository.addAddon(url) }
         // Posters and backdrops chosen by editors: the saved ones now, the current ones soon
         CleanStreamArtwork.init(context)
+        // Titles left out of the Nuvio Clean rows on children's profiles
+        CleanStreamChildrenFilter.init(context)
+        scope.launch { runCatching { CleanStreamChildrenFilter.refresh(context) } }
         scope.launch { runCatching { CleanStreamArtwork.refresh(context) } }
         scope.launch {
             runCatching { addAddonOnce() }.onFailure { Log.w(TAG, "Add-on setup failed: ${it.message}") }

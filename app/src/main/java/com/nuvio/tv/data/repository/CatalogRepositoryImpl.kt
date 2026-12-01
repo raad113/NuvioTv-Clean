@@ -81,6 +81,8 @@ class CatalogRepositoryImpl @Inject constructor(
                     .withCustomPosterUrls(
                         com.nuvio.tv.core.poster.patternForScreen(posterPattern, posterScreen, enabledScreens)
                     )
+                    // NuvioTv-Clean: children's profiles don't get films with strong sexual content in Nuvio Clean's rows
+                    .let { com.nuvio.tv.core.cleanstream.CleanStreamChildrenFilter.forRow(addonId, it) }
                 Log.d(
                     TAG,
                     "Catalog fetch success addonId=$addonId type=$type catalogId=$catalogId items=${items.size}"

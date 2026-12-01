@@ -38,6 +38,10 @@ scenes. One with two scenes close together is best.
    show a grey "Hidden scene" tile for every moment inside the scene, never a
    picture from it.
 
+8. **Rows:** on the children's profile, the CleanStream rows should not list
+   films with strong sexual content (for example 365 Days). On the adult
+   profile they are still there.
+
 ## 3. Adult profile: the scene card
 
 1. Switch to the adult profile and start the same film.
