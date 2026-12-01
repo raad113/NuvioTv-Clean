@@ -33,6 +33,10 @@ scenes. One with two scenes close together is best.
    the scene should still be skipped, not only muted.
 6. Rewind to just before a scene you already passed.
    When it plays again, it should be skipped again.
+7. **Scrub pictures:** pause, then hold Left or Right to move along the
+   timeline across a flagged scene. The small pictures above the bar should
+   show a grey "Hidden scene" tile for every moment inside the scene, never a
+   picture from it.
 
 ## 3. Adult profile: the scene card
 
@@ -41,13 +45,17 @@ scenes. One with two scenes close together is best.
    **Skip · Don't skip · ✕**. Left and Right move between the buttons, OK
    presses, and Back closes the card.
 3. Press **Skip**. The film should jump past the scene. For about 6 seconds
-   the card should show **↩ Go back · ✗ Wrong · ✕**. Press **Go back** once
-   and check that it returns to the start of the scene.
+   the card should show **↩ Go back · ✗ Wrong · ✕**. The film should land a
+   moment after the scene ends, and if another scene starts straight after,
+   it should be skipped too. Press **Go back** once and check that it returns
+   to the start of the scene.
 4. At the next scene, press **Don't skip** and let it play. When it ends, the
    card should show **✓ Right · ✗ Wrong · ✕** for about 15 seconds.
 5. Press **Wrong**. It should ask "Not a scene / Wrong time". Choose **Wrong
    time** and check that the timing panel opens. Press Back to close it.
-6. **A swear word inside a scene:** while the card is showing for a scene that
+6. **Scrub pictures:** scrub across a flagged scene. The pictures should show
+   "Hidden scene" there, as on the children's profile.
+7. **A swear word inside a scene:** while the card is showing for a scene that
    also has strong language, the swear word should still be muted.
 
 ## 4. Muting strong language

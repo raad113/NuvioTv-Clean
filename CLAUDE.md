@@ -96,6 +96,10 @@ end, then choose Kissing, Nudity, Sex, Violence or Language (Language is saved
 as a mute). Cancel sends nothing. With no choice after 10 s it is sent as
 Kissing. Kissing is category `sex`, severity `low`.
 
+**Scrub pictures.** On every profile, a scrub-preview frame inside a flagged
+scene (confirmed or not, with the safety margin) is drawn as a grey "Hidden
+scene" tile; the Preview Sync panel hides its picture when a scene is near.
+
 **Muting.** Strong language comes from the skip data (always, including
 unconfirmed), from the shown subtitle, and from an English subtitle fetched in
 the background (OpenSubtitles' Stremio add-on) and placed on this copy. On by
