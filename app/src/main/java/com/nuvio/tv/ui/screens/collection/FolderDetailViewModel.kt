@@ -25,6 +25,7 @@ import com.nuvio.tv.domain.model.HomeLayout
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.TmdbCollectionSource
 import com.nuvio.tv.domain.model.TraktCollectionSource
+import com.nuvio.tv.domain.model.TmdbCollectionMediaType
 import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.model.findCollectionCatalog
 import com.nuvio.tv.domain.model.mergeCatalogPage
@@ -234,12 +235,12 @@ class FolderDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val collections = collectionsDataStore.collections.first()
             val collection = collections.find { it.id == collectionId }
-            val folder = collection?.folders?.find { it.id == folderId }
+            val storedFolder = collection?.folders?.find { it.id == folderId }
 
-            if (folder == null || folder.sources.isEmpty()) {
+            if (storedFolder == null || storedFolder.sources.isEmpty()) {
                 _uiState.update {
                     it.copy(
-                        folder = folder,
+                        folder = storedFolder,
                         collectionTitle = collection?.title ?: "",
                         viewMode = collection?.viewMode ?: FolderViewMode.TABBED_GRID,
                         isLoading = false
@@ -249,6 +250,7 @@ class FolderDetailViewModel @Inject constructor(
             }
 
             val addons = addonRepository.getInstalledAddons().first().enabledAddons()
+            val folder = storedFolder
             val homeLayout = layoutPreferenceDataStore.selectedLayout.first()
             val homeImdbRatingsVisibility = layoutPreferenceDataStore.homeImdbRatingsVisibility.first()
             val posterLabelsEnabled = layoutPreferenceDataStore.posterLabelsEnabled.first()
@@ -800,6 +802,16 @@ class FolderDetailViewModel @Inject constructor(
                 supportsSkip = supportsSkip,
                 posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS
             ).collect { result ->
+                // NuvioTv-Clean: shared collections often point at an add-on's Trakt list
+                // catalog ("trakt.list.808721") that the add-on can't serve with this viewer's
+                // settings, so the folder stayed empty. Then the list is read from Trakt directly.
+                val traktFallback = traktListFallback(source, _uiState.value.folder?.title.orEmpty())
+                val addonGaveNothing = result is NetworkResult.Error ||
+                    (result is NetworkResult.Success && result.data.items.isEmpty())
+                if (traktFallback != null && addonGaveNothing) {
+                    loadTraktSourceForTab(tabIndex, traktFallback, page = 1, append = false)
+                    return@collect
+                }
                 when (result) {
                     is NetworkResult.Success -> {
                         _uiState.update { state ->
@@ -1738,4 +1750,20 @@ private fun CatalogRow.filteredForRelease(
         item.isUnreleased(today) || (treatMissingDateAsUnreleased && item.hasNoReleaseInfo())
     }
     return if (filtered.size == items.size) this else copy(items = filtered)
+}
+
+/**
+ * NuvioTv-Clean: for an add-on catalog source "trakt.list.<id>", the same list read
+ * from Trakt directly (used when the add-on gives nothing, see loadAddonCatalogForTab).
+ * Null for any other source.
+ */
+internal fun traktListFallback(source: AddonCatalogCollectionSource, title: String): TraktCollectionSource? {
+    val listId = Regex("^trakt\\.list\\.(\\d+)$").find(source.catalogId.substringBefore(","))
+        ?.groupValues?.get(1)?.toLongOrNull() ?: return null
+    val mediaType = if (source.type.equals("series", ignoreCase = true) || source.type.equals("tv", ignoreCase = true)) {
+        TmdbCollectionMediaType.TV
+    } else {
+        TmdbCollectionMediaType.MOVIE
+    }
+    return TraktCollectionSource(title = title.ifBlank { "Trakt list $listId" }, traktListId = listId, mediaType = mediaType)
 }
