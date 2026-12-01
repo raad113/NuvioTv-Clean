@@ -58,6 +58,7 @@ class CleanStreamFirstRun @Inject constructor(
     fun start() {
         scope.launch {
             runCatching { addAddonOnce() }.onFailure { Log.w(TAG, "Add-on setup failed: ${it.message}") }
+            runCatching { keepAddonCurrent() }.onFailure { Log.w(TAG, "Add-on refresh failed: ${it.message}") }
         }
         // Collections belong to a profile: import once for each profile when it becomes active
         scope.launch {
@@ -91,6 +92,42 @@ class CleanStreamFirstRun @Inject constructor(
             Log.i(TAG, "CleanStream add-on added")
         }
         prefs.edit().putBoolean(KEY_ADDON_DONE, true).apply()
+    }
+
+    /**
+     * On every start: the CleanStream add-on must be this app's own skip server, with its
+     * current list of rows. A TV could keep an add-on from an older address, or a saved
+     * copy of an old row list (refreshed only every 6 hours, and never when that address
+     * fails), so new rows such as "Marked, not confirmed yet" never appeared. Here the
+     * row list is fetched straight away, and an add-on from another address that can't
+     * be loaded, or that isn't this server, is replaced by this server's.
+     */
+    private suspend fun keepAddonCurrent() {
+        val ours = serverUrl()
+        val installed = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+            addonRepository.getInstalledAddons().first { list -> list.isNotEmpty() }
+        } ?: return
+        val clean = installed.filter { it.id == ADDON_ID }
+        if (clean.isEmpty()) return
+        fun isOurs(url: String) = url.trim().lowercase().startsWith(ours.lowercase())
+
+        var keepsOurs = false
+        for (addon in clean) {
+            val loaded = addonRepository.fetchAddon(addon.baseUrl)
+            if (isOurs(addon.baseUrl) && loaded is com.nuvio.tv.core.network.NetworkResult.Success) {
+                keepsOurs = true
+                Log.i(TAG, "CleanStream rows refreshed: ${loaded.data.catalogs.size}")
+            }
+        }
+        if (keepsOurs) return
+
+        // None of the installed CleanStream add-ons is this server, or it can't be loaded:
+        // use this server's own address instead
+        addonRepository.addAddon(ours)
+        addonRepository.fetchAddon(ours)
+        clean.filterNot { it.baseUrl.trim().trimEnd('/').equals(ours, ignoreCase = true) }
+            .forEach { addonRepository.removeAddon(it.baseUrl) }
+        Log.i(TAG, "CleanStream add-on moved to the app's skip server")
     }
 
     private suspend fun importCollectionOnce(profileId: Int) {
