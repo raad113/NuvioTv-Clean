@@ -3376,6 +3376,9 @@ private fun PlayerControlsProgressBarHost(
     val playbackTimeline by viewModel.playbackTimeline.collectAsState()
 
     ChapterTitle(chapters = chapters, positionMs = playbackTimeline.currentPosition)
+    // NuvioTv-Clean: how many flagged scenes and mutes this film has, and where they are
+    val cleanMarks = viewModel.controller.cleanStreamBarMarks()
+    CleanStreamSkipCount(cleanMarks)
     ProgressBar(
         chapters = chapters,
         currentPosition = playbackTimeline.currentPosition,
@@ -3393,7 +3396,10 @@ private fun PlayerControlsProgressBarHost(
         onFocused = onFocused,
         onClick = onClick,
         bufferedPosition = playbackTimeline.bufferedPosition,
-        overlay = { SeekPreviewCueTicks(viewModel, playbackTimeline.duration, Modifier.matchParentSize()) }
+        overlay = {
+            CleanStreamSkipMarks(cleanMarks, playbackTimeline.duration, Modifier.matchParentSize())
+            SeekPreviewCueTicks(viewModel, playbackTimeline.duration, Modifier.matchParentSize())
+        }
     )
 }
 

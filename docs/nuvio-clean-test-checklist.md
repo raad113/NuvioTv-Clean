@@ -114,6 +114,10 @@ scenes. One with two scenes close together is best.
 
 ## 8. Other things to check
 
+0. **Progress bar:** on a film with flagged scenes, bring up the controls. Red
+   stretches mark the scenes and small yellow marks the muted words, with
+   "Nuvio Clean · N scenes · N muted words" above the bar.
+
 0. **Starter add-ons** (needs at least one on the admin page): on a profile
    that was never asked, Home asks "Add the recommended add-ons?". "Add them"
    adds them (Settings > Add-ons); after a restart or an update it is not

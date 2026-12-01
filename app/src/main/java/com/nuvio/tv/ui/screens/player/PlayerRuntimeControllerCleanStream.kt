@@ -793,3 +793,24 @@ internal fun PlayerRuntimeController.cleanStreamHidesPreview(startMs: Long, endM
         com.nuvio.tv.core.cleanstream.CrashRecorder.recordHandled("cleanstream preview", error)
         false
     }
+
+/** NuvioTv-Clean: one flagged scene or word mute on the progress bar, at this copy's times. */
+internal data class CleanStreamBarMark(val startMs: Long, val endMs: Long, val mute: Boolean)
+
+/**
+ * NuvioTv-Clean: the flagged scenes and word mutes from the skip data, at the times they
+ * play on this copy (timing adjustment included), for the marks on the progress bar.
+ * Scenes the viewer turned off are left out; subtitle mutes are too (there are many).
+ */
+internal fun PlayerRuntimeController.cleanStreamBarMarks(): List<CleanStreamBarMark> =
+    try {
+        val config = CleanStreamSettings.current
+        if (!config.enabled) emptyList()
+        else (cleanSkips + cleanPending)
+            .filterNot { isCleanSkipDisabled(it) }
+            .map { CleanStreamBarMark(it.startMs + config.offsetMs, it.endMs + config.offsetMs, mute = it.channel == "audio") }
+            .distinctBy { Triple(it.startMs, it.endMs, it.mute) }
+            .sortedBy { it.startMs }
+    } catch (error: Exception) {
+        emptyList()
+    }

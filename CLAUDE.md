@@ -113,6 +113,10 @@ end, then choose Kissing, Nudity, Sex, Violence or Language (Language is saved
 as a mute). Cancel sends nothing. With no choice after 10 s it is sent as
 Kissing. Kissing is category `sex`, severity `low`.
 
+**Progress bar.** The player's progress bar shows each flagged scene as a red
+stretch and each word mute from the skip data as a small yellow mark, with
+"Nuvio Clean · N scenes · N muted words" above it (`CleanStreamSkipMarks`).
+
 **Scrub pictures.** On every profile, a scrub-preview frame inside a flagged
 scene (confirmed or not, with the safety margin) is drawn as a grey "Hidden
 scene" tile; the Preview Sync panel hides its picture when a scene is near.
