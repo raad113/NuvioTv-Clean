@@ -87,6 +87,9 @@ timing panel). Viewers only judge a scene after seeing it.
 **Children's profiles ("skip by itself").** Every flagged scene, unconfirmed
 ones too, is skipped silently with a short "Skipped a scene". No card and no
 going back.
+In a watch party only the host controls playback: a children's profile that
+joined someone else's party is muted but does not skip (the owner's choice,
+December 2026; don't change it).
 
 **Marking a missed scene.** Hold OK to start (red "Marking" tag), press OK to
 end, then choose Kissing, Nudity, Sex, Violence or Language (Language is saved
