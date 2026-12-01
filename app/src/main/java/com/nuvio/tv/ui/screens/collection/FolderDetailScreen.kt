@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.withFrameNanos
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -226,6 +227,30 @@ fun FolderDetailScreen(
             onNavigateToDetail(id, type, addonBaseUrl)
         }
     )
+}
+
+/** NuvioTv-Clean: shown when a folder's sources returned no titles at all. */
+@Composable
+private fun FolderNothingToShow() {
+    Box(modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = com.nuvio.tv.core.cleanstream.CleanText.t("Nothing to show here yet", "لا يوجد شيء لعرضه هنا بعد"),
+                color = NuvioTheme.colors.TextPrimary,
+                fontSize = 22.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            )
+            Text(
+                text = com.nuvio.tv.core.cleanstream.CleanText.t(
+                    "The list behind this folder came back empty. Its add-on or list may be down, or may need setting up. Try again later, or edit the folder in Collections.",
+                    "القائمة التي يعتمد عليها هذا المجلد فارغة. قد تكون الإضافة أو القائمة متوقفة أو تحتاج إلى إعداد. حاول لاحقاً، أو عدّل المجلد من المجموعات.",
+                ),
+                color = NuvioTheme.colors.TextSecondary,
+                fontSize = 16.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+    }
 }
 
 @Composable
@@ -399,6 +424,10 @@ private fun TabbedGridContent(
                     color = NuvioTheme.colors.TextSecondary
                 )
             }
+        }
+        // NuvioTv-Clean: an empty source gets a message, not a blank grid
+        currentTab.catalogRow != null && currentTab.catalogRow.items.isEmpty() -> {
+            FolderNothingToShow()
         }
         currentTab.catalogRow != null -> {
             val items = currentTab.catalogRow.items
@@ -609,6 +638,13 @@ private fun RowsContent(
             tab.catalogRow != null && tab.catalogRow.items.isEmpty()
         ) return@filter false
         true
+    }
+
+    // NuvioTv-Clean: every source came back empty (they are hidden above), so say so
+    // instead of leaving a blank screen under the folder's title
+    if (sourceTabs.isEmpty() && uiState.tabs.none { it.isLoading }) {
+        FolderNothingToShow()
+        return
     }
     
     // Nested prefetch: pre-compose cards in nested LazyRows to prevent frame spikes
