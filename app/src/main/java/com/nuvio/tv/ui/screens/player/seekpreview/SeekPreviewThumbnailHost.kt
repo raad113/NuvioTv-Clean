@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player.seekpreview
 
+import com.nuvio.tv.ui.screens.player.cleanStreamHidesPreview
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween

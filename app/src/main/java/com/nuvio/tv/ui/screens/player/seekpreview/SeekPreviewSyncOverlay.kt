@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.player.seekpreview
 
+import com.nuvio.tv.ui.screens.player.cleanStreamHidesPreview
 import android.view.KeyEvent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
