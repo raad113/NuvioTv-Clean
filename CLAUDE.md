@@ -77,7 +77,9 @@ with `CleanStream`, or are marked `NuvioTv-Clean:` in comments.
   each profile (`addNewCollectionFolders`, a folder the viewer removed is not
   added again; list new folder ids in `FOLDERS_NEW_SINCE_V1`). New add-on rows
   arrive with the manifest refresh (every 6 h, or when the app is restarted).
-- Home: Nuvio Clean rows first (setting), edited films first in "Recently
+- Home: Nuvio Clean rows first (setting; once the viewer arranges rows in Catalog
+  reorder, their order wins and new Nuvio Clean rows go next to the others,
+  `cleanRowsArranged`), edited films first in "Recently
   added". Poster shield and release tags: `ui/components/CleanStreamPosterBadges.kt`.
 
 ## How it behaves (agreed with the owner)

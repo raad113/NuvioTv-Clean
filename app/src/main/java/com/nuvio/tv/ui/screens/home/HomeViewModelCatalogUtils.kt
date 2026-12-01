@@ -224,16 +224,35 @@ internal fun HomeViewModel.removeTruncatedRowCacheEntry(key: String) {
 
 internal fun HomeViewModel.rebuildCatalogOrder(addons: List<Addon>) {
     rebuildCatalogOrderBase(addons)
-    // NuvioTv-Clean: Nuvio Clean's rows and collections first, keeping their own order
+    // NuvioTv-Clean: Nuvio Clean's rows and collections first, keeping their own order,
+    // until the viewer arranges the rows themselves (Catalog reorder): from then on their
+    // order wins (it used to be undone here). Nuvio Clean rows they haven't placed yet,
+    // such as a new row from the server, go next to the other Nuvio Clean rows rather
+    // than to the bottom, where nobody would find them.
     if (cleanRowsFirstEnabled) {
         synchronized(catalogStateLock) {
-            val (clean, other) = catalogOrder.partition { isNuvioCleanRowKey(it) }
-            if (clean.isNotEmpty()) {
-                catalogOrder.clear()
-                catalogOrder.addAll(clean + other)
-            }
+            val saved = homeCatalogOrderKeys.toSet()
+            val arranged = cleanRowsArranged(catalogOrder.toList(), saved)
+            catalogOrder.clear()
+            catalogOrder.addAll(arranged)
         }
     }
+}
+
+/**
+ * NuvioTv-Clean: [order] with the Nuvio Clean rows placed (see rebuildCatalogOrder).
+ * [saved] is the viewer's own saved row order (empty when they never arranged it).
+ */
+internal fun cleanRowsArranged(order: List<String>, saved: Set<String>): List<String> {
+    if (saved.isEmpty()) {
+        val (clean, other) = order.partition { isNuvioCleanRowKey(it) }
+        return clean + other
+    }
+    val unplaced = order.filter { isNuvioCleanRowKey(it) && it !in saved }
+    if (unplaced.isEmpty()) return order
+    val rest = order.filterNot { it in unplaced }
+    val at = rest.indexOfLast { isNuvioCleanRowKey(it) } + 1
+    return rest.take(at) + unplaced + rest.drop(at)
 }
 
 /** Rows of the CleanStream add-on, and the collections imported from the CleanStream server. */

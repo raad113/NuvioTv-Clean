@@ -130,7 +130,7 @@ fun CleanStreamSettingsContent(
                         SettingsActionRow(
                             title = "Nuvio Clean rows first on Home",
                             subtitle = if (config.cleanRowsFirst) {
-                                "The Nuvio Clean rows and collections come first on Home. Turn off to use your own row order from Home settings"
+                                "The Nuvio Clean rows and collections come first on Home, until you arrange the rows yourself in Catalog reorder. New Nuvio Clean rows go next to the others"
                             } else {
                                 "Home uses your own row order. Turn on to put the Nuvio Clean rows and collections first"
                             },
