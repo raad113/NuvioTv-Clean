@@ -120,7 +120,9 @@ scene" tile; the Preview Sync panel hides its picture when a scene is near.
 **Profile PIN.** The owner's design, after Google TV: the code boxes show
 only lines and dots. A round "remote dial" under them (look A of the mock-ups,
 the owner's pick: numbers where they are pressed, the middle one in a centre
-button, 0 at the bottom, row dots beside it; dark green, the owner's choice) shows one row: 1 2 3, 4 5 6 or
+button, 0 at the bottom, row dots beside it; dark green, the owner's choice; behind it three strips of family film
+posters slide like film in a projector, `PinFilmStripBackdrop`, from the server's
+TMDB "Family" row) shows one row: 1 2 3, 4 5 6 or
 7 8 9 (with 0 under it). ▲/▼ change the row; ◄ enters the row's left number,
 OK the middle one, ► the right one; ▼ on the 7 8 9 row enters 0. The wheel stays on its row after a number is entered; only ▲/▼ move it. Nothing shows which one was entered.
 Back deletes one (with none entered it closes). No on-screen keyboard on a

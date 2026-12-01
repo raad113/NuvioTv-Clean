@@ -2287,6 +2287,8 @@ private fun ProfilePinOverlay(
             .focusable(),
         contentAlignment = Alignment.Center
     ) {
+        // NuvioTv-Clean: family film posters sliding behind the lock like film in a projector
+        PinFilmStripBackdrop()
         val headingText = when {
             state is ProfilePinOverlayState.Unlock -> stringResource(R.string.profile_pin_overlay_unlock_heading, state.profile.name)
             state is ProfilePinOverlayState.VerifyCurrentForChange -> stringResource(R.string.profile_pin_overlay_change_verify_heading, state.profile.name)
