@@ -82,6 +82,15 @@ class CleanStreamFirstRun @Inject constructor(
             profileManager.activeProfileId.collect { profileId ->
                 // Subtitle muting is a per-profile choice
                 CleanStreamSettings.setActiveProfile(context, profileId)
+                // A profile can have its own add-on list (children's profiles often do): it
+                // gets the Nuvio Clean add-on once, and its current rows from this server, like
+                // the profile the app started with. Before, only that one was kept current, so
+                // other profiles kept an old copy (4 rows, old films).
+                kotlinx.coroutines.delay(1_500) // let the add-on list switch to this profile
+                runCatching { addAddonOnceForProfile(profileId) }
+                    .onFailure { Log.w(TAG, "Add-on setup for profile failed: ${it.message}") }
+                runCatching { keepAddonCurrent() }
+                    .onFailure { Log.w(TAG, "Add-on refresh for profile failed: ${it.message}") }
                 runCatching { importCollectionOnce(profileId) }
                     .onFailure { Log.w(TAG, "Collection import failed: ${it.message}") }
                 runCatching { addNewCollectionFolders(profileId) }
@@ -93,6 +102,25 @@ class CleanStreamFirstRun @Inject constructor(
     }
 
     private fun serverUrl(): String = CleanStreamSettings.config(context).value.serverUrl.trimEnd('/')
+
+    /**
+     * Once per add-on list (the main one, or a profile with its own): add the Nuvio Clean
+     * add-on when that list doesn't have it. A viewer who removes it later keeps it removed.
+     */
+    private suspend fun addAddonOnceForProfile(profileId: Int) {
+        val profile = profileManager.profiles.value.firstOrNull { it.id == profileId }
+        val storeKey = if (profile?.usesPrimaryAddons == true) 1 else profileId
+        val key = "addon_added_for_list_v1_$storeKey"
+        if (prefs.getBoolean(key, false)) return
+        val installed = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+            addonRepository.getInstalledAddons().first { it.isNotEmpty() }
+        } ?: return // try again next time
+        if (installed.none { it.id == ADDON_ID }) {
+            addonRepository.addAddon(serverUrl())
+            Log.i(TAG, "CleanStream add-on added to profile $profileId's add-ons")
+        }
+        prefs.edit().putBoolean(key, true).apply()
+    }
 
     private suspend fun addAddonOnce() {
         if (prefs.getBoolean(KEY_ADDON_DONE, false)) return

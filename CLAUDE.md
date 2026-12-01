@@ -76,7 +76,8 @@ with `CleanStream`, or are marked `NuvioTv-Clean:` in comments.
   (`CleanStreamFirstRun`); folders the server adds later are added once to
   each profile (`addNewCollectionFolders`, a folder the viewer removed is not
   added again; list new folder ids in `FOLDERS_NEW_SINCE_V1`). New add-on rows
-  arrive at each start: `keepAddonCurrent` fetches the CleanStream add-on's
+  arrive at each start and each profile switch (a profile can have its own add-on
+  list; each list also gets the add-on once, `addAddonOnceForProfile`): `keepAddonCurrent` fetches the CleanStream add-on's
   row list straight away and, if no installed CleanStream add-on is this
   server (or it can't be loaded), replaces it with the server's own address.
 - Home: Nuvio Clean rows first, right after Continue watching (setting; a row
