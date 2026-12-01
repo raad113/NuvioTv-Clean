@@ -50,6 +50,9 @@ object CleanStreamChildrenFilter {
             .edit().putString(KEY_IDS, loaded.joinToString(",")).apply()
     }
 
+    /** True when the server lists [imdbId] as not for children. */
+    fun isNotForChildren(imdbId: String): Boolean = imdbId.substringBefore(':') in ids
+
     /** True on a children's profile ("skip by itself") with Nuvio Clean on. */
     private fun childrensProfile(): Boolean {
         val config = CleanStreamSettings.current

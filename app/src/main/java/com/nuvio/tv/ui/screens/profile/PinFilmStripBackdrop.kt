@@ -57,34 +57,52 @@ private val PosterGap = 10.dp
 private val SprocketBand = 14.dp
 private const val ROW_SECONDS = 70
 
-/** The family film ids, loaded once per app run. */
+/**
+ * The film ids behind the profile screen, loaded once per app run: family films mixed
+ * with new action and drama films rated PG or PG-13 (the owner's choice). Films the
+ * server lists as not for children are left out.
+ */
 private object PinBackdropPosters {
     @Volatile var ids: List<String>? = null
 
+    private val ROWS = listOf("Family", "Action (PG-13)", "Drama (PG-13)")
+
     suspend fun load(serverUrl: String): List<String> {
         ids?.let { return it }
-        val loaded = withContext(Dispatchers.IO) {
-            runCatching {
-                val connection = URL("${serverUrl.trimEnd('/')}/catalog/movie/cleanstream-discover/genre=Family.json")
-                    .openConnection() as HttpURLConnection
-                try {
-                    connection.connectTimeout = 8_000
-                    connection.readTimeout = 10_000
-                    connection.setRequestProperty("User-Agent", "NuvioTv-Clean")
-                    if (connection.responseCode != 200) return@runCatching emptyList()
-                    val metas = JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optJSONArray("metas")
-                        ?: return@runCatching emptyList()
-                    (0 until metas.length()).mapNotNull { i ->
-                        metas.optJSONObject(i)?.optString("id")?.takeIf { it.matches(Regex("tt\\d+")) }
-                    }.distinct().take(30)
-                } finally {
-                    connection.disconnect()
-                }
-            }.getOrDefault(emptyList())
+        val lists = withContext(Dispatchers.IO) {
+            ROWS.map { row -> loadRow(serverUrl, row) }
         }
+        // Take turns from each row so the strips show a mix, not one kind after another
+        val mixed = mutableListOf<String>()
+        val longest = lists.maxOfOrNull { it.size } ?: 0
+        for (i in 0 until longest) {
+            for (list in lists) list.getOrNull(i)?.let { if (it !in mixed) mixed += it }
+        }
+        val loaded = mixed
+            .filterNot { com.nuvio.tv.core.cleanstream.CleanStreamChildrenFilter.isNotForChildren(it) }
+            .take(45)
         if (loaded.isNotEmpty()) ids = loaded
         return loaded
     }
+
+    private fun loadRow(serverUrl: String, row: String): List<String> = runCatching {
+        val genre = java.net.URLEncoder.encode(row, "UTF-8").replace("+", "%20")
+        val connection = URL("${serverUrl.trimEnd('/')}/catalog/movie/cleanstream-discover/genre=$genre.json")
+            .openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 8_000
+            connection.readTimeout = 10_000
+            connection.setRequestProperty("User-Agent", "NuvioTv-Clean")
+            if (connection.responseCode != 200) return@runCatching emptyList()
+            val metas = JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optJSONArray("metas")
+                ?: return@runCatching emptyList()
+            (0 until metas.length()).mapNotNull { i ->
+                metas.optJSONObject(i)?.optString("id")?.takeIf { it.matches(Regex("tt\\d+")) }
+            }.distinct().take(20)
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrDefault(emptyList())
 }
 
 private fun posterUrl(imdbId: String) = "https://images.metahub.space/poster/medium/$imdbId/img"
