@@ -499,7 +499,9 @@ fun HomeScreen(
                     viewModel.togglePosterSeriesWatched(item)
                 }
                 posterOptionsTarget = null
-            }
+            },
+            // NuvioTv-Clean: editors' actions (scenes, poster, background), as in the other poster menu
+            extraActions = com.nuvio.tv.ui.components.cleanStreamEditorPosterActions(item) { posterOptionsTarget = null }
         )
     }
 
@@ -753,7 +755,8 @@ private fun HomePosterOptionsDialog(
     onDismiss: () -> Unit,
     onDetails: () -> Unit,
     onToggleLibrary: () -> Unit,
-    onToggleWatched: () -> Unit
+    onToggleWatched: () -> Unit,
+    extraActions: List<Pair<String, () -> Unit>> = emptyList()
 ) {
     val primaryFocusRequester = remember { FocusRequester() }
 
@@ -818,6 +821,19 @@ private fun HomePosterOptionsDialog(
                         stringResource(R.string.hero_mark_watched)
                     }
                 )
+            }
+        }
+
+        extraActions.forEach { (label, action) ->
+            Button(
+                onClick = action,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.colors(
+                    containerColor = NuvioTheme.colors.BackgroundCard,
+                    contentColor = NuvioTheme.colors.TextPrimary
+                )
+            ) {
+                Text(label)
             }
         }
     }
