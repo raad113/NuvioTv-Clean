@@ -85,4 +85,11 @@ class SubtitleProfanityTest {
         assertFalse(hit("تبارك الله"))
         assertFalse(hit("مرحباً بك"))
     }
+
+    /** Android's regex engine throws on UNICODE_CHARACTER_CLASS (nothing was muted on TVs). */
+    @Test
+    fun patternWorksOnAndroid() {
+        val flags = SubtitleProfanity.buildPattern("").flags()
+        assertEquals(0, flags and java.util.regex.Pattern.UNICODE_CHARACTER_CLASS)
+    }
 }

@@ -78,7 +78,7 @@ object SubtitleProfanity {
 
     internal fun buildPattern(extraWords: String): Pattern {
         val extra = extraWords.split(',', '،', '\n').map { it.trim() }.filter { it.length >= 2 }
-        val english = ENGLISH_STEMS.joinToString("|") { Pattern.quote(it) + "\\w*" } +
+        val english = ENGLISH_STEMS.joinToString("|") { Pattern.quote(it) + "\\p{L}*" } +
             // "God damn" written as two words (or with a dash)
             "|god[\\s-]+damn?\\w*" +
             // Words the subtitle hides with stars ("f***ing", "sh*t", "a**hole"): the
@@ -89,7 +89,9 @@ object SubtitleProfanity {
         // Word boundaries that understand Arabic letters too
         return Pattern.compile(
             "(?<![\\p{L}\\p{N}])(?:$english|$exact)(?![\\p{L}\\p{N}])",
-            Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE or Pattern.UNICODE_CHARACTER_CLASS
+            // No UNICODE_CHARACTER_CLASS: Android's regex engine refuses it (it threw on every
+            // TV and nothing was muted). \p{L} and \p{N} already understand every alphabet.
+            Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE
         )
     }
 

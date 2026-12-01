@@ -22,6 +22,9 @@ not a computer: explain things step by step and keep messages plain.
   small standalone Gradle project (Kotlin JVM plugin 2.0.21 from the Gradle
   cache, `gradle test --offline`): `CleanStreamAnchors`, `CleanStreamAligner`,
   `CleanStreamSoundNotes` and their tests were checked this way.
+- Android's regex engine is not Java's: `Pattern.UNICODE_CHARACTER_CLASS` (and `(?U)`)
+  throws on the TV although JVM tests pass. It broke all subtitle muting from
+  25 Nov to 1 Dec 2026. Use `\p{L}`/`\p{N}` instead.
 - Don't delete the inherited Reshaped workflows without the owner's explicit
   "yes". Most of them are disabled in the GitHub UI.
 
