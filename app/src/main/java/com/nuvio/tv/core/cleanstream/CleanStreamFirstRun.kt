@@ -112,9 +112,11 @@ class CleanStreamFirstRun @Inject constructor(
         val storeKey = if (profile?.usesPrimaryAddons == true) 1 else profileId
         val key = "addon_added_for_list_v1_$storeKey"
         if (prefs.getBoolean(key, false)) return
+        // A brand-new profile's list may still be loading (or empty): adding is safe
+        // either way, because the same address is never added twice.
         val installed = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
             addonRepository.getInstalledAddons().first { it.isNotEmpty() }
-        } ?: return // try again next time
+        }.orEmpty()
         if (installed.none { it.id == ADDON_ID }) {
             addonRepository.addAddon(serverUrl())
             Log.i(TAG, "CleanStream add-on added to profile $profileId's add-ons")

@@ -749,8 +749,23 @@ class FolderDetailViewModel @Inject constructor(
 
     private fun loadAddonCatalogForTab(tabIndex: Int, source: AddonCatalogCollectionSource) {
         viewModelScope.launch {
-            val addons = addonRepository.getInstalledAddons().first().enabledAddons()
-            val addon = addons.find { it.id == source.addonId }
+            var addons = addonRepository.getInstalledAddons().first().enabledAddons()
+            var addon = addons.find { it.id == source.addonId }
+            // NuvioTv-Clean: a profile with its own add-on list can have the Nuvio Clean
+            // folders without the Nuvio Clean add-on they read from ("Addon not found").
+            // Add it to this profile's list and wait for it, instead of showing nothing.
+            if (addon == null && source.addonId == com.nuvio.tv.core.cleanstream.CleanStreamFirstRun.ADDON_ID) {
+                runCatching {
+                    val server = com.nuvio.tv.core.cleanstream.CleanStreamSettings.config(appContext).value.serverUrl.trimEnd('/')
+                    addonRepository.addAddon(server)
+                    addons = kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+                        addonRepository.getInstalledAddons()
+                            .first { list -> list.enabledAddons().any { it.id == source.addonId } }
+                            .enabledAddons()
+                    } ?: addons
+                    addon = addons.find { it.id == source.addonId }
+                }
+            }
 
             if (addon == null) {
                 _uiState.update { state ->
