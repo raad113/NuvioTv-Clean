@@ -125,7 +125,9 @@ stretch and each word mute from the skip data as a small yellow mark, with
 pictures for the title (`CleanStreamArtworkPicker`), "original pictures" undoes
 it. Every app loads the choices (server `GET /api/artwork`, kept on the TV) and
 an image-loader interceptor shows the chosen picture wherever the original
-would appear (`CleanStreamArtwork`). The owner chose this over covering
+would appear (`CleanStreamArtwork`); Continue Watching, which keeps the
+pictures saved when the title was watched, asks for the choice directly
+(`continueWatchingImageModel`). The owner chose this over covering
 artwork automatically.
 
 **Scrub pictures.** On every profile, a scrub-preview frame inside a flagged

@@ -360,6 +360,16 @@ internal fun continueWatchingImageModel(
     useEpisodeThumbnails: Boolean,
     preferPosterArtwork: Boolean = false
 ): String? {
+    // NuvioTv-Clean: a poster or backdrop an editor chose for this title is shown here too
+    // (Continue Watching keeps the pictures saved when the title was watched)
+    val contentId = when (item) {
+        is ContinueWatchingItem.InProgress -> item.progress.contentId
+        is ContinueWatchingItem.NextUp -> item.info.contentId
+    }
+    com.nuvio.tv.core.cleanstream.CleanStreamArtwork.choiceFor(contentId)?.let { chosen ->
+        val picked = if (preferPosterArtwork) chosen.poster ?: chosen.background else chosen.background ?: chosen.poster
+        if (picked != null) return picked
+    }
     val customLandscape = when (item) {
         is ContinueWatchingItem.InProgress -> item.customLandscapePoster
         is ContinueWatchingItem.NextUp -> item.customLandscapePoster
