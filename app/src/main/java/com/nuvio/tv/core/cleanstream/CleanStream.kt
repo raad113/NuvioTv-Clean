@@ -252,6 +252,17 @@ object CleanStreamSettings {
         state.value = state.value.copy(arabic = arabic)
     }
 
+    /**
+     * Once per profile: the Nuvio Clean rows were moved to the top of a row order the
+     * viewer had saved before (see HomeViewModel.rebuildCatalogOrder). After that the
+     * viewer's own moves are kept.
+     */
+    fun cleanRowsPlaced(): Boolean = prefs?.getBoolean("clean_rows_placed_v1_$activeProfileId", false) == true
+
+    fun setCleanRowsPlaced() {
+        prefs?.edit()?.putBoolean("clean_rows_placed_v1_$activeProfileId", true)?.apply()
+    }
+
     fun setCleanRowsFirst(first: Boolean) {
         prefs?.edit()?.putBoolean(KEY_CLEAN_ROWS_FIRST, first)?.apply()
         state.value = state.value.copy(cleanRowsFirst = first)

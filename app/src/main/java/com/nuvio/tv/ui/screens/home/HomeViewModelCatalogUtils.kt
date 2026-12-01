@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.screens.home
 
+import kotlinx.coroutines.launch
+import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.domain.model.catalogTypeKey
 import com.nuvio.tv.domain.model.catalogRowLegacyKey
 import com.nuvio.tv.domain.model.Addon
@@ -223,6 +225,22 @@ internal fun HomeViewModel.removeTruncatedRowCacheEntry(key: String) {
 }
 
 internal fun HomeViewModel.rebuildCatalogOrder(addons: List<Addon>) {
+    if (cleanRowsFirstEnabled) {
+        // Once per profile: a row order saved before this version (where other rows came
+        // first) gets the Nuvio Clean rows moved to the top, right after Continue watching.
+        // Every saved key is kept; the viewer's later moves are respected.
+        val savedOrder = homeCatalogOrderKeys
+        val cleanNow = synchronized(catalogStateLock) { catalogOrder.filter { isNuvioCleanRowKey(it) } }
+        if (savedOrder.isNotEmpty() && cleanNow.isNotEmpty() &&
+            !com.nuvio.tv.core.cleanstream.CleanStreamSettings.cleanRowsPlaced()
+        ) {
+            com.nuvio.tv.core.cleanstream.CleanStreamSettings.setCleanRowsPlaced()
+            val moved = (cleanNow + savedOrder.filter { isNuvioCleanRowKey(it) }).distinct() +
+                savedOrder.filterNot { isNuvioCleanRowKey(it) }
+            homeCatalogOrderKeys = moved
+            viewModelScope.launch { layoutPreferenceDataStore.setHomeCatalogOrderKeys(moved) }
+        }
+    }
     rebuildCatalogOrderBase(addons)
     // NuvioTv-Clean: Nuvio Clean's rows and collections first, keeping their own order,
     // until the viewer arranges the rows themselves (Catalog reorder): from then on their

@@ -79,7 +79,9 @@ with `CleanStream`, or are marked `NuvioTv-Clean:` in comments.
   arrive at each start: `keepAddonCurrent` fetches the CleanStream add-on's
   row list straight away and, if no installed CleanStream add-on is this
   server (or it can't be loaded), replaces it with the server's own address.
-- Home: Nuvio Clean rows first (setting; once the viewer arranges rows in Catalog
+- Home: Nuvio Clean rows first, right after Continue watching (setting; a row
+  order saved before December 2026 had them moved to the top once,
+  `cleanRowsPlaced`; once the viewer arranges rows in Catalog
   reorder, their order wins and new Nuvio Clean rows go next to the others,
   `cleanRowsArranged`), edited films first in "Recently
   added". Poster shield and release tags: `ui/components/CleanStreamPosterBadges.kt`.

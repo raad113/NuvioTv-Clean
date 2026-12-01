@@ -49,7 +49,7 @@ class CleanStreamFirstRun @Inject constructor(
          * first start with folder syncing, every other folder counts as already offered,
          * so folders a viewer removed on purpose don't come back.
          */
-        private val FOLDERS_NEW_SINCE_V1 = setOf("cs-cleanstream-marked-not-confirmed-yet")
+        private val FOLDERS_NEW_SINCE_V1 = setOf("cs-cleanstream-marked-not-confirmed-yet", "cs-cleanstream-not-confirmed-yet")
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
