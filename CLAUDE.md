@@ -116,7 +116,7 @@ scene" tile; the Preview Sync panel hides its picture when a scene is near.
 **Profile PIN.** The owner's design, after Google TV: the code boxes show
 only lines and dots. A round wheel under them shows one row: 1 2 3, 4 5 6 or
 7 8 9 (with 0 under it). ▲/▼ change the row; ◄ enters the row's left number,
-OK the middle one, ► the right one; ▼ on the 7 8 9 row enters 0. Nothing shows which one was entered.
+OK the middle one, ► the right one; ▼ on the 7 8 9 row enters 0. The wheel stays on its row after a number is entered; only ▲/▼ move it. Nothing shows which one was entered.
 Back deletes one (with none entered it closes). No on-screen keyboard on a
 TV: the overlay takes the remote's keys itself and the hidden text field is
 focused only after a tap (touch screens). Number keys still work.

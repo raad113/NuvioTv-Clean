@@ -2157,8 +2157,7 @@ private fun ProfilePinOverlay(
         runCatching { focusRequester.requestFocus() }
     }
 
-    // Every new box starts on the 1 2 3 row (also after a wrong PIN clears the boxes)
-    LaunchedEffect(pin.length) { pickRow = 0 }
+    // The wheel stays on its row after a number is entered: only ▲/▼ move it (the owner's choice)
 
     fun enterDigit(digit: Char) {
         if (isWorking || pin.length >= ProfilePinLength) return
