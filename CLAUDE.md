@@ -111,12 +111,13 @@ Kissing. Kissing is category `sex`, severity `low`.
 scene (confirmed or not, with the safety margin) is drawn as a grey "Hidden
 scene" tile; the Preview Sync panel hides its picture when a scene is near.
 
-**Profile PIN.** Google TV style (the owner's choice, from Google TV's PIN
-screen): the code boxes show only blanks and dots; a round number wheel under
-them shows the number being chosen with its neighbours. Arrows turn the wheel
-(→/▲ next, ←/▼ previous), OK enters the number, Back deletes one (with none
-entered it closes). Each box starts on a random number. No on-screen keyboard
-opens on a TV (a tap still opens it on touch screens); number keys still work.
+**Profile PIN.** The owner's design, after Google TV: the code boxes show
+only lines and dots. A round wheel under them shows one row: 1 2 3, 4 5 6,
+7 8 9 or 0. ▲/▼ change the row; ◄ enters the row's left number, OK the
+middle one, ► the right one (0 row: OK). Nothing shows which one was entered.
+Back deletes one (with none entered it closes). No on-screen keyboard on a
+TV: the overlay takes the remote's keys itself and the hidden text field is
+focused only after a tap (touch screens). Number keys still work.
 
 **Muting.** Strong language comes from the skip data (including unconfirmed;
 the server only sends word mutes when the Language filter isn't Off, so its

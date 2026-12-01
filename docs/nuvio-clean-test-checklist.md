@@ -99,18 +99,17 @@ scenes. One with two scenes close together is best.
 ## 7. Profile PIN
 
 1. Open the profile screen and pick a profile that has a PIN.
-2. No keyboard should open. The four boxes should show only blank lines, and
-   a round number wheel should appear under them, with one number in the
-   middle and its neighbours on each side.
-3. Turn the wheel with the arrow buttons (→ or ▲ for the next number, ← or ▼
-   for the one before) and press OK to enter the number. The box should show
-   only a dot, never the number. The wheel should start on a different
-   random number each time.
-4. Press Back once: it should delete the last number. With no numbers
-   entered, Back closes the lock.
-5. After the fourth number, the profile should open (or say the PIN is
+2. **No keyboard should open.** The four boxes show only lines, and a round
+   wheel under them shows the numbers **1 2 3**.
+3. Press ▼ to see 4 5 6, again for 7 8 9, again for 0. ▲ goes back up.
+4. On a row, ◄ enters the left number, OK the middle one, ► the right one
+   (on the 0 row, OK enters 0). The box gets a dot. Nothing on the screen
+   shows which number was entered.
+5. Press Back once: it deletes the last number. With none entered, Back
+   closes the lock.
+6. After the fourth number, the profile should open (or say the PIN is
    wrong and clear the boxes).
-6. Set a new PIN the same way. It asks for it twice.
+7. Set a new PIN the same way. It asks for it twice.
 
 ## 8. Other things to check
 
