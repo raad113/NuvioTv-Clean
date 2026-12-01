@@ -96,7 +96,18 @@ scenes. One with two scenes close together is best.
 5. Turn the internet back on while that film is open. Within a few minutes
    a "Skips loaded" notice should appear.
 
-## 7. Other things to check
+## 7. Profile PIN
+
+1. Open the profile screen and pick a profile that has a PIN.
+2. No keyboard should open. The first box should show a 0 with ▲ above and
+   ▼ below it.
+3. Press ▲ and ▼ to change the number, then → or OK to go to the next box.
+   The box you leave should turn into a dot. ← goes back one box.
+4. After the fourth number, the profile should open (or say the PIN is
+   wrong and clear the boxes).
+5. Set a new PIN the same way. It asks for it twice.
+
+## 8. Other things to check
 
 1. **Resume:** stop a film partway, then open it again. The card should offer
    **Continue / Start over**, and both should work.

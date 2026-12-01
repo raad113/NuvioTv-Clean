@@ -2064,6 +2064,11 @@ private fun ProfilePinOverlay(
     val focusRequester = remember(state) { FocusRequester() }
     val isSingleEntryMode = state !is ProfilePinOverlayState.Set
     var pin by remember(state) { mutableStateOf("") }
+    // NuvioTv-Clean: Google TV style entry. Up/Down change the number in the active box,
+    // Right or OK keeps it and moves on, Left goes back. Only the box being chosen shows
+    // its number, and no on-screen keyboard opens, so the room can't follow a highlight
+    // across a number pad. Remotes with number keys can still type the digits.
+    var pickDigit by remember(state) { mutableStateOf(0) }
     var draftPin by remember(state) { mutableStateOf<String?>(null) }
     var entryStage by remember(state) { mutableStateOf(ProfilePinEntryStage.Create) }
     var internalErrorMessage by remember(state) { mutableStateOf<String?>(null) }
@@ -2144,8 +2149,10 @@ private fun ProfilePinOverlay(
     LaunchedEffect(state) {
         repeat(2) { withFrameNanos { } }
         runCatching { focusRequester.requestFocus() }
-        keyboardController?.show()
     }
+
+    // Every new box starts at 0 (also after a wrong PIN clears the boxes)
+    LaunchedEffect(pin.length) { pickDigit = 0 }
 
     LaunchedEffect(errorMessage) {
         if (!errorMessage.isNullOrEmpty()) {
@@ -2203,11 +2210,31 @@ private fun ProfilePinOverlay(
                         true
                     }
 
+                    AndroidKeyEvent.KEYCODE_DPAD_UP -> {
+                        if (!isWorking && pin.length < ProfilePinLength) pickDigit = (pickDigit + 1) % 10
+                        true
+                    }
+
+                    AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
+                        if (!isWorking && pin.length < ProfilePinLength) pickDigit = (pickDigit + 9) % 10
+                        true
+                    }
+
+                    AndroidKeyEvent.KEYCODE_DPAD_RIGHT,
                     AndroidKeyEvent.KEYCODE_DPAD_CENTER,
                     AndroidKeyEvent.KEYCODE_ENTER,
                     AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> {
                         runCatching { focusRequester.requestFocus() }
-                        keyboardController?.show()
+                        if (!isWorking && pin.length < ProfilePinLength) {
+                            pin += pickDigit.toString()
+                            if (!errorMessage.isNullOrEmpty()) onClearError()
+                            if (!isSingleEntryMode) internalErrorMessage = null
+                        }
+                        true
+                    }
+
+                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> {
+                        if (!isWorking && pin.isNotEmpty()) pin = pin.dropLast(1)
                         true
                     }
 
@@ -2290,6 +2317,7 @@ private fun ProfilePinOverlay(
                 isInputFocused = isInputFocused,
                 cursorAlpha = cursorAlpha,
                 compactMode = shouldUseCompactLayout,
+                pickDigit = pickDigit,
                 modifier = Modifier.graphicsLayer {
                     translationX = shakeOffset.value
                 }
@@ -2307,6 +2335,20 @@ private fun ProfilePinOverlay(
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
                 lineHeight = 24.sp
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = com.nuvio.tv.core.cleanstream.CleanText.t(
+                    "▲ ▼ choose a number · ► or OK next · ◄ back",
+                    "▲ ▼ اختر رقماً · ► أو OK للتالي · ◄ رجوع",
+                ),
+                modifier = Modifier.widthIn(max = ProfileSelectionSpacing.PinSupportMaxWidth),
+                color = NuvioTheme.colors.TextTertiary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                lineHeight = 20.sp
             )
 
             if (state is ProfilePinOverlayState.Unlock ||
@@ -2377,6 +2419,8 @@ private fun ProfilePinBoxes(
     isInputFocused: Boolean,
     cursorAlpha: Float,
     compactMode: Boolean,
+    /** NuvioTv-Clean: the number being chosen in the active box. */
+    pickDigit: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val boxSize by animateDpAsState(
@@ -2464,12 +2508,17 @@ private fun ProfilePinBoxes(
                     }
 
                     isActive -> {
-                        Box(
-                            modifier = Modifier
-                                .width(NuvioTheme.spacing.xxs)
-                                .height(activeCursorHeight)
-                                .background(Color.White.copy(alpha = cursorAlpha))
-                        )
+                        // NuvioTv-Clean: the number being chosen, with arrows for Up/Down
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(text = "▲", color = Color.White.copy(alpha = 0.55f), fontSize = if (compactMode) 12.sp else 14.sp)
+                            Text(
+                                text = pickDigit.toString(),
+                                color = Color.White,
+                                fontSize = if (compactMode) 36.sp else 48.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(text = "▼", color = Color.White.copy(alpha = 0.55f), fontSize = if (compactMode) 12.sp else 14.sp)
+                        }
                     }
                 }
             }

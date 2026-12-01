@@ -100,6 +100,11 @@ Kissing. Kissing is category `sex`, severity `low`.
 scene (confirmed or not, with the safety margin) is drawn as a grey "Hidden
 scene" tile; the Preview Sync panel hides its picture when a scene is near.
 
+**Profile PIN.** Entered Google TV style: ▲/▼ change the number in the
+active box (only that box shows its number), → or OK keeps it, ← goes back.
+No on-screen keyboard opens on a TV (a tap still opens it on touch screens);
+number keys on a remote still work.
+
 **Muting.** Strong language comes from the skip data (always, including
 unconfirmed), from the shown subtitle, and from an English subtitle fetched in
 the background (OpenSubtitles' Stremio add-on) and placed on this copy. On by
