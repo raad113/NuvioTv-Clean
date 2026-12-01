@@ -1092,13 +1092,6 @@ private fun ModernCarouselCard(
     onTrailerEnded: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // NuvioTv-Clean: a film with strong sexual content gets its pictures covered
-    remember(item.key, item.imageUrl, item.metaPreview?.background) {
-        val meta = item.metaPreview
-        com.nuvio.tv.core.cleanstream.CleanStreamSensitiveArt.register(
-            meta?.id ?: item.key, item.imageUrl, meta?.poster, meta?.background,
-        )
-    }
     val cardShape = remember(cardCornerRadius) { RoundedCornerShape(cardCornerRadius) }
     val cardDepthStyle = LocalCardDepthStyle.current
     val context = LocalContext.current

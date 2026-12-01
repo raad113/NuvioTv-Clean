@@ -58,9 +58,6 @@ class CleanStreamFirstRun @Inject constructor(
     fun start() {
         // The starter add-ons question adds through the add-on store
         CleanStreamStarterAddons.addAddon = { url -> addonRepository.addAddon(url) }
-        // Films whose posters and backdrops are covered: the saved list now, the current one soon
-        CleanStreamSensitiveArt.init(context)
-        scope.launch { runCatching { CleanStreamSensitiveArt.refresh(context) } }
         scope.launch {
             runCatching { addAddonOnce() }.onFailure { Log.w(TAG, "Add-on setup failed: ${it.message}") }
             runCatching { keepAddonCurrent() }.onFailure { Log.w(TAG, "Add-on refresh failed: ${it.message}") }

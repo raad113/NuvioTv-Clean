@@ -114,10 +114,6 @@ fun ContentCard(
     onLongPress: (() -> Unit)? = null,
     onClick: () -> Unit = {}
 ) {
-    // NuvioTv-Clean: a film with strong sexual content gets its pictures covered (it shows its name)
-    remember(item.id, item.poster, item.background) {
-        com.nuvio.tv.core.cleanstream.CleanStreamSensitiveArt.register(item.id, item.poster, item.background)
-    }
     val cardShape = remember(posterCardStyle.cornerRadius) { RoundedCornerShape(posterCardStyle.cornerRadius) }
     val cardDepthStyle = LocalCardDepthStyle.current
     val globalLandscape = LocalLandscapePosterMode.current
