@@ -114,6 +114,11 @@ scenes. One with two scenes close together is best.
 
 ## 8. Other things to check
 
+0. **Chosen artwork (editor key needed):** hold OK on a poster and choose
+   "change poster (for everyone)". Pick another picture: the poster changes,
+   also in other rows and on the details page. "Change background" does the
+   same for the backdrop; "original pictures" brings back the originals.
+
 0. **Progress bar:** on a film with flagged scenes, bring up the controls. Red
    stretches mark the scenes and small yellow marks the muted words, with
    "Nuvio Clean · N scenes · N muted words" above the bar.

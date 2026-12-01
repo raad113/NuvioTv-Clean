@@ -1092,6 +1092,12 @@ private fun ModernCarouselCard(
     onTrailerEnded: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // NuvioTv-Clean: a poster or backdrop chosen by an editor replaces the original
+    remember(item.key, item.imageUrl, item.metaPreview?.background) {
+        val meta = item.metaPreview
+        // Pictures are matched by file name, so the sizes this card asks for are covered too
+        com.nuvio.tv.core.cleanstream.CleanStreamArtwork.register(meta?.id ?: item.key, meta?.poster, meta?.background)
+    }
     val cardShape = remember(cardCornerRadius) { RoundedCornerShape(cardCornerRadius) }
     val cardDepthStyle = LocalCardDepthStyle.current
     val context = LocalContext.current

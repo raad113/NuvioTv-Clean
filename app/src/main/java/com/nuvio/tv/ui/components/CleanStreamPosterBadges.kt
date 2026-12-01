@@ -136,7 +136,58 @@ private val editorScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.S
 @Composable
 fun cleanStreamEditorPosterActions(item: MetaPreview, onDone: () -> Unit): List<Pair<String, () -> Unit>> {
     val config by CleanStreamSettings.flow.collectAsState()
-    if (!config.enabled || config.editorKey.isBlank() || item.type != ContentType.MOVIE) return emptyList()
+    if (!config.enabled || config.editorKey.isBlank()) return emptyList()
+    // Choosing another poster or backdrop for everyone, for films and shows alike
+    val artworkActions = cleanStreamArtworkActions(item, onDone)
+    if (item.type != ContentType.MOVIE) return artworkActions
+    return artworkActions + cleanStreamSceneActions(item, config, onDone)
+}
+
+/**
+ * NuvioTv-Clean: for trusted editors, "change poster" and "change background" (and
+ * "original pictures" once changed) on any film or show: opens the picker
+ * (CleanStreamArtworkPicker), whose choice everyone sees.
+ */
+@Composable
+private fun cleanStreamArtworkActions(item: MetaPreview, onDone: () -> Unit): List<Pair<String, () -> Unit>> {
+    val id = (item.imdbId ?: item.id).takeIf { it.startsWith("tt") } ?: return emptyList()
+    val chosen by com.nuvio.tv.core.cleanstream.CleanStreamArtwork.chosen.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val t = com.nuvio.tv.core.cleanstream.CleanText::t
+    fun open(kind: com.nuvio.tv.core.cleanstream.ArtworkKind) {
+        com.nuvio.tv.core.cleanstream.CleanStreamArtwork.openPicker(
+            com.nuvio.tv.core.cleanstream.ArtworkPickerRequest(contentId = id, title = item.name, kind = kind)
+        )
+        onDone()
+    }
+    return buildList {
+        add(t("Nuvio Clean: change poster (for everyone)", "نوفيو كلين: تغيير الملصق (للجميع)") to { open(com.nuvio.tv.core.cleanstream.ArtworkKind.POSTER) })
+        add(t("Nuvio Clean: change background (for everyone)", "نوفيو كلين: تغيير الخلفية (للجميع)") to { open(com.nuvio.tv.core.cleanstream.ArtworkKind.BACKGROUND) })
+        if (chosen[id.substringBefore(':')] != null) {
+            add(t("Nuvio Clean: original pictures", "نوفيو كلين: الصور الأصلية") to {
+                editorScope.launch {
+                    val ok = com.nuvio.tv.core.cleanstream.CleanStreamArtwork.choose(context, id, com.nuvio.tv.core.cleanstream.ArtworkKind.POSTER, null) &&
+                        com.nuvio.tv.core.cleanstream.CleanStreamArtwork.choose(context, id, com.nuvio.tv.core.cleanstream.ArtworkKind.BACKGROUND, null)
+                    android.widget.Toast.makeText(
+                        context,
+                        if (ok) t("The original pictures are back for everyone", "عادت الصور الأصلية للجميع")
+                        else t("Could not change the pictures. Check the connection and your editor key.", "تعذر تغيير الصور. تحقق من الاتصال ومفتاح المحرر."),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
+                onDone()
+            })
+        }
+    }
+}
+
+/** "Confirm all scenes" / "mark scenes unconfirmed" for a film (editors). */
+@Composable
+private fun cleanStreamSceneActions(
+    item: MetaPreview,
+    config: com.nuvio.tv.core.cleanstream.CleanStreamConfig,
+    onDone: () -> Unit,
+): List<Pair<String, () -> Unit>> {
     val key = badgeKeyFor(item)?.takeIf { it.startsWith("tt") } ?: return emptyList()
     // Also for posters from the Nuvio Clean rows (their tags are drawn into the image)
     LaunchedEffect(key) { CleanStreamBadges.request(key) }

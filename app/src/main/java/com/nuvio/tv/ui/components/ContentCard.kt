@@ -114,6 +114,10 @@ fun ContentCard(
     onLongPress: (() -> Unit)? = null,
     onClick: () -> Unit = {}
 ) {
+    // NuvioTv-Clean: a poster or backdrop chosen by an editor replaces the original
+    remember(item.id, item.poster, item.background) {
+        com.nuvio.tv.core.cleanstream.CleanStreamArtwork.register(item.id, item.poster, item.background)
+    }
     val cardShape = remember(posterCardStyle.cornerRadius) { RoundedCornerShape(posterCardStyle.cornerRadius) }
     val cardDepthStyle = LocalCardDepthStyle.current
     val globalLandscape = LocalLandscapePosterMode.current

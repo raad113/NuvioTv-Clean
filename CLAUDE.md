@@ -117,6 +117,14 @@ Kissing. Kissing is category `sex`, severity `low`.
 stretch and each word mute from the skip data as a small yellow mark, with
 "Nuvio Clean · N scenes · N muted words" above it (`CleanStreamSkipMarks`).
 
+**Chosen artwork.** A trusted editor holds OK on a poster: "change poster
+(for everyone)" / "change background (for everyone)" open a picker with TMDB's
+pictures for the title (`CleanStreamArtworkPicker`), "original pictures" undoes
+it. Every app loads the choices (server `GET /api/artwork`, kept on the TV) and
+an image-loader interceptor shows the chosen picture wherever the original
+would appear (`CleanStreamArtwork`). The owner chose this over covering
+artwork automatically.
+
 **Scrub pictures.** On every profile, a scrub-preview frame inside a flagged
 scene (confirmed or not, with the safety margin) is drawn as a grey "Hidden
 scene" tile; the Preview Sync panel hides its picture when a scene is near.
@@ -149,7 +157,8 @@ and mutes.
 
 **Editors.** An editor key (created on the server's admin page) makes marks,
 votes and timing fixes count straight away. Holding OK on a poster offers
-"confirm all scenes" or "mark scenes unconfirmed". Every editor decision can
+"confirm all scenes" or "mark scenes unconfirmed", and "change poster" /
+"change background" (see Chosen artwork). Every editor decision can
 be undone on the admin page.
 
 **Server can't be reached.** The last skip list loaded for each title and

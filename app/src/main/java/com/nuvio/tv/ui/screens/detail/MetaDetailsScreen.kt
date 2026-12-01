@@ -697,6 +697,10 @@ fun MetaDetailsScreen(
             }
             uiState.meta != null -> {
                 val meta = uiState.meta!!
+                // NuvioTv-Clean: a poster or backdrop chosen by an editor replaces the original
+                remember(meta.id, meta.poster, meta.background) {
+                    com.nuvio.tv.core.cleanstream.CleanStreamArtwork.register(meta.id, meta.poster, meta.background)
+                }
                 val context = LocalContext.current
                 val genresString = remember(meta.genres) {
                     meta.genres.takeIf { it.isNotEmpty() }

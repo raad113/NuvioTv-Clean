@@ -140,6 +140,8 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
         return ImageLoader.Builder(this)
             .components {
+                // NuvioTv-Clean: posters and backdrops chosen by editors replace the originals
+                add(com.nuvio.tv.core.cleanstream.CleanStreamArtwork.Interceptor())
                 add(CustomPosterFallbackInterceptor())
                 if (Build.VERSION.SDK_INT >= 28) {
                     add(AnimatedImageDecoder.Factory())

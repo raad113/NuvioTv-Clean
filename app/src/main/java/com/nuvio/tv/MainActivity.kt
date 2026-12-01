@@ -427,6 +427,8 @@ open class MainActivity : ComponentActivity() {
             }
 
             PartyEffects(partyRepository)
+            // NuvioTv-Clean: an editor's poster / background picker, opened from the poster menu
+            com.nuvio.tv.ui.components.CleanStreamArtworkPicker()
 
             LaunchedEffect(hasSeenAuthQrOnFirstLaunch, authState) {
                 if (hasSeenAuthQrOnFirstLaunch == false && authState is AuthState.FullAccount) {
