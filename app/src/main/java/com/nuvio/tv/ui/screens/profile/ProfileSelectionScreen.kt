@@ -2340,7 +2340,8 @@ private fun ProfilePinOverlay(
                 isErrorState = isErrorState,
                 isInputFocused = isInputFocused,
                 cursorAlpha = cursorAlpha,
-                compactMode = shouldUseCompactLayout,
+                // NuvioTv-Clean: smaller boxes, so the dial and the help text fit under them
+                compactMode = true,
                 modifier = Modifier.graphicsLayer {
                     translationX = shakeOffset.value
                 }
@@ -2369,13 +2370,14 @@ private fun ProfilePinOverlay(
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = com.nuvio.tv.core.cleanstream.CleanText.t(
-                    "▲ ▼ change the row · ◄ left number · OK middle · ► right · ▼ on 7 8 9: 0 · Back: delete",
-                    "▲ ▼ غيّر الصف · ◄ الرقم الأيسر · OK الأوسط · ► الأيمن · ▼ في 7 8 9: صفر · رجوع: حذف",
+                    "▲▼ row  ·  ◄ OK ► number  ·  ▼ on 7 8 9 = 0  ·  Back = delete",
+                    "▲▼ الصف  ·  ◄ OK ► الرقم  ·  ▼ عند 7 8 9 = 0  ·  رجوع = حذف",
                 ),
                 modifier = Modifier.widthIn(max = ProfileSelectionSpacing.PinSupportMaxWidth),
-                color = NuvioTheme.colors.TextTertiary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                // Light and a little larger, so it reads on any profile colour
+                color = Color.White.copy(alpha = 0.92f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 lineHeight = 20.sp
             )
@@ -2559,12 +2561,13 @@ private val PinWheelRows = listOf("123", "456", "789")
  */
 @Composable
 private fun ProfilePinWheel(row: String, rowIndex: Int, rowCount: Int, zeroBelow: Boolean, compactMode: Boolean) {
-    val size = if (compactMode) 156.dp else 220.dp
-    val digitSize = if (compactMode) 24.sp else 34.sp
-    val arrowSize = if (compactMode) 12.sp else 17.sp
-    val ink = Color(0xFFEEF2F8)
-    val inkSoft = Color(0xFF9AA6B8)
-    val teal = Color(0xFF3FD0C9)
+    // Smaller than before, so the boxes, the dial and the help text all fit on the screen
+    val size = if (compactMode) 140.dp else 180.dp
+    val digitSize = if (compactMode) 22.sp else 30.sp
+    val arrowSize = if (compactMode) 11.sp else 15.sp
+    val ink = Color(0xFFF1FAF5)
+    val inkSoft = Color(0xFFA9C9B8)
+    val teal = Color(0xFF5FE3A1)
     val edge = size * 0.10f
 
     @Composable
@@ -2580,8 +2583,9 @@ private fun ProfilePinWheel(row: String, rowIndex: Int, rowCount: Int, zeroBelow
                 .size(size)
                 .shadow(elevation = 16.dp, shape = CircleShape)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color(0xFF2E3A4E), Color(0xFF1C2431))))
-                .border(BorderStroke(2.dp, Color(0xFF34435A)), CircleShape),
+                // Dark green (the owner's choice)
+                .background(Brush.radialGradient(listOf(Color(0xFF1F5A40), Color(0xFF0E2E21))))
+                .border(BorderStroke(2.dp, Color(0xFF2F7A57)), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             // ▲: the row above
@@ -2597,7 +2601,7 @@ private fun ProfilePinWheel(row: String, rowIndex: Int, rowCount: Int, zeroBelow
                 modifier = Modifier
                     .size(size * 0.40f)
                     .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(0xFF3A4A63), Color(0xFF263142))))
+                    .background(Brush.radialGradient(listOf(Color(0xFF2C7553), Color(0xFF184A34))))
                     .border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.14f)), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
