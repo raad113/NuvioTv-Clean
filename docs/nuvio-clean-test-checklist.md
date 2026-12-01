@@ -101,9 +101,10 @@ scenes. One with two scenes close together is best.
 1. Open the profile screen and pick a profile that has a PIN.
 2. **No keyboard should open.** The four boxes show only lines, and a round
    wheel under them shows the numbers **1 2 3**.
-3. Press ▼ to see 4 5 6, again for 7 8 9, again for 0. ▲ goes back up.
-4. On a row, ◄ enters the left number, OK the middle one, ► the right one
-   (on the 0 row, OK enters 0). The box gets a dot. Nothing on the screen
+3. Press ▼ to see 4 5 6, again for 7 8 9 (with 0 shown under it). ▲ goes
+   back up.
+4. On a row, ◄ enters the left number, OK the middle one, ► the right one.
+   On the 7 8 9 row, ▼ enters 0. The box gets a dot. Nothing on the screen
    shows which number was entered.
 5. Press Back once: it deletes the last number. With none entered, Back
    closes the lock.

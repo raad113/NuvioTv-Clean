@@ -2065,10 +2065,11 @@ private fun ProfilePinOverlay(
     val isSingleEntryMode = state !is ProfilePinOverlayState.Set
     var pin by remember(state) { mutableStateOf("") }
     // NuvioTv-Clean: Google TV style entry (the owner's design). A round wheel under the
-    // boxes shows one row of numbers: 1 2 3, 4 5 6, 7 8 9 or 0. Up/Down change the row;
-    // Left enters the row's left number, OK the middle one, Right the right one (on the
-    // 0 row, any of them enters 0). Nothing shows which one was entered: the box only
-    // gets a dot, and no on-screen keyboard opens on a TV. Number keys still work.
+    // boxes shows one row of numbers: 1 2 3, 4 5 6 or 7 8 9, with 0 under the last row.
+    // Up/Down change the row; Left enters the row's left number, OK the middle one,
+    // Right the right one, and Down on the 7 8 9 row enters 0. Nothing shows which one
+    // was entered: the box only gets a dot, and no on-screen keyboard opens on a TV.
+    // Number keys still work.
     var pickRow by remember(state) { mutableStateOf(0) }
     // The hidden text field is focused only after a tap (touch screens), so a TV never
     // opens its keyboard; on a TV the overlay itself takes the remote's keys
@@ -2223,14 +2224,17 @@ private fun ProfilePinOverlay(
                         true
                     }
 
-                    // The wheel: Up/Down change the row (1 2 3, 4 5 6, 7 8 9, 0)
+                    // The wheel: Up/Down change the row (1 2 3, 4 5 6, 7 8 9); Up on the
+                    // first row goes round to the last one
                     AndroidKeyEvent.KEYCODE_DPAD_UP -> {
                         if (!isWorking) pickRow = (pickRow + PinWheelRows.size - 1) % PinWheelRows.size
                         true
                     }
 
+                    // Down on the 7 8 9 row enters the 0 shown under it
                     AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
-                        if (!isWorking) pickRow = (pickRow + 1) % PinWheelRows.size
+                        if (pickRow == PinWheelRows.lastIndex) enterDigit('0')
+                        else if (!isWorking) pickRow += 1
                         true
                     }
 
@@ -2345,7 +2349,7 @@ private fun ProfilePinOverlay(
             // NuvioTv-Clean: the number wheel (hidden once all four are entered)
             if (pin.length < ProfilePinLength) {
                 Spacer(modifier = Modifier.height(supportGap))
-                ProfilePinWheel(row = PinWheelRows[pickRow], compactMode = shouldUseCompactLayout)
+                ProfilePinWheel(row = PinWheelRows[pickRow], zeroBelow = pickRow == PinWheelRows.lastIndex, compactMode = shouldUseCompactLayout)
             }
 
             Spacer(modifier = Modifier.height(supportGap))
@@ -2365,8 +2369,8 @@ private fun ProfilePinOverlay(
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = com.nuvio.tv.core.cleanstream.CleanText.t(
-                    "▲ ▼ change the row · ◄ left number · OK middle · ► right number · Back: delete",
-                    "▲ ▼ غيّر الصف · ◄ الرقم الأيسر · OK الأوسط · ► الأيمن · رجوع: حذف",
+                    "▲ ▼ change the row · ◄ left number · OK middle · ► right · ▼ on 7 8 9: 0 · Back: delete",
+                    "▲ ▼ غيّر الصف · ◄ الرقم الأيسر · OK الأوسط · ► الأيمن · ▼ في 7 8 9: صفر · رجوع: حذف",
                 ),
                 modifier = Modifier.widthIn(max = ProfileSelectionSpacing.PinSupportMaxWidth),
                 color = NuvioTheme.colors.TextTertiary,
@@ -2543,15 +2547,15 @@ private fun ProfilePinBoxes(
 }
 
 /** NuvioTv-Clean: the rows of the PIN wheel, top to bottom. */
-private val PinWheelRows = listOf("123", "456", "789", "0")
+private val PinWheelRows = listOf("123", "456", "789")
 
 /**
  * NuvioTv-Clean: Google TV style number wheel for the profile PIN: a light circle
  * showing one row of numbers, all alike (nothing marks which one will be entered),
- * with arrows above and below for the other rows.
+ * with an arrow above and, below, an arrow to the next row or, under 7 8 9, the 0.
  */
 @Composable
-private fun ProfilePinWheel(row: String, compactMode: Boolean) {
+private fun ProfilePinWheel(row: String, zeroBelow: Boolean, compactMode: Boolean) {
     val size = if (compactMode) 150.dp else 210.dp
     val dark = Color(0xFF1F1F1F)
     Box(
@@ -2569,7 +2573,12 @@ private fun ProfilePinWheel(row: String, compactMode: Boolean) {
                     Text(text = digit.toString(), color = dark, fontSize = if (compactMode) 30.sp else 40.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Text(text = "▼", color = dark, fontSize = if (compactMode) 12.sp else 16.sp)
+            // Under the last row, the 0 that ▼ enters; otherwise the arrow to the next row
+            if (zeroBelow) {
+                Text(text = "0", color = dark, fontSize = if (compactMode) 30.sp else 40.sp, fontWeight = FontWeight.Bold)
+            } else {
+                Text(text = "▼", color = dark, fontSize = if (compactMode) 12.sp else 16.sp)
+            }
         }
     }
 }
