@@ -2064,11 +2064,12 @@ private fun ProfilePinOverlay(
     val focusRequester = remember(state) { FocusRequester() }
     val isSingleEntryMode = state !is ProfilePinOverlayState.Set
     var pin by remember(state) { mutableStateOf("") }
-    // NuvioTv-Clean: Google TV style entry. Up/Down change the number in the active box,
-    // Right or OK keeps it and moves on, Left goes back. Only the box being chosen shows
-    // its number, and no on-screen keyboard opens, so the room can't follow a highlight
-    // across a number pad. Remotes with number keys can still type the digits.
-    var pickDigit by remember(state) { mutableStateOf(0) }
+    // NuvioTv-Clean: Google TV style entry. A round number wheel under the boxes shows the
+    // number being chosen with its neighbours; the arrows turn it, OK enters the number,
+    // Back deletes one. The code boxes only ever show blanks and dots, no on-screen
+    // keyboard opens, and every box starts on a random number, so counting someone's
+    // presses gives nothing away. Remotes with number keys can still type the digits.
+    var pickDigit by remember(state) { mutableStateOf(kotlin.random.Random.nextInt(10)) }
     var draftPin by remember(state) { mutableStateOf<String?>(null) }
     var entryStage by remember(state) { mutableStateOf(ProfilePinEntryStage.Create) }
     var internalErrorMessage by remember(state) { mutableStateOf<String?>(null) }
@@ -2137,7 +2138,8 @@ private fun ProfilePinOverlay(
     // not open the keyboard on focus (that reopened it right after Back closed it, so Back could
     // never leave the overlay); the keyboard opens with the overlay and on OK instead. Back while
     // the keyboard is open only closes it, as the keyboard handles that key itself.
-    BackHandler(onBack = onDismiss)
+    // Back deletes the last number; with nothing entered it closes the lock
+    BackHandler(onBack = { if (pin.isNotEmpty() && !isWorking) pin = pin.dropLast(1) else onDismiss() })
 
     suspend fun playErrorAnimation() {
         shakeOffset.snapTo(0f)
@@ -2151,8 +2153,8 @@ private fun ProfilePinOverlay(
         runCatching { focusRequester.requestFocus() }
     }
 
-    // Every new box starts at 0 (also after a wrong PIN clears the boxes)
-    LaunchedEffect(pin.length) { pickDigit = 0 }
+    // Every new box starts on a random number (also after a wrong PIN clears the boxes)
+    LaunchedEffect(pin.length) { pickDigit = kotlin.random.Random.nextInt(10) }
 
     LaunchedEffect(errorMessage) {
         if (!errorMessage.isNullOrEmpty()) {
@@ -2206,21 +2208,24 @@ private fun ProfilePinOverlay(
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_BACK,
                     AndroidKeyEvent.KEYCODE_ESCAPE -> {
-                        onDismiss()
+                        // Back deletes the last number; with nothing entered it closes the lock
+                        if (pin.isNotEmpty() && !isWorking) pin = pin.dropLast(1) else onDismiss()
                         true
                     }
 
+                    // The wheel: Right/Up show the next number, Left/Down the one before
+                    AndroidKeyEvent.KEYCODE_DPAD_RIGHT,
                     AndroidKeyEvent.KEYCODE_DPAD_UP -> {
                         if (!isWorking && pin.length < ProfilePinLength) pickDigit = (pickDigit + 1) % 10
                         true
                     }
 
+                    AndroidKeyEvent.KEYCODE_DPAD_LEFT,
                     AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
                         if (!isWorking && pin.length < ProfilePinLength) pickDigit = (pickDigit + 9) % 10
                         true
                     }
 
-                    AndroidKeyEvent.KEYCODE_DPAD_RIGHT,
                     AndroidKeyEvent.KEYCODE_DPAD_CENTER,
                     AndroidKeyEvent.KEYCODE_ENTER,
                     AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> {
@@ -2230,11 +2235,6 @@ private fun ProfilePinOverlay(
                             if (!errorMessage.isNullOrEmpty()) onClearError()
                             if (!isSingleEntryMode) internalErrorMessage = null
                         }
-                        true
-                    }
-
-                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> {
-                        if (!isWorking && pin.isNotEmpty()) pin = pin.dropLast(1)
                         true
                     }
 
@@ -2317,11 +2317,16 @@ private fun ProfilePinOverlay(
                 isInputFocused = isInputFocused,
                 cursorAlpha = cursorAlpha,
                 compactMode = shouldUseCompactLayout,
-                pickDigit = pickDigit,
                 modifier = Modifier.graphicsLayer {
                     translationX = shakeOffset.value
                 }
             )
+
+            // NuvioTv-Clean: the number wheel (hidden once all four are entered)
+            if (pin.length < ProfilePinLength) {
+                Spacer(modifier = Modifier.height(supportGap))
+                ProfilePinWheel(digit = pickDigit, compactMode = shouldUseCompactLayout)
+            }
 
             Spacer(modifier = Modifier.height(supportGap))
 
@@ -2340,8 +2345,8 @@ private fun ProfilePinOverlay(
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = com.nuvio.tv.core.cleanstream.CleanText.t(
-                    "▲ ▼ choose a number · ► or OK next · ◄ back",
-                    "▲ ▼ اختر رقماً · ► أو OK للتالي · ◄ رجوع",
+                    "Arrows: choose a number · OK: enter it · Back: delete",
+                    "الأسهم: اختر رقماً · OK: أدخله · رجوع: حذف",
                 ),
                 modifier = Modifier.widthIn(max = ProfileSelectionSpacing.PinSupportMaxWidth),
                 color = NuvioTheme.colors.TextTertiary,
@@ -2419,8 +2424,6 @@ private fun ProfilePinBoxes(
     isInputFocused: Boolean,
     cursorAlpha: Float,
     compactMode: Boolean,
-    /** NuvioTv-Clean: the number being chosen in the active box. */
-    pickDigit: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val boxSize by animateDpAsState(
@@ -2508,22 +2511,47 @@ private fun ProfilePinBoxes(
                     }
 
                     isActive -> {
-                        // NuvioTv-Clean: the number being chosen, with arrows for Up/Down
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(text = "▲", color = Color.White.copy(alpha = 0.55f), fontSize = if (compactMode) 12.sp else 14.sp)
-                            Text(
-                                text = pickDigit.toString(),
-                                color = Color.White,
-                                fontSize = if (compactMode) 36.sp else 48.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(text = "▼", color = Color.White.copy(alpha = 0.55f), fontSize = if (compactMode) 12.sp else 14.sp)
-                        }
+                        Box(
+                            modifier = Modifier
+                                .width(NuvioTheme.spacing.xxs)
+                                .height(activeCursorHeight)
+                                .background(Color.White.copy(alpha = cursorAlpha))
+                        )
                     }
                 }
             }
         }
     }
+    }
+}
+
+/**
+ * NuvioTv-Clean: Google TV style number wheel for the profile PIN. A light circle with
+ * the number being chosen in the middle, the one before on the left and the next on
+ * the right, and arrows above and below.
+ */
+@Composable
+private fun ProfilePinWheel(digit: Int, compactMode: Boolean) {
+    val size = if (compactMode) 150.dp else 210.dp
+    val dark = Color(0xFF1F1F1F)
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color(0xFFDDE3EA)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(text = "▲", color = dark, fontSize = if (compactMode) 12.sp else 16.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = ((digit + 9) % 10).toString(), color = dark.copy(alpha = 0.6f), fontSize = if (compactMode) 22.sp else 30.sp)
+                Spacer(modifier = Modifier.width(if (compactMode) 22.dp else 32.dp))
+                Text(text = digit.toString(), color = dark, fontSize = if (compactMode) 34.sp else 46.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.width(if (compactMode) 22.dp else 32.dp))
+                Text(text = ((digit + 1) % 10).toString(), color = dark.copy(alpha = 0.6f), fontSize = if (compactMode) 22.sp else 30.sp)
+            }
+            Text(text = "▼", color = dark, fontSize = if (compactMode) 12.sp else 16.sp)
+        }
     }
 }
 

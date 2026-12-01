@@ -99,17 +99,18 @@ scenes. One with two scenes close together is best.
 ## 7. Profile PIN
 
 1. Open the profile screen and pick a profile that has a PIN.
-2. No keyboard should open. The first box should show a 0 with ▲ above and
-   ▼ below it.
-3. Press ▲ and ▼ to change the number, then → or OK to go to the next box.
-   The box you leave should turn into a dot. ← goes back one box.
-4. After the fourth number, the profile should open (or say the PIN is
+2. No keyboard should open. The four boxes should show only blank lines, and
+   a round number wheel should appear under them, with one number in the
+   middle and its neighbours on each side.
+3. Turn the wheel with the arrow buttons (→ or ▲ for the next number, ← or ▼
+   for the one before) and press OK to enter the number. The box should show
+   only a dot, never the number. The wheel should start on a different
+   random number each time.
+4. Press Back once: it should delete the last number. With no numbers
+   entered, Back closes the lock.
+5. After the fourth number, the profile should open (or say the PIN is
    wrong and clear the boxes).
-5. Set a new PIN the same way. It asks for it twice.
-
-6. **New profile:** make a new profile, open Settings > Nuvio Clean with it,
-   and check that "How scenes are handled" says "Skip by itself (children)".
-   Your existing profiles should still say what they said before.
+6. Set a new PIN the same way. It asks for it twice.
 
 ## 8. Other things to check
 
