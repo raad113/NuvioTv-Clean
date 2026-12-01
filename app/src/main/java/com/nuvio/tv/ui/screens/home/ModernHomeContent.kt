@@ -781,7 +781,20 @@ fun ModernHomeContent(
                         item.heroPreview.backdrop?.takeIf { it.isNotBlank() }
                     }
                     
+                    // NuvioTv-Clean: a background an editor chose wins, also for Continue
+                    // Watching titles (they keep the pictures saved when they were watched)
+                    val chosenBackground = activeCarouselItem?.let { carousel ->
+                        val contentId = when (val payload = carousel.payload) {
+                            is ModernPayload.ContinueWatching -> when (val cw = payload.item) {
+                                is ContinueWatchingItem.InProgress -> cw.progress.contentId
+                                is ContinueWatchingItem.NextUp -> cw.info.contentId
+                            }
+                            else -> carousel.metaPreview?.id
+                        }
+                        com.nuvio.tv.core.cleanstream.CleanStreamArtwork.choiceFor(contentId)?.background
+                    }
                     val heroBackdrop = firstNonBlank(
+                        chosenBackground,
                         resolvedHero?.backdrop,
                         resolvedHero?.imageUrl,
                         resolvedHero?.poster,
