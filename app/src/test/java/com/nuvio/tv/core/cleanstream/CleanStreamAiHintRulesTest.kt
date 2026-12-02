@@ -1,0 +1,62 @@
+package com.nuvio.tv.core.cleanstream
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CleanStreamAiHintRulesTest {
+    private fun box(label: String, score: Float = 0.7f, x: Float = 0.4f, w: Float = 0.1f, y: Float = 0.3f, h: Float = 0.15f) =
+        AiBox(label, score, x, y, w, h)
+    private fun frame(s: Int, vararg boxes: AiBox) = AiFrame(s * 1000L, boxes.toList())
+    private val breast = box("FEMALE_BREAST_EXPOSED")
+
+    @Test fun exposedBreastIsNudity() = assertEquals(AiFrameKind.NUDITY, CleanStreamAiHintRules.classify(frame(0, breast)))
+
+    @Test fun lowScoreIsNothing() =
+        assertEquals(AiFrameKind.NONE, CleanStreamAiHintRules.classify(frame(0, box("FEMALE_BREAST_EXPOSED", score = 0.3f))))
+
+    @Test fun nudityWithTwoFacesIsSex() = assertEquals(
+        AiFrameKind.SEX,
+        CleanStreamAiHintRules.classify(frame(0, breast, box("FACE_FEMALE", x = 0.1f), box("FACE_MALE", x = 0.7f))),
+    )
+
+    @Test fun twoCloseFacesAreKissing() = assertEquals(
+        AiFrameKind.KISSING,
+        CleanStreamAiHintRules.classify(frame(0, box("FACE_FEMALE", x = 0.40f), box("FACE_MALE", x = 0.49f))),
+    )
+
+    @Test fun twoFarFacesAreNothing() = assertEquals(
+        AiFrameKind.NONE,
+        CleanStreamAiHintRules.classify(frame(0, box("FACE_FEMALE", x = 0.1f), box("FACE_MALE", x = 0.7f))),
+    )
+
+    @Test fun smallFacesAreNotKissing() = assertEquals(
+        AiFrameKind.NONE,
+        CleanStreamAiHintRules.classify(frame(0, box("FACE_FEMALE", x = 0.40f, w = 0.03f), box("FACE_MALE", x = 0.43f, w = 0.03f))),
+    )
+
+    @Test fun hintsNeedTwoOfThree() {
+        val two = CleanStreamAiHintRules.hints(listOf(frame(0, breast), frame(3), frame(6, breast)))
+        assertEquals(1, two.size)
+        assertEquals("nudity", two[0].kind)
+        assertEquals(0L, two[0].startMs)
+        assertEquals(9_000L, two[0].endMs) // last qualifying frame + 3 s
+        assertTrue(CleanStreamAiHintRules.hints(listOf(frame(0, breast), frame(3), frame(6))).isEmpty())
+    }
+
+    @Test fun gapSplitsHints() {
+        val hints = CleanStreamAiHintRules.hints(listOf(frame(0, breast), frame(3, breast), frame(20, breast), frame(23, breast)))
+        assertEquals(2, hints.size)
+    }
+
+    @Test fun unsortedFramesAreSorted() {
+        val hints = CleanStreamAiHintRules.hints(listOf(frame(3, breast), frame(0, breast)))
+        assertEquals(1, hints.size)
+        assertEquals(0L, hints[0].startMs)
+    }
+
+    @Test fun hintsAreMarkedAi() {
+        val hints = CleanStreamAiHintRules.hints(listOf(frame(0, breast), frame(3, breast)))
+        assertEquals(listOf("AI"), hints[0].notes)
+    }
+}
