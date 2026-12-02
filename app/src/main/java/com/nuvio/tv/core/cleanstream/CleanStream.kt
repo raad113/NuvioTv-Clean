@@ -388,6 +388,16 @@ object CleanStreamSettings {
         edit.putBoolean(KEY_SKIP_MODES_KEPT, true).apply()
     }
 
+    /**
+     * A new profile's kind, chosen when it is created: adults (true, the scene card) or
+     * children and family (false, scenes skipped by themselves).
+     */
+    fun setSkipWithButtonFor(context: Context, profileId: Int, withButton: Boolean) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_SKIP_BUTTON_PREFIX + profileId, withButton).apply()
+        if (profileId == activeProfileId) state.value = state.value.copy(skipWithButton = withButton)
+    }
+
     fun setSkipWithButton(withButton: Boolean) {
         prefs?.edit()?.putBoolean(KEY_SKIP_BUTTON_PREFIX + activeProfileId, withButton)?.apply()
         state.value = state.value.copy(skipWithButton = withButton)

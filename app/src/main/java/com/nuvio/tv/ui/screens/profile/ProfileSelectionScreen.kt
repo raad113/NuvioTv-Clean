@@ -569,7 +569,7 @@ fun ProfileSelectionScreen(
                 avatarCatalog = avatarCatalog,
                 isCreating = isCreating,
                 onDismiss = { if (!isCreating) showCreateProfile = false },
-                onCreateProfile = { name, colorHex, avatarId, copyFromProfileId, copyProviderCredentials ->
+                onCreateProfile = { name, colorHex, avatarId, copyFromProfileId, copyProviderCredentials, forAdults ->
                     viewModel.createProfile(
                         name = name,
                         avatarColorHex = colorHex,
@@ -579,6 +579,8 @@ fun ProfileSelectionScreen(
                     ) { result ->
                         when (result) {
                             is CreateProfileResult.Created -> {
+                                // NuvioTv-Clean: the kind chosen above (adults: scene card)
+                                com.nuvio.tv.core.cleanstream.CleanStreamSettings.setSkipWithButtonFor(context, result.profile.id, forAdults)
                                 showCreateProfile = false
                                 val sourceName = profiles.firstOrNull { it.id == copyFromProfileId }?.name
                                 if (result.settingsCopyResult?.isSuccess == true && sourceName != null) {
@@ -1427,7 +1429,8 @@ private fun CreateProfileOverlay(
         colorHex: String,
         avatarId: String?,
         copyFromProfileId: Int?,
-        copyProviderCredentials: Boolean
+        copyProviderCredentials: Boolean,
+        forAdults: Boolean
     ) -> Unit
 ) {
     BackHandler(onBack = onDismiss)
@@ -1439,6 +1442,8 @@ private fun CreateProfileOverlay(
     var selectedCopySourceId by remember { mutableStateOf<Int?>(null) }
     var copyProviderCredentials by remember { mutableStateOf(false) }
     var showSettingsSourceDialog by remember { mutableStateOf(false) }
+    // NuvioTv-Clean: who the profile is for (children and family by default)
+    var forAdults by remember { mutableStateOf(false) }
     val selectedAvatar = remember(avatarCatalog, selectedAvatarId) {
         avatarCatalog.find { it.id == selectedAvatarId }
     }
@@ -1558,6 +1563,48 @@ private fun CreateProfileOverlay(
                         onClick = { showSettingsSourceDialog = true }
                     )
 
+                    // Who is it for? Children and family: scenes are skipped by themselves.
+                    // Adults: a card asks about each scene.
+                    Text(
+                        text = com.nuvio.tv.core.cleanstream.CleanText.t("Who is this profile for?", "لمن هذا الملف؟"),
+                        color = NuvioTheme.colors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
+                    ) {
+                        OverlayButton(
+                            text = (if (!forAdults) "✓ " else "") +
+                                com.nuvio.tv.core.cleanstream.CleanText.t("Children & family", "الأطفال والعائلة"),
+                            isPrimary = !forAdults,
+                            modifier = Modifier.weight(1f),
+                            enabled = !isCreating,
+                            onClick = { forAdults = false }
+                        )
+                        OverlayButton(
+                            text = (if (forAdults) "✓ " else "") +
+                                com.nuvio.tv.core.cleanstream.CleanText.t("Adults", "البالغون"),
+                            isPrimary = forAdults,
+                            modifier = Modifier.weight(1f),
+                            enabled = !isCreating,
+                            onClick = { forAdults = true }
+                        )
+                    }
+                    Text(
+                        text = if (forAdults) com.nuvio.tv.core.cleanstream.CleanText.t(
+                            "A card asks about each flagged scene: skip it or watch it.",
+                            "تظهر بطاقة عند كل مشهد: تخطيه أو مشاهدته."
+                        ) else com.nuvio.tv.core.cleanstream.CleanText.t(
+                            "Flagged scenes are skipped by themselves, and adult films are left out of the Nuvio Clean rows.",
+                            "تُتخطى المشاهد تلقائياً، وتُستبعد أفلام الكبار من قوائم نوفيو كلين."
+                        ),
+                        color = NuvioTheme.colors.TextTertiary,
+                        fontSize = 12.sp,
+                        maxLines = 3,
+                    )
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
@@ -1574,7 +1621,8 @@ private fun CreateProfileOverlay(
                                     selectedColorHex,
                                     selectedAvatarId,
                                     selectedCopySourceId,
-                                    copyProviderCredentials
+                                    copyProviderCredentials,
+                                    forAdults
                                 )
                             }
                         )

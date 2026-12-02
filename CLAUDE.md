@@ -114,8 +114,9 @@ and folders (server `GET /api/not-for-children`: strong sexual content in the
 skip data that TMDB tags as erotic, plus editors' choices; kept on the TV;
 filtered where add-on rows load, `CleanStreamChildrenFilter`). Editors hold OK on
 a poster: "not for children" / "fine for children" (for everyone).
-New profiles start as children's profiles; the main profile (id 1) starts
-with the scene card. Profiles that existed before December 2026 kept the
+Create Profile asks "Who is this profile for? Children & family / Adults"
+(children & family preselected; `setSkipWithButtonFor`); the main profile (id 1)
+starts with the scene card. Profiles that existed before December 2026 kept the
 scene card (a one-time step on first start, `keepExistingSkipModesOnce`).
 In a watch party only the host controls playback: a children's profile that
 joined someone else's party is muted but does not skip (the owner's choice,
