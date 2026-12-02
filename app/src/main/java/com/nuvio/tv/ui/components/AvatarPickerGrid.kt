@@ -343,10 +343,17 @@ private fun AvatarGridItem(
             },
         contentAlignment = Alignment.Center
     ) {
+        // NuvioTv-Clean: a filled circle shows where each avatar is while its picture loads
+        // (or if it can't load), instead of an empty, invisible spot
+        val tileColor = remember(avatar.bgColor) {
+            avatar.bgColor?.let { hex -> runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull() }
+                ?: Color.White.copy(alpha = 0.12f)
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(CircleShape)
+                .background(tileColor)
         ) {
             AsyncImage(
                 model = ImageRequest.Builder(LocalContext.current)

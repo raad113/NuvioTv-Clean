@@ -71,7 +71,10 @@ class ServerConfigurationStore @Inject constructor(
         fallbackBackendUrl = BuildConfig.SUPABASE_FALLBACK_URL.trim().trimEnd('/').takeIf { it.isNotBlank() },
         tvLoginWebBaseUrl = BuildConfig.TV_LOGIN_WEB_BASE_URL,
         deviceLoginWebBaseUrl = BuildConfig.DEVICE_LOGIN_WEB_BASE_URL,
+        // NuvioTv-Clean: without the optional AVATAR_PUBLIC_BASE_URL key the avatar pictures
+        // had no address and stayed blank; the account server's public avatar folder is the default
         avatarPublicBaseUrl = BuildConfig.AVATAR_PUBLIC_BASE_URL.trimEnd('/').takeIf { it.isNotBlank() }
+            ?: BuildConfig.SUPABASE_URL.trimEnd('/').takeIf { it.isNotBlank() }?.let { "$it/storage/v1/object/public/avatars" }
     )
 
     private companion object {

@@ -1468,12 +1468,12 @@ private fun CreateProfileOverlay(
                 .padding(NuvioTheme.spacing.xxl),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Header row: title left, create button right
+            // NuvioTv-Clean: the title alone up here; Create and Cancel sit under the name and
+            // settings, so the remote goes straight down: name, settings, Create
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = NuvioTheme.spacing.xl),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -1482,29 +1482,6 @@ private fun CreateProfileOverlay(
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)) {
-                    OverlayButton(
-                        text = stringResource(R.string.profile_cancel),
-                        isPrimary = false,
-                        enabled = !isCreating,
-                        onClick = onDismiss
-                    )
-                    OverlayButton(
-                        text = if (isCreating) stringResource(R.string.profile_creating)
-                               else stringResource(R.string.profile_create_btn),
-                        isPrimary = true,
-                        enabled = profileName.isNotBlank() && !isCreating,
-                        onClick = {
-                            onCreateProfile(
-                                profileName,
-                                selectedColorHex,
-                                selectedAvatarId,
-                                selectedCopySourceId,
-                                copyProviderCredentials
-                            )
-                        }
-                    )
-                }
             }
 
             Spacer(modifier = Modifier.height(NuvioTheme.spacing.xl))
@@ -1569,6 +1546,34 @@ private fun CreateProfileOverlay(
                         onClick = { showSettingsSourceDialog = true }
                     )
 
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+                    ) {
+                        OverlayButton(
+                            text = if (isCreating) stringResource(R.string.profile_creating)
+                                   else stringResource(R.string.profile_create_btn),
+                            isPrimary = true,
+                            modifier = Modifier.weight(1f),
+                            enabled = profileName.isNotBlank() && !isCreating,
+                            onClick = {
+                                onCreateProfile(
+                                    profileName,
+                                    selectedColorHex,
+                                    selectedAvatarId,
+                                    selectedCopySourceId,
+                                    copyProviderCredentials
+                                )
+                            }
+                        )
+                        OverlayButton(
+                            text = stringResource(R.string.profile_cancel),
+                            isPrimary = false,
+                            modifier = Modifier.weight(1f),
+                            enabled = !isCreating,
+                            onClick = onDismiss
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.width(ProfileSelectionSpacing.EditorDividerSpacing))
