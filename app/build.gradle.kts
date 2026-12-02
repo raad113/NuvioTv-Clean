@@ -446,11 +446,17 @@ sentry {
     }
 }
 
+// NuvioTv-Clean: libonnxruntime.so comes from both sherpa-onnx (1.28.2) and onnxruntime-android
+// (1.28.0); either works for both, so one copy is kept
+android.packaging.jniLibs.pickFirsts.add("lib/*/libonnxruntime.so")
+
 dependencies {
     // Isolated ranked-regex matcher: preserves lookarounds while enforcing a read budget on Android.
     implementation("com.github.florianingerl.util:regex:1.1.11")
-    // NuvioTv-Clean: runs NudeNet (assets/nudenet, AGPL-3.0) for the editors' AI scene hints
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.17.3")
+    // NuvioTv-Clean: runs NudeNet (assets/nudenet, AGPL-3.0) for the editors' AI scene hints.
+    // sherpa-onnx (reshaped.gradle) already ships libonnxruntime.so 1.28.2: use the same 1.28
+    // line, and keep one copy of the shared library (packaging pickFirsts below).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     val composeBom = platform("androidx.compose:compose-bom:2026.05.01")
 
