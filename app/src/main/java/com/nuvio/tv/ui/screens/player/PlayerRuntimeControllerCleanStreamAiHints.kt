@@ -76,7 +76,8 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
 
 /** Send the hints found so far (the whole list: it replaces this copy's earlier AI list). */
 private fun PlayerRuntimeController.sendCleanStreamAiHints(key: String) {
-    val frames = cleanAiFrames.toList()
+    // A copy taken under the list's lock: frames are added from another coroutine
+    val frames = synchronized(cleanAiFrames) { cleanAiFrames.toList() }
     launchCleanStream("cleanstream ai hints") {
         // Scenes already in the skip data are not worth a hint
         val known = cleanStreamBarMarks().filterNot { it.mute }
