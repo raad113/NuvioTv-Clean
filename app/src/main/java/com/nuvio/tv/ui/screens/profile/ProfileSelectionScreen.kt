@@ -263,6 +263,7 @@ fun ProfileSelectionScreen(
         val theme = profileThemes[pid]
         theme?.brandWordmarkResource
     }
+    var welcomeProfile by remember { mutableStateOf<UserProfile?>(null) }
     val selectProfile: (Int) -> Unit = { profileId ->
         if (!viewModel.isSelectingProfile) {
             onProfileClicked()
@@ -270,6 +271,7 @@ fun ProfileSelectionScreen(
                 id = profileId,
                 onComplete = onProfileSelected,
                 onFailure = {
+                    welcomeProfile = null
                     onProfileSelectionFailed()
                     profileActionMessage = context.getString(R.string.account_error_generic_retry)
                 }
@@ -470,7 +472,8 @@ fun ProfileSelectionScreen(
                                         if (verify.unlocked) {
                                             pinOverlayError = null
                                             pinOverlayState = null
-                                            selectProfile(activePinOverlay.profile.id)
+                                            // NuvioTv-Clean: a short welcome, then into the app
+                                            welcomeProfile = activePinOverlay.profile
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
                                                 context.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
@@ -544,6 +547,15 @@ fun ProfileSelectionScreen(
                     }
                 )
             }
+        }
+
+        welcomeProfile?.let { profile ->
+            ProfileWelcomeOverlay(
+                profile = profile,
+                avatarImageUrl = profile.avatarId?.let { avatarImageUrlsById[it] },
+                onEnter = { selectProfile(profile.id) },
+                onFinished = { welcomeProfile = null },
+            )
         }
 
         // Create Profile Overlay
