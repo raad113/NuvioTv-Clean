@@ -50,6 +50,38 @@ object CleanStreamChildrenFilter {
             .edit().putString(KEY_IDS, loaded.joinToString(",")).apply()
     }
 
+    /**
+     * An editor's choice for everyone: [hide] true = not for children, false = fine for
+     * children. True when the server accepted it (the list is then loaded again).
+     */
+    suspend fun setChoice(context: Context, imdbId: String, hide: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val id = imdbId.substringBefore(':')
+        val server = CleanStreamSettings.config(context).value.serverUrl.trimEnd('/')
+        val ok = runCatching {
+            val connection = URL("$server/api/editor/children/$id").openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "PUT"
+                connection.connectTimeout = 10_000
+                connection.readTimeout = 15_000
+                connection.doOutput = true
+                connection.setRequestProperty("User-Agent", "NuvioTv-Clean")
+                connection.setRequestProperty("Content-Type", "application/json")
+                CleanStreamSettings.current.editorKey.takeIf { it.isNotBlank() }
+                    ?.let { connection.setRequestProperty("X-CleanStream-Editor", it) }
+                val body = JSONObject().put("choice", if (hide) "hide" else "show").toString()
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                connection.responseCode in 200..299
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrDefault(false)
+        if (ok) {
+            ids = if (hide) ids + id else ids - id
+            runCatching { refresh(context) }
+        }
+        ok
+    }
+
     /** True when the server lists [imdbId] as not for children. */
     fun isNotForChildren(imdbId: String): Boolean = imdbId.substringBefore(':') in ids
 

@@ -160,7 +160,29 @@ private fun cleanStreamArtworkActions(item: MetaPreview, onDone: () -> Unit): Li
         )
         onDone()
     }
+    val hiddenForChildren = com.nuvio.tv.core.cleanstream.CleanStreamChildrenFilter.isNotForChildren(id)
+    fun setChildren(hide: Boolean) {
+        editorScope.launch {
+            val ok = com.nuvio.tv.core.cleanstream.CleanStreamChildrenFilter.setChoice(context, id, hide)
+            android.widget.Toast.makeText(
+                context,
+                when {
+                    !ok -> t("Could not save. Check the connection and your editor key.", "تعذر الحفظ. تحقق من الاتصال ومفتاح المحرر.")
+                    hide -> t("Hidden from children's profiles", "مخفي عن ملفات الأطفال")
+                    else -> t("Shown on children's profiles", "ظاهر في ملفات الأطفال")
+                },
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+        onDone()
+    }
     return buildList {
+        // Whether children's profiles see this title in the Nuvio Clean rows (for everyone)
+        if (hiddenForChildren) {
+            add(t("Nuvio Clean: fine for children (for everyone)", "نوفيو كلين: مناسب للأطفال (للجميع)") to { setChildren(false) })
+        } else {
+            add(t("Nuvio Clean: not for children (for everyone)", "نوفيو كلين: غير مناسب للأطفال (للجميع)") to { setChildren(true) })
+        }
         add(t("Nuvio Clean: change poster (for everyone)", "نوفيو كلين: تغيير الملصق (للجميع)") to { open(com.nuvio.tv.core.cleanstream.ArtworkKind.POSTER) })
         add(t("Nuvio Clean: change background (for everyone)", "نوفيو كلين: تغيير الخلفية (للجميع)") to { open(com.nuvio.tv.core.cleanstream.ArtworkKind.BACKGROUND) })
         if (chosen[id.substringBefore(':')] != null) {

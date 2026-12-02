@@ -105,9 +105,12 @@ going back. Exception: one viewer's own unconfirmed mark (`forChildren: false`
 from the server) waits until a second viewer or an editor agrees; its word
 mutes still apply. "Disputed" scenes (viewers said "Not a scene"; votes never
 remove a scene) are still skipped, and adults are no longer asked about them.
-Children's profiles don't see films/shows with strong sexual content or nudity
-in the Nuvio Clean rows and folders (server `GET /api/not-for-children`, kept
-on the TV; filtered where add-on rows load, `CleanStreamChildrenFilter`).
+Children's profiles don't see erotic films/shows (like 365 Days; Titanic,
+Terminator and Get Out stay, with their scenes skipped) in the Nuvio Clean rows
+and folders (server `GET /api/not-for-children`: strong sexual content in the
+skip data that TMDB tags as erotic, plus editors' choices; kept on the TV;
+filtered where add-on rows load, `CleanStreamChildrenFilter`). Editors hold OK on
+a poster: "not for children" / "fine for children" (for everyone).
 New profiles start as children's profiles; the main profile (id 1) starts
 with the scene card. Profiles that existed before December 2026 kept the
 scene card (a one-time step on first start, `keepExistingSkipModesOnce`).
