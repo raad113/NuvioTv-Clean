@@ -1787,7 +1787,7 @@ fun PlayerScreen(
             // Editors: the AI saw a possible scene ("✂ Mark it · ✗ Not a scene · ✕");
             // the scene card and the other cards come first
             CleanStreamAiCardPanel(
-                kind = uiState.cleanAiCardKind,
+                kind = uiState.cleanAiCardKind.orEmpty(),
                 onAnswer = { answer ->
                     viewModel.onCleanStreamAiCard(answer)
                     runCatching { containerFocusRequester.requestFocus() }
