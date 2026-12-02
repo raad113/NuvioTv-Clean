@@ -2591,11 +2591,13 @@ private fun ProfilePinWheel(row: String, rowIndex: Int, rowCount: Int, zeroBelow
                 .border(BorderStroke(2.dp, Color(0xFF34435A)), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            // ▲: the row above
-            Text(
-                text = "▲", color = inkSoft, fontSize = arrowSize,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = size * 0.07f)
-            )
+            // ▲: the row above (none on the first row, where ▲ does nothing)
+            if (rowIndex > 0) {
+                Text(
+                    text = "▲", color = inkSoft, fontSize = arrowSize,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = size * 0.07f)
+                )
+            }
             // ◄ and ►: the row's left and right numbers
             Digit(row.first().toString(), Modifier.align(Alignment.CenterStart).padding(start = edge))
             Digit(row.last().toString(), Modifier.align(Alignment.CenterEnd).padding(end = edge))
