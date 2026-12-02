@@ -92,4 +92,13 @@ class SubtitleProfanityTest {
         val flags = SubtitleProfanity.buildPattern("").flags()
         assertEquals(0, flags and java.util.regex.Pattern.UNICODE_CHARACTER_CLASS)
     }
+
+    @Test
+    fun wordsHiddenWithDashes() {
+        fun hit(text: String) = SubtitleProfanity.findMutes(listOf(SubtitleProfanity.Cue(0, 1_000, text)), "").isNotEmpty()
+        assertTrue(hit("F--- off!"))
+        assertTrue(hit("Get out, sh--."))
+        assertFalse(hit("I was-- I was going to say"))
+        assertFalse(hit("Wait -- what?"))
+    }
 }

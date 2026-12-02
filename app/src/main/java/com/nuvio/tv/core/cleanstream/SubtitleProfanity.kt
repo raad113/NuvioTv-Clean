@@ -83,7 +83,10 @@ object SubtitleProfanity {
             "|god[\\s-]+damn?\\w*" +
             // Words the subtitle hides with stars ("f***ing", "sh*t", "a**hole"): the
             // audio still says them in full. Not a sound note like "*sighs*"
-            "|(?<!\\*)\\p{L}{1,10}\\*+[\\p{L}*]*"
+            "|(?<!\\*)\\p{L}{1,10}\\*+[\\p{L}*]*" +
+            // ...or with dashes ("f--- off", "sh--"): only the first letters of the
+            // usual words, so a pause in speech ("I was--") isn't muted
+            "|(?:f|fu|sh|b|bi|c|a|as|mf|mother)-{2,}\\p{L}*"
         // Normalised like the subtitle text (diacritics removed, أ/إ/آ as ا), or they would never match
         val exact = (ARABIC_WORDS + extra).map(::clean).distinct().joinToString("|") { Pattern.quote(it) }
         // Word boundaries that understand Arabic letters too
