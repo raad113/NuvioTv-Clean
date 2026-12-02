@@ -56,6 +56,8 @@ object CleanStreamEditing {
         }.getOrDefault(false)
         if (ok) {
             _ids.value = if (stillMarking) _ids.value + id else _ids.value - id
+            // The poster's shield (green only once finished) and the rows
+            CleanStreamBadges.refresh(id, isShow = contentId.contains(':'))
             CleanStreamRowsRefresh.request()
         }
         ok
