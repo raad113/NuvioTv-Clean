@@ -152,7 +152,7 @@ posters slide like film in a projector, `PinFilmStripBackdrop`, from the server'
 TMDB "Family" row mixed with new PG/PG-13 "Action (PG-13)" and "Drama (PG-13)" rows, without films not for children) shows one row: 1 2 3, 4 5 6 or
 7 8 9 (with 0 under it). ▲/▼ change the row (stopping at 1 2 3 and 7 8 9, no wrapping round); ◄ enters the row's left number,
 OK the middle one, ► the right one; ▼ on the 7 8 9 row enters 0. The wheel stays on its row after a number is entered; only ▲/▼ move it. Nothing shows which one was entered.
-After a correct PIN, a short welcome plays (`ProfileWelcomeOverlay`: the picture springs in with rings, "Welcome, name", then a zoom into the app). Back deletes one (with none entered it closes). No on-screen keyboard on a
+After a correct PIN, a short welcome plays (`ProfileWelcomeOverlay`, "curtain call" in teal, the owner's pick B1: teal velvet curtains close and sweep open on the picture and "Welcome, name" in mint between blinking marquee bulbs, then the sign zooms in, the pelmet lifts and Home opens). Back deletes one (with none entered it closes). No on-screen keyboard on a
 TV: the overlay takes the remote's keys itself and the hidden text field is
 focused only after a tap (touch screens). Number keys still work.
 
