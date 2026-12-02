@@ -247,6 +247,7 @@ private fun cleanStreamSceneActions(
         editorScope.launch {
             val changed = com.nuvio.tv.core.cleanstream.CleanStreamClient.editorSetTitle(serverUrl, key, confirm)
             CleanStreamBadges.refresh(key)
+            if (changed != null) com.nuvio.tv.core.cleanstream.CleanStreamRowsRefresh.request()
             val text = when {
                 changed == null -> t("Could not change the scenes. Check the connection and your editor key.", "تعذر تغيير المشاهد. تحقق من الاتصال ومفتاح المحرر.")
                 confirm -> t("$changed scene(s) confirmed for everyone", "تم تأكيد $changed مشهد للجميع")

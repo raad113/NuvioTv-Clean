@@ -78,6 +78,7 @@ object CleanStreamChildrenFilter {
         if (ok) {
             ids = if (hide) ids + id else ids - id
             runCatching { refresh(context) }
+            CleanStreamRowsRefresh.request()
         }
         ok
     }

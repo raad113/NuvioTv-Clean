@@ -854,6 +854,15 @@ class HomeViewModel @Inject constructor(
      * user to come back. The same merge rules apply, so a row is never rebuilt under focus.
      */
     private fun observeManualAddonRefresh() {
+        // NuvioTv-Clean: an editor's choice changed the Nuvio Clean rows: load them again
+        viewModelScope.launch {
+            com.nuvio.tv.core.cleanstream.CleanStreamRowsRefresh.requests.collect {
+                if (addonsCache.isEmpty()) return@collect
+                kotlinx.coroutines.delay(800) // let the server save it first
+                lastHomeCatalogRefreshAtMs = android.os.SystemClock.elapsedRealtime()
+                refreshVisibleCatalogsPipeline(requestedByUser = true, forceReplace = true)
+            }
+        }
         viewModelScope.launch {
             startupSyncService.manualAddonRefreshes.collect {
                 if (addonsCache.isEmpty()) return@collect

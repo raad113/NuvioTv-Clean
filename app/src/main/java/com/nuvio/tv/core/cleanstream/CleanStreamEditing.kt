@@ -54,7 +54,10 @@ object CleanStreamEditing {
                 connection.disconnect()
             }
         }.getOrDefault(false)
-        if (ok) _ids.value = if (stillMarking) _ids.value + id else _ids.value - id
+        if (ok) {
+            _ids.value = if (stillMarking) _ids.value + id else _ids.value - id
+            CleanStreamRowsRefresh.request()
+        }
         ok
     }
 
