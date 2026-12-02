@@ -701,10 +701,13 @@ internal fun PlayerRuntimeController.toggleCleanStreamMark() {
     // Ask what kind of scene it was; "Kissing" is sent if nothing is chosen in time
     cleanPendingMark = span
     _uiState.update { it.copy(cleanShareEndsAt = SystemClock.elapsedRealtime() + CLEAN_SHARE_DELAY_MS) }
+    // Kissing unless the mark was started from an AI card (then the kind the AI saw)
+    val defaultKind = cleanMarkDefaultKind
+    cleanMarkDefaultKind = CleanStreamMarkKind.KISSING
     cleanShareJob = launchCleanStream("cleanstream") {
         delay(CLEAN_SHARE_DELAY_MS)
         cleanShareJob = null
-        chooseCleanStreamMark(CleanStreamMarkKind.KISSING)
+        chooseCleanStreamMark(defaultKind)
     }
 }
 

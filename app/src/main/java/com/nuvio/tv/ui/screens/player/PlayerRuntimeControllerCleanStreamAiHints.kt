@@ -15,6 +15,7 @@ import com.nuvio.tv.core.cleanstream.CleanStreamClient
 import com.nuvio.tv.core.cleanstream.CleanStreamNudeNet
 import com.nuvio.tv.core.cleanstream.CleanStreamSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -76,6 +77,7 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
                     } else if (cleanAiKey == key) {
                         cleanAiFrames += AiFrame(positionMs, boxes)
                         cleanAiChecks++
+                        maybeShowCleanStreamAiCard(positionMs)
                     }
                 }
             } finally {
@@ -96,8 +98,11 @@ private fun PlayerRuntimeController.sendCleanStreamAiHints(key: String) {
     launchCleanStream("cleanstream ai hints") {
         // Scenes already in the skip data are not worth a hint
         val known = cleanStreamBarMarks().filterNot { it.mute }
+        val dismissed = synchronized(cleanAiDismissed) { cleanAiDismissed.toList() }
         val hints = CleanStreamAiHintRules.hints(frames)
             .filterNot { h -> known.any { it.startMs - 2_000 <= h.endMs && h.startMs <= it.endMs + 2_000 } }
+            // The editor said "Not a scene" on the card
+            .filterNot { h -> dismissed.any { it.first <= h.endMs && h.startMs <= it.second } }
         val count = hints.groupingBy { it.kind }.eachCount()
         cleanDiag("AI hints: $cleanAiChecks checks, ${count["nudity"] ?: 0} nudity, ${count["sex"] ?: 0} sex, ${count["kissing"] ?: 0} kissing")
         val signature = hints.joinToString { "${it.kind}${it.startMs}-${it.endMs}" }
@@ -121,6 +126,88 @@ private fun PlayerRuntimeController.sendCleanStreamAiHints(key: String) {
         cleanDiag("AI hints: ${if (sent) "${hints.size} sent for an editor to check" else "could not be sent"}")
     }
 }
+
+/* ------------------------------------------------------------------ */
+/* The card: "AI: possible kissing · ✂ Mark it · ✗ Not a scene · ✕"     */
+/* ------------------------------------------------------------------ */
+
+private const val AI_CARD_SHOW_MS = 15_000L
+private const val AI_CARD_QUIET_MS = 30_000L
+
+/**
+ * The owner's request (December 2026): when the AI sees a possible scene while the
+ * editor watches, a card offers to mark it at once. The AI only notices a scene a few
+ * seconds in and can't know where it ends, so "Mark it" starts marking from where it
+ * first saw it and the editor presses OK at the end (the kind is chosen already).
+ */
+private fun PlayerRuntimeController.maybeShowCleanStreamAiCard(positionMs: Long) {
+    if (_uiState.value.cleanAiCardKind != null || cleanMarkStartMs != null) return
+    if (positionMs < cleanAiCardQuietUntilMs) return
+    val recent = synchronized(cleanAiFrames) {
+        cleanAiFrames.filter { it.positionMs in (positionMs - 9_000L)..positionMs }.sortedBy { it.positionMs }.takeLast(3)
+    }
+    if (recent.size < 2) return
+    val kinds = recent.map { CleanStreamAiHintRules.classify(it) }
+    val kind = listOf(
+        com.nuvio.tv.core.cleanstream.AiFrameKind.SEX,
+        com.nuvio.tv.core.cleanstream.AiFrameKind.NUDITY,
+        com.nuvio.tv.core.cleanstream.AiFrameKind.KISSING,
+    ).firstOrNull { k -> kinds.count { it == k } >= 2 } ?: return
+    // Not for scenes that are already in the skip data
+    if (cleanStreamBarMarks().any { !it.mute && positionMs in (it.startMs - 2_000)..(it.endMs + 2_000) }) return
+    val startMs = (recent[kinds.indexOf(kind)].positionMs - 1_000L).coerceAtLeast(0L)
+    val name = when (kind) {
+        com.nuvio.tv.core.cleanstream.AiFrameKind.SEX -> "sex"
+        com.nuvio.tv.core.cleanstream.AiFrameKind.NUDITY -> "nudity"
+        else -> "kissing"
+    }
+    _uiState.update { it.copy(cleanAiCardKind = name, cleanAiCardStartMs = startMs) }
+    cleanDiag("AI card: possible $name from ${formatDiagTime(startMs)}")
+    cleanAiCardJob?.cancel()
+    cleanAiCardJob = launchCleanStream("cleanstream ai card") {
+        kotlinx.coroutines.delay(AI_CARD_SHOW_MS)
+        closeCleanStreamAiCard(quiet = true)
+    }
+}
+
+/** The editor's answer on the AI card. */
+internal fun PlayerRuntimeController.answerCleanStreamAiCard(answer: CleanStreamAiAnswer) {
+    val kind = _uiState.value.cleanAiCardKind ?: return
+    val startMs = _uiState.value.cleanAiCardStartMs ?: return
+    val position = currentPlaybackPositionMs() ?: startMs
+    closeCleanStreamAiCard(quiet = true)
+    when (answer) {
+        CleanStreamAiAnswer.MARK -> {
+            // Start marking from where the AI first saw it; OK at the end, kind chosen already
+            cleanMarkDefaultKind = when (kind) {
+                "sex" -> CleanStreamMarkKind.SEX
+                "nudity" -> CleanStreamMarkKind.NUDITY
+                else -> CleanStreamMarkKind.KISSING
+            }
+            cleanMarkStartMs = startMs
+            _uiState.update { it.copy(cleanStreamMarking = true, cleanStreamMarkStartMs = startMs) }
+            showCleanStreamNotice(important = true, text = com.nuvio.tv.core.cleanstream.CleanText.t(
+                "Marking from ${formatDiagTime(startMs)}. When it ends, press OK.",
+                "التحديد من ${formatDiagTime(startMs)}. عند نهايته اضغط OK.",
+            ))
+        }
+        CleanStreamAiAnswer.NOT_A_SCENE -> {
+            // Not sent as a hint, and no card for this part again
+            cleanAiDismissed += (startMs - 2_000L) to (position + 20_000L)
+            cleanAiCardQuietUntilMs = position + AI_CARD_QUIET_MS
+        }
+        CleanStreamAiAnswer.CLOSE -> Unit
+    }
+}
+
+private fun PlayerRuntimeController.closeCleanStreamAiCard(quiet: Boolean) {
+    cleanAiCardJob?.cancel()
+    cleanAiCardJob = null
+    if (quiet) cleanAiCardQuietUntilMs = (currentPlaybackPositionMs() ?: 0L) + AI_CARD_QUIET_MS
+    _uiState.update { it.copy(cleanAiCardKind = null, cleanAiCardStartMs = null) }
+}
+
+enum class CleanStreamAiAnswer { MARK, NOT_A_SCENE, CLOSE }
 
 /** The frame on screen, about 320 px wide; null when it can't be copied (mpv, no surface). */
 private suspend fun PlayerRuntimeController.grabCleanStreamFrame(): Bitmap? = withContext(Dispatchers.Main) {

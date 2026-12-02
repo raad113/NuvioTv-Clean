@@ -222,6 +222,9 @@ data class PlayerUiState(
     val cleanFinishAskShown: Boolean = false,
     /** ...about the whole show (playing an episode). */
     val cleanFinishAskForShow: Boolean = false,
+    /** Editors: the AI saw a possible scene ("nudity", "sex" or "kissing") from [cleanAiCardStartMs]. */
+    val cleanAiCardKind: String? = null,
+    val cleanAiCardStartMs: Long? = null,
     /** "Was this scene right?" after an unconfirmed scene played (review setting), or null. */
     val cleanReview: CleanStreamReviewPrompt? = null,
     // NuvioTv-Clean: the "Skip timing for this film" panel

@@ -263,6 +263,48 @@ internal fun CleanStreamResumePanel(
     }
 }
 
+/** Editors: the AI saw a possible scene. "✂ Mark it" starts marking from where it saw it. */
+@Composable
+internal fun CleanStreamAiCardPanel(
+    kind: String,
+    onAnswer: (CleanStreamAiAnswer) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val firstFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(50)
+        runCatching { firstFocus.requestFocus() }
+    }
+    val shape = RoundedCornerShape(14.dp)
+    val what = when (kind) {
+        "sex" -> CleanText.t("a sex scene", "مشهد جنسي")
+        "nudity" -> CleanText.t("nudity", "عُري")
+        else -> CleanText.t("kissing", "قُبلة")
+    }
+    androidx.compose.foundation.layout.Column(
+        modifier = modifier
+            .widthIn(max = 460.dp)
+            .glassPanel(shape)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .closeOnBack { onAnswer(CleanStreamAiAnswer.CLOSE) },
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Text(
+            text = CleanText.t("AI: possible $what", "الذكاء الاصطناعي: ربما $what"),
+            color = Color.White.copy(alpha = 0.9f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            style = GlassTextStyle,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GlassButton(CleanText.t("✂ Mark it", "✂ حدّده"), { onAnswer(CleanStreamAiAnswer.MARK) }, Modifier.focusRequester(firstFocus))
+            GlassButton(CleanText.t("✗ Not a scene", "✗ ليس مشهداً"), { onAnswer(CleanStreamAiAnswer.NOT_A_SCENE) })
+            GlassButton("✕", { onAnswer(CleanStreamAiAnswer.CLOSE) })
+        }
+    }
+}
+
 /** Editors, at 90 % of a film still being marked: "Finished marking this film?" */
 @Composable
 internal fun CleanStreamFinishPanel(
