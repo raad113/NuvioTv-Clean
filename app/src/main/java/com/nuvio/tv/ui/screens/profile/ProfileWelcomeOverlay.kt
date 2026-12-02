@@ -100,7 +100,8 @@ internal fun ProfileWelcomeOverlay(
                 }
             }.getOrNull()
         } else null
-        onDispose { runCatching { if (player?.isPlaying == true) player.stop() } }
+        // Left to finish as Home opens (the sparkle ends with the zoom); it frees itself when done
+        onDispose { player?.let { } }
     }
 
     LaunchedEffect(profile.id) {
