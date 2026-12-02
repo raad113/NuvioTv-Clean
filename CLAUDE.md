@@ -170,8 +170,11 @@ and mutes.
 **Editors.** An editor key (created on the server's admin page) makes marks,
 votes and timing fixes count straight away. Holding OK on a poster offers
 "confirm all scenes" or "mark scenes unconfirmed", and "change poster" /
-"change background" (see Chosen artwork). Every editor decision can
-be undone on the admin page.
+"change background" (see Chosen artwork). An editor's first mark on a film
+keeps it out of the Nuvio Clean rows until the editor chooses "finished
+marking" in the poster menu ("still marking" hides it again;
+`CleanStreamEditing`, server `editing.js`); its marks are skipped meanwhile.
+Every editor decision can be undone on the admin page.
 
 **Connection check.** Once a minute the app makes three tiny requests (the
 internet, TMDB's picture host, the skip server). A problem seen twice in a row

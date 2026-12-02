@@ -176,7 +176,31 @@ private fun cleanStreamArtworkActions(item: MetaPreview, onDone: () -> Unit): Li
         }
         onDone()
     }
+    // Films still being marked stay out of the rows until the editor finishes them
+    LaunchedEffect(id) { com.nuvio.tv.core.cleanstream.CleanStreamEditing.refresh(context) }
+    val stillMarkingIds by com.nuvio.tv.core.cleanstream.CleanStreamEditing.ids.collectAsState()
+    val stillMarking = id.substringBefore(':') in stillMarkingIds
+    fun setMarking(still: Boolean) {
+        editorScope.launch {
+            val ok = com.nuvio.tv.core.cleanstream.CleanStreamEditing.set(context, id, still)
+            android.widget.Toast.makeText(
+                context,
+                when {
+                    !ok -> t("Could not save. Check the connection and your editor key.", "تعذر الحفظ. تحقق من الاتصال ومفتاح المحرر.")
+                    still -> t("Kept out of the rows until you finish marking", "مخفي من القوائم حتى تنتهي من التحديد")
+                    else -> t("Finished: it now appears in the Nuvio Clean rows", "تم: يظهر الآن في قوائم نوفيو كلين")
+                },
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+        onDone()
+    }
     return buildList {
+        if (stillMarking) {
+            add(t("Nuvio Clean: finished marking (show in rows)", "نوفيو كلين: انتهيت من التحديد (إظهار في القوائم)") to { setMarking(false) })
+        } else {
+            add(t("Nuvio Clean: still marking (hide from rows)", "نوفيو كلين: ما زلت أحدد (إخفاء من القوائم)") to { setMarking(true) })
+        }
         // Whether children's profiles see this title in the Nuvio Clean rows (for everyone)
         if (hiddenForChildren) {
             add(t("Nuvio Clean: fine for children (for everyone)", "نوفيو كلين: مناسب للأطفال (للجميع)") to { setChildren(false) })
