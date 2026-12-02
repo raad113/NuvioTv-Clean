@@ -263,6 +263,49 @@ internal fun CleanStreamResumePanel(
     }
 }
 
+/** Editors, at 90 % of a film still being marked: "Finished marking this film?" */
+@Composable
+internal fun CleanStreamFinishPanel(
+    /** true = done, false = still working, null = closed with Back (no answer). */
+    onAnswer: (done: Boolean?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val firstFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(50)
+        runCatching { firstFocus.requestFocus() }
+    }
+    val shape = RoundedCornerShape(14.dp)
+    androidx.compose.foundation.layout.Column(
+        modifier = modifier
+            .widthIn(max = 420.dp)
+            .glassPanel(shape)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .closeOnBack { onAnswer(null) },
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Text(
+            text = CleanText.t("Finished marking this film?", "هل انتهيت من تحديد هذا الفيلم؟"),
+            color = Color.White.copy(alpha = 0.9f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            style = GlassTextStyle,
+        )
+        Text(
+            text = CleanText.t("Done shows it in the Nuvio Clean rows.", "\"تم\" يظهره في قوائم نوفيو كلين."),
+            color = Color.White.copy(alpha = 0.7f),
+            fontSize = 11.sp,
+            maxLines = 2,
+            style = GlassTextStyle,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GlassButton(CleanText.t("✓ Done", "✓ تم"), { onAnswer(true) }, Modifier.focusRequester(firstFocus))
+            GlassButton(CleanText.t("✎ Still working", "✎ ما زلت أعمل"), { onAnswer(false) })
+        }
+    }
+}
+
 /** Red glass "Marking" tag with the scene's length so far, shown until the end is marked. */
 @Composable
 internal fun CleanStreamMarkingTag(

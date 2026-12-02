@@ -613,6 +613,12 @@ class PlayerRuntimeController(
     internal var subLangGuardVersion: Long = -1L
     // "Resumed from ... · Continue / Start over" (hides by itself after a few seconds)
     internal var cleanResumeOfferJob: kotlinx.coroutines.Job? = null
+    // Editors: "Finished marking this film?" at 90 %, finished by itself at 95 %
+    internal var cleanFinishAskJob: kotlinx.coroutines.Job? = null
+    internal var cleanFinishLoadedKey: String? = null
+    internal var cleanFinishAskedKey: String? = null
+    internal var cleanFinishDeclinedKey: String? = null
+    internal var cleanFinishDoneKey: String? = null
     // Until when an important Nuvio Clean message must not be replaced by a minor one
     internal var cleanImportantNoticeUntil: Long = 0L
     internal var cleanSubtitleMutes: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()

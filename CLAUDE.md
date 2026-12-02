@@ -174,6 +174,9 @@ votes and timing fixes count straight away. Holding OK on a poster offers
 keeps it out of the Nuvio Clean rows until the editor chooses "finished
 marking" in the poster menu ("still marking" hides it again;
 `CleanStreamEditing`, server `editing.js`); its marks are skipped meanwhile.
+While playing such a film, at 90 % the editor gets a card "Finished marking this
+film? ✓ Done · ✎ Still working" (Back = no answer); with no answer, 95 % counts as
+finished (`PlayerRuntimeControllerCleanStreamFinish.kt`, the owner's rule).
 Every editor decision can be undone on the admin page.
 
 **Connection check.** Once a minute the app makes three tiny requests (the

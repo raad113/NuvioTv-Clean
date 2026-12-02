@@ -218,6 +218,8 @@ data class PlayerUiState(
     val cleanResumeOffer: Long? = null,
     /** The resume offer is showing. */
     val cleanResumeOfferShown: Boolean = false,
+    /** Editors: "Finished marking this film?" is showing (at 90 % of a film still being marked). */
+    val cleanFinishAskShown: Boolean = false,
     /** "Was this scene right?" after an unconfirmed scene played (review setting), or null. */
     val cleanReview: CleanStreamReviewPrompt? = null,
     // NuvioTv-Clean: the "Skip timing for this film" panel

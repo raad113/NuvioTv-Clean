@@ -1729,7 +1729,7 @@ fun PlayerScreen(
         // NuvioTv-Clean: questions about an unconfirmed scene (while it plays, or after it played).
         // When the panel goes away by itself (scene over), give focus back to the player.
         val cleanPanelShown = (uiState.cleanReview != null && uiState.cleanReview?.hidden != true) ||
-            uiState.cleanShareEndsAt != null || uiState.cleanResumeOfferShown
+            uiState.cleanShareEndsAt != null || uiState.cleanResumeOfferShown || uiState.cleanFinishAskShown
         var cleanPanelWasShown by remember { mutableStateOf(false) }
         LaunchedEffect(cleanPanelShown) {
             if (!cleanPanelShown) {
@@ -1750,6 +1750,15 @@ fun PlayerScreen(
                 endsAt = uiState.cleanShareEndsAt,
                 onChoose = { kind ->
                     viewModel.onCleanStreamMarkKind(kind)
+                    runCatching { containerFocusRequester.requestFocus() }
+                },
+                modifier = cleanCardPlace,
+            )
+        } else if (uiState.cleanFinishAskShown) {
+            // Editors, at 90 % of a film still being marked: "Finished marking? Done / Still working"
+            CleanStreamFinishPanel(
+                onAnswer = { done ->
+                    viewModel.onCleanStreamFinish(done)
                     runCatching { containerFocusRequester.requestFocus() }
                 },
                 modifier = cleanCardPlace,
