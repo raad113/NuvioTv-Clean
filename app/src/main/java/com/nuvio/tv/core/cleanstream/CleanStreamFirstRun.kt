@@ -237,11 +237,26 @@ class CleanStreamFirstRun @Inject constructor(
         val offered = prefs.getStringSet(offeredKey, null)?.toMutableSet()
             ?: (serverFolderIds - FOLDERS_NEW_SINCE_V1).toMutableSet()
 
+        // Folders already given the server's picture once (a viewer who removes it keeps it removed)
+        val picturedKey = "collection_folders_pictured_v1_$profileId"
+        val pictured = prefs.getStringSet(picturedKey, emptySet())!!.toMutableSet()
+
         val current = collectionsDataStore.getCurrentCollections()
         var changed = false
         val updated = current.map { mine ->
             val theirs = server.firstOrNull { it.id == mine.id } ?: return@map mine
             val folders = mine.folders.toMutableList()
+            // A picture the server added later (directors' photos) reaches folders this
+            // profile already has, unless the viewer gave the folder a picture of their own
+            folders.forEachIndexed { index, folder ->
+                val serverFolder = theirs.folders.firstOrNull { it.id == folder.id } ?: return@forEachIndexed
+                val photo = serverFolder.coverImageUrl
+                if (!photo.isNullOrBlank() && folder.coverImageUrl.isNullOrBlank() && folder.id !in pictured) {
+                    folders[index] = folder.copy(coverImageUrl = photo, tileShape = serverFolder.tileShape)
+                    pictured += folder.id
+                    changed = true
+                }
+            }
             theirs.folders.forEachIndexed { index, folder ->
                 if (folder.id in offered || folders.any { it.id == folder.id }) return@forEachIndexed
                 // After the folder that comes before it on the server, else at the start
@@ -251,11 +266,11 @@ class CleanStreamFirstRun @Inject constructor(
                 changed = true
                 Log.i(TAG, "Added the new folder ${folder.title} to ${mine.title}")
             }
-            if (folders.size == mine.folders.size) mine else mine.copy(folders = folders)
+            if (folders == mine.folders) mine else mine.copy(folders = folders)
         }
         if (changed) collectionsDataStore.setCollections(updated)
         offered += serverFolderIds
-        prefs.edit().putStringSet(offeredKey, offered).apply()
+        prefs.edit().putStringSet(offeredKey, offered).putStringSet(picturedKey, pictured).apply()
     }
 
     private fun download(url: String): String? {
