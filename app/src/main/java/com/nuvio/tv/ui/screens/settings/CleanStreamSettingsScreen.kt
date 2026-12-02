@@ -60,6 +60,7 @@ fun CleanStreamSettingsContent(
 ) {
     val context = LocalContext.current
     val config by remember { CleanStreamSettings.config(context) }.collectAsStateWithLifecycle()
+    val languageContext = androidx.compose.ui.platform.LocalContext.current
     var showServerDialog by remember { mutableStateOf(false) }
     var showEditorDialog by remember { mutableStateOf(false) }
     var showWordsDialog by remember { mutableStateOf(false) }
@@ -116,13 +117,13 @@ fun CleanStreamSettingsContent(
                     }
                     item(key = "cleanstream_language") {
                         SettingsActionRow(
-                            title = "Nuvio Clean language / لغة نوفيو كلين",
+                            title = "App language / لغة التطبيق",
                             subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
-                                "Language of the scene card, messages and timing panel while watching",
-                                "لغة بطاقة المشهد والرسائل ولوحة التوقيت أثناء المشاهدة",
+                                "English or Arabic for the whole app: menus, settings, rows, film information and Nuvio Clean's messages",
+                                "الإنجليزية أو العربية للتطبيق كله: القوائم والإعدادات والصفوف ومعلومات الأفلام ورسائل نوفيو كلين",
                             ),
                             value = if (config.arabic) "العربية" else "English",
-                            onClick = { CleanStreamSettings.setArabic(!config.arabic) },
+                            onClick = { com.nuvio.tv.ui.components.chooseLanguage(languageContext, !config.arabic) },
                             modifier = Modifier
                         )
                     }

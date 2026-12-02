@@ -437,6 +437,8 @@ open class MainActivity : ComponentActivity() {
             com.nuvio.tv.ui.components.CleanStreamArtworkPicker()
             // NuvioTv-Clean: a light connection check once a minute, with a short note on problems
             com.nuvio.tv.ui.components.CleanStreamConnectionNote()
+            // NuvioTv-Clean: "English · العربية" once at the first start
+            com.nuvio.tv.ui.components.CleanStreamFirstLanguageQuestion()
 
             LaunchedEffect(hasSeenAuthQrOnFirstLaunch, authState) {
                 if (hasSeenAuthQrOnFirstLaunch == false && authState is AuthState.FullAccount) {

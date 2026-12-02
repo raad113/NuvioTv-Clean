@@ -34,6 +34,7 @@ class CleanStreamFirstRun @Inject constructor(
     private val addonRepository: AddonRepository,
     private val collectionsDataStore: CollectionsDataStore,
     private val profileManager: ProfileManager,
+    private val tmdbSettingsDataStore: com.nuvio.tv.data.local.TmdbSettingsDataStore,
 ) {
     companion object {
         /** The CleanStream add-on's manifest id. */
@@ -72,6 +73,13 @@ class CleanStreamFirstRun @Inject constructor(
     private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
     fun start() {
+        // A language chosen now applies to the open profile's film information at once
+        scope.launch {
+            CleanStreamLanguage.changes.collect {
+                runCatching { applyLanguageToProfile() }
+                CleanStreamRowsRefresh.request()
+            }
+        }
         // The starter add-ons question adds through the add-on store
         CleanStreamStarterAddons.addAddon = { url -> addonRepository.addAddon(url) }
         // Posters and backdrops chosen by editors: the saved ones now, the current ones soon
@@ -107,6 +115,8 @@ class CleanStreamFirstRun @Inject constructor(
                     .onFailure { Log.w(TAG, "Add-on setup for profile failed: ${it.message}") }
                 runCatching { keepAddonCurrent() }
                     .onFailure { Log.w(TAG, "Add-on refresh for profile failed: ${it.message}") }
+                runCatching { applyLanguageToProfile() }
+                    .onFailure { Log.w(TAG, "Language for profile failed: ${it.message}") }
                 runCatching { importCollectionOnce(profileId) }
                     .onFailure { Log.w(TAG, "Collection import failed: ${it.message}") }
                 runCatching { addNewCollectionFolders(profileId) }
@@ -115,6 +125,18 @@ class CleanStreamFirstRun @Inject constructor(
                     .onFailure { Log.w(TAG, "Starter add-ons check failed: ${it.message}") }
             }
         }
+    }
+
+    /**
+     * The app language chosen for Nuvio Clean also sets the language of films' and shows'
+     * information (TMDB) for each profile, when it is opened. Arabic needs TMDB's
+     * information, so it is turned on for that profile; English leaves it as it is.
+     */
+    private suspend fun applyLanguageToProfile() {
+        val choice = CleanStreamLanguage.choice(context) ?: return
+        val settings = tmdbSettingsDataStore.settings.first()
+        if (!settings.language.startsWith(choice)) tmdbSettingsDataStore.setLanguage(choice)
+        if (choice == "ar" && !settings.enabled) tmdbSettingsDataStore.setEnabled(true)
     }
 
     private fun serverUrl(): String = CleanStreamSettings.config(context).value.serverUrl.trimEnd('/')

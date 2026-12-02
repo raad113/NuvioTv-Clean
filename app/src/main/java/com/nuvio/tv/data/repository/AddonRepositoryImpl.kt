@@ -445,6 +445,9 @@ class AddonRepositoryImpl(
             } else {
                 addon.copy(enabled = enabled)
             }
+        }.map {
+            // NuvioTv-Clean: the Nuvio Clean rows' names in the chosen language (English/Arabic)
+            com.nuvio.tv.core.cleanstream.CleanStreamLanguage.localize(it)
         }
 
         val unrenamed = withUserNames.filter { it.displayName == it.name }

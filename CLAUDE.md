@@ -225,6 +225,17 @@ is a failure. The sync report has a "Skips:" line.
 **Testing.** Before promoting a nightly, go through
 `docs/nuvio-clean-test-checklist.md` on the TV.
 
+**App language (English / Arabic).** Asked once at the first start ("Choose your
+language · اختر لغتك", `CleanStreamFirstLanguageQuestion`; Back keeps English) and
+changeable in Settings > Nuvio Clean > App language. One choice
+(`CleanStreamLanguage`) sets Nuvio's own app language (`app_locale`/`locale_tag`,
+same as Appearance > Language), Nuvio Clean's texts (`arabic`), each profile's TMDB
+information language when the profile opens (Arabic also turns TMDB information on;
+`CleanStreamFirstRun.applyLanguageToProfile`) and the Nuvio Clean row names
+(translated by catalog id in `AddonRepositoryImpl.applyDisplayNames`); the screen
+is recreated. Not translated yet: collection folder names, Nuvio Clean's settings
+screen texts.
+
 **Other.** Resume card "Continue / Start over". Arabic option for all Nuvio
 Clean texts. An "Arabic" subtitle that isn't Arabic script (built-in tracks
 only) switches once to an Arabic add-on subtitle. Among subtitles in the
