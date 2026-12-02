@@ -67,7 +67,9 @@ import coil3.request.crossfade
 import com.nuvio.tv.R
 import com.nuvio.tv.data.remote.supabase.AvatarCatalogItem
 
-private val PinnedAvatarCategories = listOf("anime", "animation", "tv", "movie", "gaming")
+// NuvioTv-Clean: Nuvio Clean's own sets first (CleanStreamAvatars)
+private val PinnedAvatarCategories = com.nuvio.tv.core.cleanstream.CleanStreamAvatars.CATEGORY_NAMES.values.toList() +
+    listOf("anime", "animation", "tv", "movie", "gaming")
 
 @Composable
 fun AvatarPickerGrid(

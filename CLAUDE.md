@@ -156,6 +156,12 @@ After a correct PIN, a short welcome plays (`ProfileWelcomeOverlay`, "curtain ca
 TV: the overlay takes the remote's keys itself and the hidden text field is
 focused only after a tap (touch screens). Number keys still work.
 
+**Profile pictures.** Besides Nuvio's own, the avatar picker has Nuvio Clean's set
+first (Cute animals, Characters, Cinema, Fun: 60 Fluent Emoji from the skip server,
+`GET /api/avatars`; ids `nuvioclean-<id>`; `CleanStreamAvatars`, kept on the TV). No
+famous film characters (copyright): the Characters tab has generic ones (astronaut,
+ninja, wizard, princess...).
+
 **Starter add-ons.** The owner lists plain add-on addresses on the server's
 admin page ("Starter add-ons"; the server refuses any with settings or keys).
 On Home the app asks once per add-on set (the main one, or a profile with its

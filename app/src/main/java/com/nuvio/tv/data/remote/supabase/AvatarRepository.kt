@@ -89,14 +89,25 @@ class AvatarRepository @Inject constructor(
     private var lastMemberRefreshAtMs = 0L
 
     suspend fun getAvatarCatalog(hasMemberAccess: Boolean = false): List<AvatarCatalogItem> {
+        // NuvioTv-Clean: Nuvio Clean's own pictures come first, and still show when
+        // Nuvio's account server can't be reached
+        val cleanCatalog = runCatching { com.nuvio.tv.core.cleanstream.CleanStreamAvatars.catalog(context) }.getOrDefault(emptyList())
         val hadStandardCache = cachedStandardCatalog != null
-        val standardCatalog = getStandardAvatarCatalog()
+        val standardCatalog = try {
+            getStandardAvatarCatalog()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (cleanCatalog.isEmpty()) throw error
+            Log.w(MemberAvatarTag, "Nuvio avatar catalog unavailable; showing Nuvio Clean's", error)
+            emptyList()
+        }
         if (hadStandardCache) refreshStandardCatalogInBackground()
-        if (!hasMemberAccess) return standardCatalog
+        if (!hasMemberAccess) return cleanCatalog + standardCatalog
         val hadMemberCache = cachedMemberCatalog != null
         val memberCatalog = getMemberAvatarCatalog()
         if (hadMemberCache) refreshMemberCatalogInBackground()
-        return standardCatalog + memberCatalog
+        return cleanCatalog + standardCatalog + memberCatalog
     }
 
     private suspend fun getStandardAvatarCatalog(): List<AvatarCatalogItem> {
