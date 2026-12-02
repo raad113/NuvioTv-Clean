@@ -79,6 +79,8 @@ data class CleanStreamConfig(
     val arabic: Boolean = false,
     /** Editors: check the picture with NudeNet while watching and send possible scenes as hints (off by default). */
     val aiHintsEnabled: Boolean = false,
+    /** The welcome sound with the curtain animation after a correct PIN (on by default). */
+    val welcomeSound: Boolean = true,
 )
 
 /** Choices offered in settings, cycled by pressing the row. */
@@ -204,6 +206,7 @@ object CleanStreamSettings {
     private const val KEY_SKIP_BUTTON_PREFIX = "skip_with_button_"
     private const val KEY_REVIEW_PREFIX = "review_scenes_"
     private const val KEY_AI_HINTS = "ai_hints_enabled"
+    private const val KEY_WELCOME_SOUND = "welcome_sound"
 
     /** The Nuvio profile whose subtitle-muting settings are in use. */
     private var activeProfileId: Int = 1
@@ -248,7 +251,13 @@ object CleanStreamSettings {
             cleanRowsFirst = p.getBoolean(KEY_CLEAN_ROWS_FIRST, true),
             arabic = p.getBoolean(KEY_ARABIC, false),
             aiHintsEnabled = p.getBoolean(KEY_AI_HINTS, false),
+            welcomeSound = p.getBoolean(KEY_WELCOME_SOUND, true),
         )
+    }
+
+    fun setWelcomeSound(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_WELCOME_SOUND, enabled)?.apply()
+        state.value = state.value.copy(welcomeSound = enabled)
     }
 
     fun setAiHintsEnabled(enabled: Boolean) {

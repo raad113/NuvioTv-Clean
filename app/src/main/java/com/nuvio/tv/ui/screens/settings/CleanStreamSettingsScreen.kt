@@ -127,6 +127,18 @@ fun CleanStreamSettingsContent(
                             modifier = Modifier
                         )
                     }
+                    item(key = "cleanstream_welcome_sound") {
+                        SettingsToggleRow(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Welcome sound", "صوت الترحيب"),
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                "A short chime with the curtain animation after a correct PIN",
+                                "نغمة قصيرة مع حركة الستارة بعد إدخال رمز صحيح",
+                            ),
+                            checked = config.welcomeSound,
+                            onToggle = { CleanStreamSettings.setWelcomeSound(!config.welcomeSound) },
+                            modifier = Modifier
+                        )
+                    }
                     item(key = "cleanstream_rows_first") {
                         SettingsActionRow(
                             title = "Nuvio Clean rows first on Home",
