@@ -78,7 +78,32 @@ internal object CleanStreamAligner {
         return null
     }
 
-    private fun transformInWindow(window: List<Long>, localStarts: LongArray, timeMs: Long): Transform? {
+    /**
+     * One shift (and frame-rate factor) for the whole film, or null. For subtitles
+     * whose lines are split differently, such as the English subtitle against a
+     * built-in subtitle in another language: fewer than half of the lines near a
+     * moment line up, but over the whole film the true shift still stands out
+     * clearly. A quarter of all lines must agree (and at least 60).
+     */
+    fun wholeFilmTransform(local: TimingRef, ref: TimingRef): Transform? {
+        if (local.cues == ref.cues) return Transform(1.0, 0L)
+        val localStarts = local.cues.map { it.first }.sorted().toLongArray()
+        val refStarts = ref.cues.map { it.first }.sorted()
+        if (localStarts.size < WHOLE_FILM_MIN_MATCHES || refStarts.size < WHOLE_FILM_MIN_MATCHES) return null
+        val middle = refStarts[refStarts.size / 2]
+        return transformInWindow(refStarts, localStarts, middle, WHOLE_FILM_MIN_SHARE, WHOLE_FILM_MIN_MATCHES)
+    }
+
+    private const val WHOLE_FILM_MIN_SHARE = 0.25
+    private const val WHOLE_FILM_MIN_MATCHES = 60
+
+    private fun transformInWindow(
+        window: List<Long>,
+        localStarts: LongArray,
+        timeMs: Long,
+        minShare: Double = MIN_MATCH_SHARE,
+        minMatches: Int = MIN_MATCHES,
+    ): Transform? {
         // For each frame-rate factor, every pairing of a nearby line with a
         // line of the watched copy votes for a shift; the true shift collects
         // most votes because most lines agree on it.
@@ -126,7 +151,7 @@ internal object CleanStreamAligner {
         val runnerUp = candidates
             .filter { abs(it.scale * timeMs + it.offsetMs - winnerAt) > 2_000.0 }
             .maxOfOrNull { it.matches } ?: 0
-        val needed = maxOf(MIN_MATCHES, (window.size * MIN_MATCH_SHARE).toInt())
+        val needed = maxOf(minMatches, (window.size * minShare).toInt())
         if (winner.matches < needed) return null
         // Some lines line up by chance at any shift; the lead must stand out above that
         val spanMs = (localStarts.last() - localStarts.first()).coerceAtLeast(1L)

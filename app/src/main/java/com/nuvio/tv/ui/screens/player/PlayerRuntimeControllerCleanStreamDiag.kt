@@ -38,7 +38,7 @@ internal fun PlayerRuntimeController.sendCleanStreamSyncReport() {
     val config = CleanStreamSettings.current
     val header = buildString {
         appendLine("Sync report")
-        appendLine("Title: $cleanContentKey")
+        appendLine("Title: ${cleanStreamReadableTitle()} · $cleanContentKey")
         appendLine("Position: ${currentPlaybackPositionMs()?.let { formatDiagTime(it) }}  Length: ${formatDiagTime(currentPlaybackDurationMs())}")
         val selected = state.selectedAddonSubtitle
         appendLine("Selected add-on subtitle: ${selected?.let { "${it.lang} (${it.id.take(24)})" } ?: "none (built-in or off)"}")
@@ -65,5 +65,24 @@ internal fun PlayerRuntimeController.sendCleanStreamSyncReport() {
             text = if (sent) com.nuvio.tv.core.cleanstream.CleanText.t("Sync report sent. Thank you!", "تم إرسال تقرير التوقيت. شكراً!")
             else com.nuvio.tv.core.cleanstream.CleanText.t("Could not send the report. Try again in a few minutes.", "تعذر إرسال التقرير. حاول مرة أخرى بعد دقائق."),
         )
+    }
+}
+
+/**
+ * NuvioTv-Clean: the film or episode by name for the sync report, such as
+ * "The Night Of (2016) · S1E2 · The Beach" or "Titanic (1997)".
+ */
+internal fun PlayerRuntimeController.cleanStreamReadableTitle(): String {
+    val state = _uiState.value
+    val season = state.currentSeason
+    val episode = state.currentEpisode
+    return if (season != null && episode != null) {
+        val show = state.contentName?.takeIf { it.isNotBlank() } ?: state.title
+        val year = state.releaseYear?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+        val name = state.currentEpisodeTitle?.takeIf { it.isNotBlank() && it != show }?.let { " · $it" }.orEmpty()
+        "$show$year · S${season}E$episode$name"
+    } else {
+        val year = state.releaseYear?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+        "${state.title.ifBlank { "Unknown title" }}$year"
     }
 }

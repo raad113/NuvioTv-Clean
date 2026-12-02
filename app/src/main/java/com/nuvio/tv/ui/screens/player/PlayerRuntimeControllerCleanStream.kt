@@ -489,12 +489,17 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
                         showCleanStreamNotice("To mute swear words at the right moments, turn on a subtitle.")
                     }
                 } else {
+                    var usedWholeFilm = false
                     val placed = withContext(com.nuvio.tv.ui.screens.player.autosync.AutomaticSubtitleSync.autoSyncDispatcher) {
+                        // When the lines near a word don't line up (a built-in subtitle in another
+                        // language splits lines differently), one shift for the whole film is used
+                        val wholeFilm by lazy { CleanStreamAligner.wholeFilmTransform(local, englishRef) }
                         // Lines close together share one match, to save work
                         var last: Pair<Long, CleanStreamAligner.Transform?>? = null
                         found.mapNotNull { m ->
                             val transform = last?.takeIf { abs(it.first - m.startMs) <= 60_000L }?.second
                                 ?: CleanStreamAligner.transformAt(local, englishRef, m.startMs).also { last = m.startMs to it }
+                                ?: wholeFilm?.also { usedWholeFilm = true }
                                 ?: return@mapNotNull null
                             val start = transform.map(m.startMs)
                             m.copy(startMs = start, endMs = transform.map(m.endMs).coerceAtLeast(start + 200))
@@ -502,7 +507,7 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
                     }
                     // Keep the watched subtitle's own mutes; add English ones that are not already covered
                     val extra = placed.filter { e -> mutes.none { it.startMs - 1_000 <= e.endMs && e.startMs <= it.endMs + 1_000 } }
-                    cleanDiag("Mutes: ${placed.size} of ${found.size} English words lined up (first at ${placed.take(3).joinToString { formatDiagTime(it.startMs) }}), ${extra.size} added")
+                    cleanDiag("Mutes: ${placed.size} of ${found.size} English words lined up${if (usedWholeFilm) " (some by the whole-film shift)" else ""} (first at ${placed.take(3).joinToString { formatDiagTime(it.startMs) }}), ${extra.size} added")
                     mutes += extra
                 }
             }
