@@ -1,0 +1,132 @@
+package com.nuvio.tv.ui.screens.player
+
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.PixelCopy
+import android.view.SurfaceView
+import android.view.TextureView
+import android.view.View
+import android.view.ViewGroup
+import com.nuvio.tv.core.cleanstream.AiFrame
+import com.nuvio.tv.core.cleanstream.CleanStreamAiHintRules
+import com.nuvio.tv.core.cleanstream.CleanStreamClient
+import com.nuvio.tv.core.cleanstream.CleanStreamNudeNet
+import com.nuvio.tv.core.cleanstream.CleanStreamSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
+
+/*
+ * NuvioTv-Clean: AI scene hints for editors (docs/superpowers/specs/2026-12-02-ai-scene-hints-design.md).
+ * While an editor with the setting on watches, the frame on screen is checked with
+ * NudeNet every 3 s; possible nudity, sex and kissing go to the server as hints
+ * (source "ai") for an editor to confirm on the admin page. Nothing is skipped
+ * because of them, and no picture leaves the TV.
+ */
+
+private const val SEND_EVERY_MS = 30_000L
+private const val FRAME_WIDTH = 320
+
+/** Called on each progress tick. */
+internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
+    val config = CleanStreamSettings.current
+    if (config.editorKey.isBlank() || !config.aiHintsEnabled || cleanAiDisabled) return
+    val key = cleanContentKey ?: return
+    if (cleanAiKey != key) {
+        // A new film or episode: start again
+        cleanAiKey = key
+        cleanAiFrames.clear()
+        cleanAiLastSentSignature = null
+        cleanAiChecks = 0
+    }
+    if (!_uiState.value.isPlaying) return
+    val now = SystemClock.elapsedRealtime()
+    if (now - cleanAiLastFrameAt >= CleanStreamAiHintRules.FRAME_STEP_MS && !cleanAiBusy) {
+        cleanAiLastFrameAt = now
+        cleanAiBusy = true
+        launchCleanStream("cleanstream ai frame") {
+            try {
+                val bitmap = grabCleanStreamFrame()
+                if (bitmap != null) {
+                    val boxes = withContext(Dispatchers.Default) { CleanStreamNudeNet.detect(context, bitmap) }
+                    bitmap.recycle()
+                    if (boxes == null) {
+                        // The model can't run on this device: stop for this session
+                        cleanAiDisabled = true
+                        cleanDiag("AI hints: the picture check can't run on this device; turned off")
+                    } else if (cleanAiKey == key) {
+                        cleanAiFrames += AiFrame(positionMs, boxes)
+                        cleanAiChecks++
+                    }
+                }
+            } finally {
+                cleanAiBusy = false
+            }
+        }
+    }
+    if (now - cleanAiLastSentAt >= SEND_EVERY_MS && cleanAiFrames.size >= 2) {
+        cleanAiLastSentAt = now
+        sendCleanStreamAiHints(key)
+    }
+}
+
+/** Send the hints found so far (the whole list: it replaces this copy's earlier AI list). */
+private fun PlayerRuntimeController.sendCleanStreamAiHints(key: String) {
+    val frames = cleanAiFrames.toList()
+    launchCleanStream("cleanstream ai hints") {
+        // Scenes already in the skip data are not worth a hint
+        val known = cleanStreamBarMarks().filterNot { it.mute }
+        val hints = CleanStreamAiHintRules.hints(frames)
+            .filterNot { h -> known.any { it.startMs - 2_000 <= h.endMs && h.startMs <= it.endMs + 2_000 } }
+        val count = hints.groupingBy { it.kind }.eachCount()
+        cleanDiag("AI hints: $cleanAiChecks checks, ${count["nudity"] ?: 0} nudity, ${count["sex"] ?: 0} sex, ${count["kissing"] ?: 0} kissing")
+        val signature = hints.joinToString { "${it.kind}${it.startMs}-${it.endMs}" }
+        if (hints.isEmpty() || signature == cleanAiLastSentSignature) return@launchCleanStream
+        val ref = cleanLocalRef ?: withTimeoutOrNull(30_000L) { cleanStreamLocalTimeline() } ?: run {
+            cleanDiag("AI hints: not sent, this copy has no fingerprint yet")
+            return@launchCleanStream
+        }
+        val sent = CleanStreamClient.sendHints(CleanStreamSettings.current.serverUrl, key, hints, ref, source = "ai")
+        if (sent) cleanAiLastSentSignature = signature
+        cleanDiag("AI hints: ${if (sent) "${hints.size} sent for an editor to check" else "could not be sent"}")
+    }
+}
+
+/** The frame on screen, about 320 px wide; null when it can't be copied (mpv, no surface). */
+private suspend fun PlayerRuntimeController.grabCleanStreamFrame(): Bitmap? = withContext(Dispatchers.Main) {
+    val playerView = exoPlayerView ?: return@withContext null
+    if (isUsingMpvEngine()) return@withContext null
+    val surface = findCleanStreamVideoSurface(playerView) ?: return@withContext null
+    val width = surface.width.takeIf { it > 0 } ?: return@withContext null
+    val height = surface.height.takeIf { it > 0 } ?: return@withContext null
+    val outW = FRAME_WIDTH
+    val outH = (FRAME_WIDTH.toFloat() * height / width).toInt().coerceAtLeast(1)
+    when (surface) {
+        is TextureView -> runCatching { surface.getBitmap(outW, outH) }.getOrNull()
+        is SurfaceView -> {
+            if (!surface.holder.surface.isValid) return@withContext null
+            val bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+            val ok = withTimeoutOrNull(2_000L) {
+                suspendCancellableCoroutine { cont ->
+                    runCatching {
+                        PixelCopy.request(surface, bitmap, { result ->
+                            if (cont.isActive) cont.resume(result == PixelCopy.SUCCESS)
+                        }, Handler(Looper.getMainLooper()))
+                    }.onFailure { if (cont.isActive) cont.resume(false) }
+                }
+            } == true
+            if (ok) bitmap else { bitmap.recycle(); null }
+        }
+        else -> null
+    }
+}
+
+private fun findCleanStreamVideoSurface(view: View): View? = when (view) {
+    is SurfaceView, is TextureView -> view
+    is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { findCleanStreamVideoSurface(view.getChildAt(it)) }
+    else -> null
+}

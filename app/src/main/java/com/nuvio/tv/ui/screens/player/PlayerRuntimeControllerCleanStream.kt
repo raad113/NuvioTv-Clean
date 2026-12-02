@@ -326,6 +326,7 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     refreshCleanStreamAiMutes()
     maybeFindCleanStreamHints(positionMs)
     checkCleanStreamFinish(positionMs)
+    checkCleanStreamAiHints(positionMs)
     if (config.skipWithButton) trackCleanStreamAsk(positionMs, config.offsetMs)
     // Timing adjustment and safety margin from settings
     // Profiles that skip by themselves (e.g. children's) also skip unconfirmed scenes,

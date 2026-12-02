@@ -150,6 +150,24 @@ fun CleanStreamSettingsContent(
                             modifier = Modifier
                         )
                     }
+                    // Editors only: the AI picture check while watching (NudeNet)
+                    if (config.editorKey.isNotBlank()) {
+                        item(key = "cleanstream_ai_hints") {
+                            SettingsToggleRow(
+                                title = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                    "Find possible scenes with AI (editors)",
+                                    "البحث عن مشاهد محتملة بالذكاء الاصطناعي (للمحررين)",
+                                ),
+                                subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                    "While you watch, the picture is checked every few seconds on this TV for possible nudity, sex and kissing. They are listed on the admin page to confirm; nothing is skipped and no pictures leave the TV",
+                                    "أثناء المشاهدة تُفحص الصورة كل بضع ثوانٍ على هذا التلفاز بحثاً عن عُري أو جنس أو قبلات محتملة. تظهر في صفحة الإدارة للتأكيد؛ لا يُتخطى شيء ولا تغادر أي صورة التلفاز",
+                                ),
+                                checked = config.aiHintsEnabled,
+                                onToggle = { CleanStreamSettings.setAiHintsEnabled(!config.aiHintsEnabled) },
+                                modifier = Modifier
+                            )
+                        }
+                    }
                     item(key = "cleanstream_crash_reports") {
                         SettingsToggleRow(
                             title = "Send crash reports",

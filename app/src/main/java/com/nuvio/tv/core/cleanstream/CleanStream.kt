@@ -77,6 +77,8 @@ data class CleanStreamConfig(
     val cleanRowsFirst: Boolean = true,
     /** Nuvio Clean's player texts in Arabic instead of English. */
     val arabic: Boolean = false,
+    /** Editors: check the picture with NudeNet while watching and send possible scenes as hints (off by default). */
+    val aiHintsEnabled: Boolean = false,
 )
 
 /** Choices offered in settings, cycled by pressing the row. */
@@ -201,6 +203,7 @@ object CleanStreamSettings {
     private const val KEY_SUB_WORDS_PREFIX = "subtitle_mute_words_"
     private const val KEY_SKIP_BUTTON_PREFIX = "skip_with_button_"
     private const val KEY_REVIEW_PREFIX = "review_scenes_"
+    private const val KEY_AI_HINTS = "ai_hints_enabled"
 
     /** The Nuvio profile whose subtitle-muting settings are in use. */
     private var activeProfileId: Int = 1
@@ -244,7 +247,13 @@ object CleanStreamSettings {
             sendCrashReports = p.getBoolean(KEY_SEND_REPORTS, false),
             cleanRowsFirst = p.getBoolean(KEY_CLEAN_ROWS_FIRST, true),
             arabic = p.getBoolean(KEY_ARABIC, false),
+            aiHintsEnabled = p.getBoolean(KEY_AI_HINTS, false),
         )
+    }
+
+    fun setAiHintsEnabled(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_AI_HINTS, enabled)?.apply()
+        state.value = state.value.copy(aiHintsEnabled = enabled)
     }
 
     fun setArabic(arabic: Boolean) {
@@ -665,14 +674,21 @@ object CleanStreamClient {
      * Send possible scenes found in a hearing-impaired subtitle, placed on this copy
      * ([ref] is its timing fingerprint), for an editor to check. True when accepted.
      */
-    suspend fun sendHints(serverUrl: String, contentId: String, hints: List<CleanStreamSoundNotes.Hint>, ref: TimingRef): Boolean = withContext(Dispatchers.IO) {
+    suspend fun sendHints(
+        serverUrl: String,
+        contentId: String,
+        hints: List<CleanStreamSoundNotes.Hint>,
+        ref: TimingRef,
+        /** "subtitle" (sound notes) or "ai" (the picture check); kept apart on the server. */
+        source: String = "subtitle",
+    ): Boolean = withContext(Dispatchers.IO) {
         val id = URLEncoder.encode(contentId, "UTF-8").replace("%3A", ":")
         val list = org.json.JSONArray()
         hints.forEach { h ->
             list.put(JSONObject().put("startMs", h.startMs).put("endMs", h.endMs).put("kind", h.kind)
                 .put("notes", org.json.JSONArray(h.notes)))
         }
-        val payload = JSONObject().put("hints", list).put("ref", ref.toJson()).toString()
+        val payload = JSONObject().put("hints", list).put("ref", ref.toJson()).put("source", source).toString()
         request("POST", "${serverUrl.trimEnd('/')}/api/hints/$id", payload) != null
     }
 
