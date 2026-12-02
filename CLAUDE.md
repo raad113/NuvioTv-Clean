@@ -83,6 +83,9 @@ with `CleanStream`, or are marked `NuvioTv-Clean:` in comments.
   list; each list also gets the add-on once, `addAddonOnceForProfile`): `keepAddonCurrent` fetches the CleanStream add-on's
   row list straight away and, if no installed CleanStream add-on is this
   server (or it can't be loaded), replaces it with the server's own address.
+- Profile ids are reused after a delete: `CleanStreamFirstRun.forgetProfile` (called
+  when a profile is created or deleted) clears Nuvio Clean's per-profile flags and
+  settings (keys ending `_<id>`), or a new profile got no Nuvio Clean rows.
 - Home: Nuvio Clean rows first, right after Continue watching (setting; a row
   order saved before December 2026 had them moved to the top once,
   `cleanRowsPlaced`; once the viewer arranges rows in Catalog

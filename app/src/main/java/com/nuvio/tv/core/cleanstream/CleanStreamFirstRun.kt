@@ -40,6 +40,22 @@ class CleanStreamFirstRun @Inject constructor(
         const val ADDON_ID = "community.cleanstream"
         private const val TAG = "CleanStreamFirstRun"
         private const val PREFS = "clean_stream_first_run"
+
+        /**
+         * Profile ids are reused: a profile created after one was deleted gets its id. Forget
+         * what Nuvio Clean remembered for the deleted one (collection imported, add-on added,
+         * starter add-ons asked, per-profile settings), or the new profile would get no
+         * Nuvio Clean rows and the old profile's settings.
+         */
+        fun forgetProfile(context: Context, profileId: Int) {
+            if (profileId == 1) return
+            val suffix = "_$profileId"
+            listOf(PREFS, "clean_stream_starter_addons", "clean_stream_settings").forEach { name ->
+                val p = context.applicationContext.getSharedPreferences(name, Context.MODE_PRIVATE)
+                val stale = p.all.keys.filter { it.endsWith(suffix) }
+                if (stale.isNotEmpty()) p.edit().apply { stale.forEach { remove(it) } }.apply()
+            }
+        }
         private const val KEY_ADDON_DONE = "addon_added_v1"
         private const val KEY_COLLECTION_DONE_PREFIX = "collection_imported_v1_"
         private const val KEY_FOLDERS_OFFERED_PREFIX = "collection_folders_offered_v1_"

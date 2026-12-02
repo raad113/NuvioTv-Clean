@@ -105,6 +105,8 @@ class ProfileManager @Inject constructor(
             usesPrimaryPlugins = usesPrimaryPlugins,
             avatarId = avatarId
         )
+        // NuvioTv-Clean: a reused id must start clean (Nuvio Clean rows, settings)
+        com.nuvio.tv.core.cleanstream.CleanStreamFirstRun.forgetProfile(context, nextId)
         factory.markProfileCreated(nextId)
         profileDataStore.upsertProfile(profile)
         profiles.first { entries -> entries.any { it.id == nextId } }
@@ -134,6 +136,7 @@ class ProfileManager @Inject constructor(
 
     private suspend fun removeLocalProfileData(id: Int) {
         if (id == 1) return
+        com.nuvio.tv.core.cleanstream.CleanStreamFirstRun.forgetProfile(context, id)
         credentialStores.forEach { store -> store.removeProfile(id) }
         deleteProfileDataAsync(id)
     }
