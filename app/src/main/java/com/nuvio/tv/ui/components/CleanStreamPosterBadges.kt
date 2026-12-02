@@ -195,7 +195,29 @@ private fun cleanStreamArtworkActions(item: MetaPreview, onDone: () -> Unit): Li
         }
         onDone()
     }
+    val blockedIds by com.nuvio.tv.core.cleanstream.CleanStreamEditing.blocked.collectAsState()
+    val blocked = id.substringBefore(':') in blockedIds
+    fun setBlocked(hide: Boolean) {
+        editorScope.launch {
+            val ok = com.nuvio.tv.core.cleanstream.CleanStreamEditing.setBlocked(context, id, hide)
+            android.widget.Toast.makeText(
+                context,
+                when {
+                    !ok -> t("Could not save. Check the connection and your editor key.", "تعذر الحفظ. تحقق من الاتصال ومفتاح المحرر.")
+                    hide -> t("Hidden from all Nuvio Clean rows (for everyone)", "مخفي من كل قوائم نوفيو كلين (للجميع)")
+                    else -> t("Back in the Nuvio Clean rows", "عاد إلى قوائم نوفيو كلين")
+                },
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+        onDone()
+    }
     return buildList {
+        if (blocked) {
+            add(t("Nuvio Clean: show in the rows again (for everyone)", "نوفيو كلين: إظهار في القوائم مجدداً (للجميع)") to { setBlocked(false) })
+        } else {
+            add(t("Nuvio Clean: hide from all rows (for everyone)", "نوفيو كلين: إخفاء من كل القوائم (للجميع)") to { setBlocked(true) })
+        }
         if (stillMarking) {
             add(t("Nuvio Clean: finished marking (show in rows)", "نوفيو كلين: انتهيت من التحديد (إظهار في القوائم)") to { setMarking(false) })
         } else {

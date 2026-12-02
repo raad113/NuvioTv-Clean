@@ -199,6 +199,9 @@ in `CleanStreamAiHintRules` (pure Kotlin, tested): nudity = exposed parts >= 0.5
 Hints (not already in the skip data) go to `POST /api/hints` with `source: "ai"`
 and show on the admin page as "nudity? / sex scene? / kissing? · AI". Nothing is
 skipped because of them; no picture leaves the TV. Sync report: "AI hints:" lines.
+Editors can also choose "hide from all rows (for everyone)" in the poster menu: the
+title never appears in any Nuvio Clean row, even when clean ("show in the rows
+again" undoes it; server `blockedTitles`); its scenes still play skipped.
 Every editor decision can be undone on the admin page.
 
 **Connection check.** Once a minute the app makes three tiny requests (the

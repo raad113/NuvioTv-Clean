@@ -22,6 +22,32 @@ object CleanStreamEditing {
 
     fun isStillMarking(contentId: String): Boolean = contentId.substringBefore(':') in _ids.value
 
+    private val _blocked = MutableStateFlow<Set<String>>(emptySet())
+    /** Titles an editor keeps out of every Nuvio Clean row, even when clean. */
+    val blocked: StateFlow<Set<String>> = _blocked.asStateFlow()
+
+    /** [hide] true = keep out of every row (for everyone), false = back in the rows. True when saved. */
+    suspend fun setBlocked(context: Context, contentId: String, hide: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val key = CleanStreamSettings.current.editorKey.takeIf { it.isNotBlank() } ?: return@withContext false
+        val id = contentId.substringBefore(':')
+        val ok = runCatching {
+            val connection = open(context, "/api/editor/blocked/$id", "PUT", key)
+            try {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(JSONObject().put("blocked", hide).toString().toByteArray(Charsets.UTF_8)) }
+                connection.responseCode in 200..299
+            } finally {
+                connection.disconnect()
+            }
+        }.getOrDefault(false)
+        if (ok) {
+            _blocked.value = if (hide) _blocked.value + id else _blocked.value - id
+            CleanStreamRowsRefresh.request()
+        }
+        ok
+    }
+
     /** Load the list (editors only; nothing happens without an editor key). */
     suspend fun refresh(context: Context) = withContext(Dispatchers.IO) {
         val key = CleanStreamSettings.current.editorKey.takeIf { it.isNotBlank() } ?: return@withContext
@@ -29,8 +55,11 @@ object CleanStreamEditing {
             val connection = open(context, "/api/editor/editing", "GET", key)
             try {
                 if (connection.responseCode != 200) return@runCatching null
-                val array = JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optJSONArray("ids")
-                    ?: return@runCatching null
+                val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                json.optJSONArray("blocked")?.let { b ->
+                    _blocked.value = (0 until b.length()).map { b.optString(it) }.filter { it.startsWith("tt") }.toSet()
+                }
+                val array = json.optJSONArray("ids") ?: return@runCatching null
                 (0 until array.length()).map { array.optString(it) }.filter { it.startsWith("tt") }.toSet()
             } finally {
                 connection.disconnect()
