@@ -628,6 +628,8 @@ class PlayerRuntimeController(
     internal var cleanAiLastSentAt: Long = 0L
     internal var cleanAiLastSentSignature: String? = null
     @Volatile internal var cleanAiChecks: Int = 0
+    @Volatile internal var cleanAiGrabFails: Int = 0
+    @Volatile internal var cleanAiWarned: Boolean = false
     // Until when an important Nuvio Clean message must not be replaced by a minor one
     internal var cleanImportantNoticeUntil: Long = 0L
     internal var cleanSubtitleMutes: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()

@@ -42,6 +42,9 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
         cleanAiFrames.clear()
         cleanAiLastSentSignature = null
         cleanAiChecks = 0
+        cleanAiGrabFails = 0
+        cleanAiWarned = false
+        cleanDiag("AI hints: on; checking the picture every 3 s (${if (isUsingMpvEngine()) "mpv player: the picture can't be checked" else "normal player"})")
     }
     if (!_uiState.value.isPlaying) return
     val now = SystemClock.elapsedRealtime()
@@ -51,6 +54,18 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
         launchCleanStream("cleanstream ai frame") {
             try {
                 val bitmap = grabCleanStreamFrame()
+                if (bitmap == null) {
+                    cleanAiGrabFails++
+                    // Tell the editor once when the picture can't be checked at all
+                    if (cleanAiGrabFails >= 5 && cleanAiChecks == 0 && !cleanAiWarned) {
+                        cleanAiWarned = true
+                        cleanDiag("AI hints: the picture can't be copied on this player (${cleanAiGrabFails} tries)")
+                        showCleanStreamNotice(com.nuvio.tv.core.cleanstream.CleanText.t(
+                            "AI scene check: can't see the picture with this player",
+                            "فحص المشاهد بالذكاء الاصطناعي: لا يمكن رؤية الصورة في هذا المشغل",
+                        ))
+                    }
+                }
                 if (bitmap != null) {
                     val boxes = withContext(Dispatchers.Default) { CleanStreamNudeNet.detect(context, bitmap) }
                     bitmap.recycle()
@@ -92,7 +107,17 @@ private fun PlayerRuntimeController.sendCleanStreamAiHints(key: String) {
             return@launchCleanStream
         }
         val sent = CleanStreamClient.sendHints(CleanStreamSettings.current.serverUrl, key, hints, ref, source = "ai")
-        if (sent) cleanAiLastSentSignature = signature
+        if (sent) {
+            val before = cleanAiLastSentSignature?.split(", ")?.size ?: 0
+            cleanAiLastSentSignature = signature
+            // A short note for the editor when something new was found
+            if (hints.size > before) {
+                showCleanStreamNotice(com.nuvio.tv.core.cleanstream.CleanText.t(
+                    "AI: ${hints.size} possible scene(s) sent to the admin page",
+                    "الذكاء الاصطناعي: أُرسل ${hints.size} مشهد محتمل إلى صفحة الإدارة",
+                ))
+            }
+        }
         cleanDiag("AI hints: ${if (sent) "${hints.size} sent for an editor to check" else "could not be sent"}")
     }
 }
