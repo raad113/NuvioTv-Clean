@@ -186,8 +186,9 @@ marking" in the poster menu ("still marking" hides it again;
 `CleanStreamEditing`, server `editing.js`); its marks are skipped meanwhile.
 While playing such a film, at 90 % the editor gets a card "Finished marking this
 film? ✓ Done · ✎ Still working" (Back = no answer); with no answer, 95 % counts as
-finished (`PlayerRuntimeControllerCleanStreamFinish.kt`, the owner's rule). For an
-episode the card asks "Finished marking the whole show? ✓ Done · ✎ Not yet" and
+finished (`PlayerRuntimeControllerCleanStreamFinish.kt`, the owner's rule). For a show
+the card comes only on its last episode out so far (no next episode, or it hasn't
+aired; for a minute): "Finished marking the whole show? ✓ Done · ✎ Not yet", and
 nothing happens by itself (95 % of one episode had put a half-marked show in the rows).
 **AI scene hints (editors).** Setting "Find possible scenes with AI (editors)" (off
 by default, shown only with an editor key). While playing, the frame on screen is

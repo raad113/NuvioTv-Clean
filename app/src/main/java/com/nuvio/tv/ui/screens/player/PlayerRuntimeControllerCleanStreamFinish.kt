@@ -36,12 +36,16 @@ internal fun PlayerRuntimeController.checkCleanStreamFinish(positionMs: Long) {
     val isEpisode = key.contains(':')
     when {
         !isEpisode && share >= FINISH_AT && cleanFinishDeclinedKey != key && cleanFinishDoneKey != key -> finishCleanStreamMarking(key, auto = true)
-        share >= ASK_AT && share < FINISH_AT && cleanFinishAskedKey != key -> {
+        // Episodes: asked only on the show's last episode (the owner's choice): no next
+        // episode, or the next one hasn't come out yet
+        isEpisode && !isLastCleanStreamEpisode() -> Unit
+        share >= ASK_AT && (isEpisode || share < FINISH_AT) && cleanFinishAskedKey != key -> {
             cleanFinishAskedKey = key
             _uiState.update { it.copy(cleanFinishAskShown = true, cleanFinishAskForShow = isEpisode) }
             cleanFinishAskJob?.cancel()
             cleanFinishAskJob = launchCleanStream("cleanstream finish ask") {
-                delay(ASK_SHOW_MS)
+                // The show's last episode: the only chance to answer, so it stays a minute
+                delay(if (isEpisode) 60_000L else ASK_SHOW_MS)
                 _uiState.update { it.copy(cleanFinishAskShown = false) }
             }
         }
@@ -82,4 +86,12 @@ private fun PlayerRuntimeController.finishCleanStreamMarking(key: String, auto: 
         )
         if (!ok) cleanFinishDoneKey = null
     }
+}
+
+/** True on the last episode out so far (needs the next-episode lookup to have finished). */
+private fun PlayerRuntimeController.isLastCleanStreamEpisode(): Boolean {
+    val state = _uiState.value
+    if (!state.isNextEpisodeMetadataResolved) return false
+    val next = state.nextEpisode ?: return true
+    return !next.hasAired
 }
