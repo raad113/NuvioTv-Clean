@@ -253,6 +253,10 @@ lines.
 
 ## Plans for later
 
+- Phones (the owner's choice, December 2026: option B, the TV app made phone-friendly,
+  Android only; Windows through an Android player such as BlueStacks). Step 1 done:
+  landscape on non-TV devices (`MainActivity`), PIN wheel numbers and arrows tappable.
+  Next steps wait for the owner's notes after trying it on a phone.
 - Phone app (touch) and Windows, probably based on `DavidVamaiotu/NuvioMobile-Reshaped`
   (Kotlin Multiplatform; the owner would fork it).
 - LG webOS and Samsung Tizen via `raad113/nuvio-native-legacy`.

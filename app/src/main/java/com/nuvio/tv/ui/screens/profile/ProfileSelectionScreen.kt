@@ -2418,7 +2418,13 @@ private fun ProfilePinOverlay(
             // NuvioTv-Clean: the number wheel (hidden once all four are entered)
             if (pin.length < ProfilePinLength) {
                 Spacer(modifier = Modifier.height(supportGap))
-                ProfilePinWheel(row = PinWheelRows[pickRow], rowIndex = pickRow, rowCount = PinWheelRows.size, zeroBelow = pickRow == PinWheelRows.lastIndex, compactMode = shouldUseCompactLayout)
+                ProfilePinWheel(
+                    row = PinWheelRows[pickRow], rowIndex = pickRow, rowCount = PinWheelRows.size,
+                    zeroBelow = pickRow == PinWheelRows.lastIndex, compactMode = shouldUseCompactLayout,
+                    onDigit = { enterDigit(it) },
+                    onRowUp = { if (!isWorking && pickRow > 0) pickRow -= 1 },
+                    onRowDown = { if (!isWorking && pickRow < PinWheelRows.lastIndex) pickRow += 1 },
+                )
             }
 
             Spacer(modifier = Modifier.height(supportGap))
@@ -2628,7 +2634,17 @@ private val PinWheelRows = listOf("123", "456", "789")
  * the dial show which row is showing.
  */
 @Composable
-private fun ProfilePinWheel(row: String, rowIndex: Int, rowCount: Int, zeroBelow: Boolean, compactMode: Boolean) {
+private fun ProfilePinWheel(
+    row: String,
+    rowIndex: Int,
+    rowCount: Int,
+    zeroBelow: Boolean,
+    compactMode: Boolean,
+    // NuvioTv-Clean: on touch screens (phones) the numbers and arrows can be tapped too
+    onDigit: (Char) -> Unit = {},
+    onRowUp: () -> Unit = {},
+    onRowDown: () -> Unit = {},
+) {
     // Smaller than before, so the boxes, the dial and the help text all fit on the screen
     val size = if (compactMode) 140.dp else 180.dp
     val digitSize = if (compactMode) 22.sp else 30.sp
@@ -2640,7 +2656,13 @@ private fun ProfilePinWheel(row: String, rowIndex: Int, rowCount: Int, zeroBelow
 
     @Composable
     fun Digit(text: String, modifier: Modifier = Modifier) {
-        Text(text = text, color = ink, fontSize = digitSize, fontWeight = FontWeight.SemiBold, modifier = modifier)
+        Text(
+            text = text, color = ink, fontSize = digitSize, fontWeight = FontWeight.SemiBold,
+            modifier = modifier
+                .clip(CircleShape)
+                .pointerInput(text) { detectTapGestures { onDigit(text.first()) } } // taps only: never takes the remote's focus
+                .padding(6.dp)
+        )
     }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2660,7 +2682,9 @@ private fun ProfilePinWheel(row: String, rowIndex: Int, rowCount: Int, zeroBelow
             if (rowIndex > 0) {
                 Text(
                     text = "▲", color = inkSoft, fontSize = arrowSize,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = size * 0.07f)
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = size * 0.04f)
+                        .pointerInput(Unit) { detectTapGestures { onRowUp() } }
+                        .padding(8.dp)
                 )
             }
             // ◄ and ►: the row's left and right numbers
@@ -2683,7 +2707,9 @@ private fun ProfilePinWheel(row: String, rowIndex: Int, rowCount: Int, zeroBelow
             } else {
                 Text(
                     text = "▼", color = inkSoft, fontSize = arrowSize,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = size * 0.07f)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = size * 0.04f)
+                        .pointerInput(Unit) { detectTapGestures { onRowDown() } }
+                        .padding(8.dp)
                 )
             }
         }
