@@ -3,6 +3,7 @@ package com.nuvio.tv.core.cleanstream
 import android.content.Context
 import com.nuvio.tv.data.remote.supabase.AvatarCatalogItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -29,12 +30,32 @@ object CleanStreamAvatars {
 
     @Volatile private var cached: List<AvatarCatalogItem>? = null
 
-    /** The pictures (from memory, the server, or the copy kept on this TV). */
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * The pictures: from memory, else the copy kept on this TV (refreshed in the
+     * background, so the picker never waits for the server), else the server.
+     */
     suspend fun catalog(context: Context): List<AvatarCatalogItem> = withContext(Dispatchers.IO) {
         cached?.let { return@withContext it }
         val server = CleanStreamSettings.config(context).value.serverUrl.trimEnd('/')
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val fresh = runCatching {
+        prefs.getString(KEY_JSON, null)?.let { saved ->
+            val list = parse(saved, server)
+            if (list.isNotEmpty()) {
+                cached = list
+                scope.launch { runCatching { download(server)?.let { fresh -> prefs.edit().putString(KEY_JSON, fresh).apply(); cached = parse(fresh, server).ifEmpty { list } } } }
+                return@withContext list
+            }
+        }
+        val fresh = download(server)
+        if (fresh != null) prefs.edit().putString(KEY_JSON, fresh).apply()
+        val list = fresh?.let { parse(it, server) }.orEmpty()
+        if (list.isNotEmpty()) cached = list
+        list
+    }
+
+    private fun download(server: String): String? = runCatching {
             val connection = URL("$server/api/avatars").openConnection() as HttpURLConnection
             try {
                 connection.connectTimeout = 6_000
@@ -45,13 +66,7 @@ object CleanStreamAvatars {
             } finally {
                 connection.disconnect()
             }
-        }.getOrNull()
-        if (fresh != null) prefs.edit().putString(KEY_JSON, fresh).apply()
-        val json = fresh ?: prefs.getString(KEY_JSON, null) ?: return@withContext emptyList()
-        val list = parse(json, server)
-        if (fresh != null && list.isNotEmpty()) cached = list
-        list
-    }
+    }.getOrNull()
 
     private fun parse(json: String, server: String): List<AvatarCatalogItem> = runCatching {
         val array = JSONObject(json).optJSONArray("avatars") ?: return@runCatching emptyList()

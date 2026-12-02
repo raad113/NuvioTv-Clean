@@ -149,6 +149,25 @@ scenes. One with two scenes close together is best.
    sync report**. Check that it arrives on the admin page and has a "Skips:"
    line.
 
+## 9. Added in December 2026
+
+1. **Welcome after the PIN:** enter a correct PIN. Teal curtains close, open on
+   the profile picture and "Welcome, name" between blinking lights, then Home
+   opens. The remote does nothing while it plays.
+2. **New profile:** create one. It asks "Who is this profile for?" (Children &
+   family / Adults). The picture picker starts with Cute animals, Characters,
+   Cinema and Fun. After about 10 seconds the new profile has the CleanStream
+   folders and rows, even if a profile was deleted before.
+3. **Children's rows:** on a children's profile, Titanic, The Terminator and Get
+   Out appear in the CleanStream rows; 365 Days does not.
+4. **Folder pictures:** Directors show faces; Franchises and Family & Animation
+   show film posters; Streaming shows the services' logos.
+5. **Editors only:** mark a scene in a new film. The film leaves the rows. At
+   90 % of the film a card asks "Finished marking this film?"; Done brings it
+   back to the rows (also by itself at 95 % with no answer).
+6. **Muting with an Arabic subtitle:** play a film with English swearing and an
+   Arabic subtitle. The English swear words are muted.
+
 ## When everything passes
 
 Run the "Promote to stable" workflow on GitHub with the build number of this
