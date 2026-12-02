@@ -1757,6 +1757,7 @@ fun PlayerScreen(
         } else if (uiState.cleanFinishAskShown) {
             // Editors, at 90 % of a film still being marked: "Finished marking? Done / Still working"
             CleanStreamFinishPanel(
+                forShow = uiState.cleanFinishAskForShow,
                 onAnswer = { done ->
                     viewModel.onCleanStreamFinish(done)
                     runCatching { containerFocusRequester.requestFocus() }

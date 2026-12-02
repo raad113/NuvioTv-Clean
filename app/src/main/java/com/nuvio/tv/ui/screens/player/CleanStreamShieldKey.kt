@@ -269,6 +269,8 @@ internal fun CleanStreamFinishPanel(
     /** true = done, false = still working, null = closed with Back (no answer). */
     onAnswer: (done: Boolean?) -> Unit,
     modifier: Modifier = Modifier,
+    /** Playing an episode: the question is about the whole show. */
+    forShow: Boolean = false,
 ) {
     val firstFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -285,7 +287,8 @@ internal fun CleanStreamFinishPanel(
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Text(
-            text = CleanText.t("Finished marking this film?", "هل انتهيت من تحديد هذا الفيلم؟"),
+            text = if (forShow) CleanText.t("Finished marking the whole show?", "هل انتهيت من تحديد المسلسل كله؟")
+            else CleanText.t("Finished marking this film?", "هل انتهيت من تحديد هذا الفيلم؟"),
             color = Color.White.copy(alpha = 0.9f),
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
@@ -301,7 +304,7 @@ internal fun CleanStreamFinishPanel(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             GlassButton(CleanText.t("✓ Done", "✓ تم"), { onAnswer(true) }, Modifier.focusRequester(firstFocus))
-            GlassButton(CleanText.t("✎ Still working", "✎ ما زلت أعمل"), { onAnswer(false) })
+            GlassButton(if (forShow) CleanText.t("✎ Not yet", "✎ ليس بعد") else CleanText.t("✎ Still working", "✎ ما زلت أعمل"), { onAnswer(false) })
         }
     }
 }

@@ -31,11 +31,14 @@ internal fun PlayerRuntimeController.checkCleanStreamFinish(positionMs: Long) {
     if (!CleanStreamEditing.isStillMarking(key)) return
     val duration = currentPlaybackDurationMs().takeIf { it > 60_000L } ?: return
     val share = positionMs.toDouble() / duration
+    // An episode is part of a show: the show is finished only when the editor says so
+    // (finishing one episode by itself would put the whole show in the rows)
+    val isEpisode = key.contains(':')
     when {
-        share >= FINISH_AT && cleanFinishDeclinedKey != key && cleanFinishDoneKey != key -> finishCleanStreamMarking(key, auto = true)
+        !isEpisode && share >= FINISH_AT && cleanFinishDeclinedKey != key && cleanFinishDoneKey != key -> finishCleanStreamMarking(key, auto = true)
         share >= ASK_AT && share < FINISH_AT && cleanFinishAskedKey != key -> {
             cleanFinishAskedKey = key
-            _uiState.update { it.copy(cleanFinishAskShown = true) }
+            _uiState.update { it.copy(cleanFinishAskShown = true, cleanFinishAskForShow = isEpisode) }
             cleanFinishAskJob?.cancel()
             cleanFinishAskJob = launchCleanStream("cleanstream finish ask") {
                 delay(ASK_SHOW_MS)
@@ -73,6 +76,7 @@ private fun PlayerRuntimeController.finishCleanStreamMarking(key: String, auto: 
             text = when {
                 !ok -> CleanText.t("Could not save. Check the connection and your editor key.", "تعذر الحفظ. تحقق من الاتصال ومفتاح المحرر.")
                 auto -> CleanText.t("Marking finished: this film now appears in the Nuvio Clean rows", "انتهى التحديد: يظهر هذا الفيلم الآن في قوائم نوفيو كلين")
+                key.contains(':') -> CleanText.t("Finished: this show now appears in the Nuvio Clean rows", "تم: يظهر هذا المسلسل الآن في قوائم نوفيو كلين")
                 else -> CleanText.t("Finished: this film now appears in the Nuvio Clean rows", "تم: يظهر هذا الفيلم الآن في قوائم نوفيو كلين")
             },
         )
