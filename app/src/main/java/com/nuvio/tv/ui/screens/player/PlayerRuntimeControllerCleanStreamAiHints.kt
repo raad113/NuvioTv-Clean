@@ -141,7 +141,11 @@ private const val AI_CARD_QUIET_MS = 30_000L
  * first saw it and the editor presses OK at the end (the kind is chosen already).
  */
 private fun PlayerRuntimeController.maybeShowCleanStreamAiCard(positionMs: Long) {
-    if (_uiState.value.cleanAiCardKind != null || cleanMarkStartMs != null) return
+    val ui = _uiState.value
+    if (ui.cleanAiCardKind != null || cleanMarkStartMs != null) return
+    // Never over another card: the scene card, the marking list, the finish or resume card
+    if ((ui.cleanReview != null && ui.cleanReview.hidden != true) || ui.cleanShareEndsAt != null ||
+        ui.cleanFinishAskShown || ui.cleanResumeOfferShown) return
     if (positionMs < cleanAiCardQuietUntilMs) return
     val recent = synchronized(cleanAiFrames) {
         cleanAiFrames.filter { it.positionMs in (positionMs - 9_000L)..positionMs }.sortedBy { it.positionMs }.takeLast(3)

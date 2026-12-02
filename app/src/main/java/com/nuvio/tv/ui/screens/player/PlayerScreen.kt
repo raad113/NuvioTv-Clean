@@ -1740,9 +1740,17 @@ fun PlayerScreen(
             cleanPanelWasShown = cleanPanelShown
         }
         // Small, in the bottom-right corner, clear of the subtitles in the middle
+        // ...and above the next-episode card or the player controls when they show, so
+        // nothing overlaps (postPlayClearancePx: from the screen's bottom to above that card)
+        val postPlayShown = uiState.postPlayMode != null && postPlayClearancePx > 0f
+        val cleanCardBottom = when {
+            postPlayShown -> with(LocalDensity.current) { postPlayClearancePx.toDp() } + 8.dp
+            uiState.showControls -> 130.dp
+            else -> 40.dp
+        }
         val cleanCardPlace = Modifier
             .align(Alignment.BottomEnd)
-            .padding(end = 32.dp, bottom = 40.dp)
+            .padding(end = 32.dp, bottom = cleanCardBottom)
             .zIndex(6f)
             .onFocusChanged { cleanCardHasFocus = it.hasFocus }
         if (uiState.cleanShareEndsAt != null) {
@@ -1751,16 +1759,6 @@ fun PlayerScreen(
                 endsAt = uiState.cleanShareEndsAt,
                 onChoose = { kind ->
                     viewModel.onCleanStreamMarkKind(kind)
-                    runCatching { containerFocusRequester.requestFocus() }
-                },
-                modifier = cleanCardPlace,
-            )
-        } else if (uiState.cleanAiCardKind != null) {
-            // Editors: the AI saw a possible scene ("✂ Mark it · ✗ Not a scene · ✕")
-            CleanStreamAiCardPanel(
-                kind = uiState.cleanAiCardKind,
-                onAnswer = { answer ->
-                    viewModel.onCleanStreamAiCard(answer)
                     runCatching { containerFocusRequester.requestFocus() }
                 },
                 modifier = cleanCardPlace,
@@ -1781,6 +1779,17 @@ fun PlayerScreen(
                 positionMs = uiState.cleanResumeOffer,
                 onAnswer = { startOver ->
                     viewModel.onCleanStreamStartOver(startOver)
+                    runCatching { containerFocusRequester.requestFocus() }
+                },
+                modifier = cleanCardPlace,
+            )
+        } else if (uiState.cleanAiCardKind != null && (uiState.cleanReview == null || uiState.cleanReview?.hidden == true)) {
+            // Editors: the AI saw a possible scene ("✂ Mark it · ✗ Not a scene · ✕");
+            // the scene card and the other cards come first
+            CleanStreamAiCardPanel(
+                kind = uiState.cleanAiCardKind,
+                onAnswer = { answer ->
+                    viewModel.onCleanStreamAiCard(answer)
                     runCatching { containerFocusRequester.requestFocus() }
                 },
                 modifier = cleanCardPlace,
