@@ -187,6 +187,15 @@ marking" in the poster menu ("still marking" hides it again;
 While playing such a film, at 90 % the editor gets a card "Finished marking this
 film? ✓ Done · ✎ Still working" (Back = no answer); with no answer, 95 % counts as
 finished (`PlayerRuntimeControllerCleanStreamFinish.kt`, the owner's rule).
+**AI scene hints (editors).** Setting "Find possible scenes with AI (editors)" (off
+by default, shown only with an editor key). While playing, the frame on screen is
+copied every 3 s (`PixelCopy`, ExoPlayer only, not mpv) and checked on the TV with
+NudeNet 320n (`assets/nudenet`, AGPL-3.0, ONNX Runtime; `CleanStreamNudeNet`). Rules
+in `CleanStreamAiHintRules` (pure Kotlin, tested): nudity = exposed parts >= 0.5 on
+2 of 3 frames; sex = nudity with 2 faces; kissing = 2 big faces touching on 2 frames.
+Hints (not already in the skip data) go to `POST /api/hints` with `source: "ai"`
+and show on the admin page as "nudity? / sex scene? / kissing? · AI". Nothing is
+skipped because of them; no picture leaves the TV. Sync report: "AI hints:" lines.
 Every editor decision can be undone on the admin page.
 
 **Connection check.** Once a minute the app makes three tiny requests (the

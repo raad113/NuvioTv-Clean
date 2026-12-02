@@ -168,6 +168,12 @@ scenes. One with two scenes close together is best.
 6. **Muting with an Arabic subtitle:** play a film with English swearing and an
    Arabic subtitle. The English swear words are muted.
 
+7. **AI scene hints (editors only):** in Settings > Nuvio Clean turn on "Find
+   possible scenes with AI (editors)". Play a part of a film with a known kissing
+   or nudity scene that isn't marked yet, for a few minutes. Within about a minute
+   the admin page (Find a film) lists it under "Possible scenes to check" with
+   "AI". The sync report has "AI hints:" lines.
+
 ## When everything passes
 
 Run the "Promote to stable" workflow on GitHub with the build number of this
