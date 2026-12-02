@@ -19,7 +19,9 @@ and kissing as well").
 - No pictures leave the TV: only times and kinds are sent.
 
 ## Approach (chosen)
-- Detector: **NudeNet 320n** (MIT, 12 MB ONNX, from the `nudenet` 3.4.2 wheel),
+- Detector: **NudeNet 320n** (AGPL-3.0, 12 MB ONNX, from the `nudenet` 3.4.2 wheel;
+  its package metadata says MIT, but its licence files are AGPL-3.0, which GPL-3.0
+  section 13 allows combining with; the AGPL text ships with the model),
   run with **ONNX Runtime for Android**. It finds exposed and covered body parts
   and male/female **faces**.
 - Frames: the frame on screen, copied with Android's `PixelCopy` from the video

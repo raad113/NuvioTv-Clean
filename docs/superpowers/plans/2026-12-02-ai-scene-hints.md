@@ -6,7 +6,7 @@
 
 **Architecture:** Pure-Kotlin rules (`CleanStreamAiHintRules`) turn per-frame detections into merged hints; an Android part grabs frames with `PixelCopy` and runs NudeNet 320n through ONNX Runtime; the player sends results through the existing `POST /api/hints/:imdbId` with `source: "ai"`, which the server stores beside (not over) subtitle hints.
 
-**Tech Stack:** Kotlin, ONNX Runtime Android (`com.microsoft.onnxruntime:onnxruntime-android:1.17.3`), NudeNet 320n ONNX (MIT, from the `nudenet` 3.4.2 wheel), Node/Express server.
+**Tech Stack:** Kotlin, ONNX Runtime Android (`com.microsoft.onnxruntime:onnxruntime-android:1.17.3`), NudeNet 320n ONNX (AGPL-3.0, from the `nudenet` 3.4.2 wheel), Node/Express server.
 
 **Spec:** `docs/superpowers/specs/2026-12-02-ai-scene-hints-design.md`
 
@@ -70,7 +70,7 @@
 ### Task 3: NudeNet on the TV
 
 **Files:**
-- Create: `app/src/main/assets/nudenet/320n.onnx` (from the wheel, unchanged) and `app/src/main/assets/nudenet/LICENSE` (NudeNet MIT text)
+- Create: `app/src/main/assets/nudenet/320n.onnx` (from the wheel, unchanged) and `app/src/main/assets/nudenet/LICENSE` (NudeNet's AGPL-3.0 text)
 - Create: `app/src/main/java/com/nuvio/tv/core/cleanstream/CleanStreamNudeNet.kt`
 - Modify: `app/build.gradle.kts` (dependency `com.microsoft.onnxruntime:onnxruntime-android:1.17.3`; `androidResources { noCompress += "onnx" }`)
 

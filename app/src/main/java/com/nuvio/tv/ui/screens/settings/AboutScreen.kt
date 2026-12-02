@@ -134,6 +134,7 @@ fun AboutSettingsContent(
                             // NuvioTv-Clean: keep the original authors' credit (GPL v3)
                             Text(
                                 text = "Based on Nuvio by Tapframe and friends\nNuvio Clean uses Trakt but is not endorsed or certified by Trakt\n" +
+                                    "Editors' AI scene hints use NudeNet (AGPL-3.0)\n" +
                                     // NuvioTv-Clean: how the app is meant to be used (the owner's request)
                                     com.nuvio.tv.core.cleanstream.CleanText.t(
                                         "Nuvio Clean filters films you are allowed to watch. It does not provide any films or streams: use only legal sources.",

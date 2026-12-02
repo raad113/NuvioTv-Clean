@@ -1,0 +1,131 @@
+package com.nuvio.tv.core.cleanstream
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import android.content.Context
+import android.graphics.Bitmap
+import android.util.Log
+import java.nio.FloatBuffer
+
+/**
+ * NuvioTv-Clean: NudeNet 320n (assets/nudenet/320n.onnx, AGPL-3.0, licence beside it)
+ * run with ONNX Runtime, for the editors' AI scene hints. It finds exposed and covered
+ * body parts and faces in one frame. Preprocessing and decoding follow NudeNet 3.4.2's
+ * own nudenet.py: the frame is padded at the right/bottom to a square, scaled to
+ * 320 x 320, RGB, /255, NCHW; the output [1, 22, 2100] holds per anchor 4 box values
+ * (centre x, centre y, w, h in model pixels) and 18 class scores.
+ */
+object CleanStreamNudeNet {
+    private const val TAG = "CleanStreamNudeNet"
+    private const val SIZE = 320
+    private const val MIN_SCORE = 0.25f
+    private const val NMS_IOU = 0.45f
+
+    /** NudeNet's label order (nudenet.py). */
+    private val LABELS = listOf(
+        "FEMALE_GENITALIA_COVERED", "FACE_FEMALE", "BUTTOCKS_EXPOSED", "FEMALE_BREAST_EXPOSED",
+        "FEMALE_GENITALIA_EXPOSED", "MALE_BREAST_EXPOSED", "ANUS_EXPOSED", "FEET_EXPOSED",
+        "BELLY_COVERED", "FEET_COVERED", "ARMPITS_COVERED", "ARMPITS_EXPOSED", "FACE_MALE",
+        "BELLY_EXPOSED", "MALE_GENITALIA_EXPOSED", "ANUS_COVERED", "FEMALE_BREAST_COVERED",
+        "BUTTOCKS_COVERED",
+    )
+
+    @Volatile private var session: OrtSession? = null
+    @Volatile private var failed = false
+
+    private fun session(context: Context): OrtSession? {
+        if (failed) return null
+        session?.let { return it }
+        return synchronized(this) {
+            session ?: runCatching {
+                val bytes = context.applicationContext.assets.open("nudenet/320n.onnx").use { it.readBytes() }
+                OrtEnvironment.getEnvironment().createSession(bytes, OrtSession.SessionOptions())
+            }.onFailure {
+                failed = true
+                Log.w(TAG, "NudeNet could not be loaded: ${it.message}")
+            }.getOrNull().also { session = it }
+        }
+    }
+
+    /** What NudeNet sees in [bitmap], boxes as fractions of the frame; null when it can't run. */
+    fun detect(context: Context, bitmap: Bitmap): List<AiBox>? {
+        val session = session(context) ?: return null
+        return runCatching {
+            val w = bitmap.width
+            val h = bitmap.height
+            val side = maxOf(w, h)
+            // Pad right/bottom to a square, then scale to 320 x 320 (as nudenet.py)
+            val square = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(square).apply {
+                drawColor(android.graphics.Color.BLACK)
+                drawBitmap(bitmap, 0f, 0f, null)
+            }
+            val scaled = Bitmap.createScaledBitmap(square, SIZE, SIZE, true)
+            if (scaled !== square) square.recycle()
+            val pixels = IntArray(SIZE * SIZE)
+            scaled.getPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
+            scaled.recycle()
+            val plane = SIZE * SIZE
+            val input = FloatBuffer.allocate(3 * plane)
+            for (i in 0 until plane) {
+                val p = pixels[i]
+                input.put(i, ((p shr 16) and 0xFF) / 255f)
+                input.put(plane + i, ((p shr 8) and 0xFF) / 255f)
+                input.put(2 * plane + i, (p and 0xFF) / 255f)
+            }
+            val env = OrtEnvironment.getEnvironment()
+            val inputName = session.inputNames.first()
+            OnnxTensor.createTensor(env, input, longArrayOf(1, 3, SIZE.toLong(), SIZE.toLong())).use { tensor ->
+                session.run(mapOf(inputName to tensor)).use { result ->
+                    @Suppress("UNCHECKED_CAST")
+                    val out = (result[0].value as Array<Array<FloatArray>>)[0] // [22][anchors]
+                    decode(out, side, w, h)
+                }
+            }
+        }.onFailure {
+            Log.w(TAG, "NudeNet failed on a frame: ${it.message}")
+        }.getOrNull()
+    }
+
+    private class Raw(val label: Int, val score: Float, val x: Float, val y: Float, val w: Float, val h: Float)
+
+    private fun decode(out: Array<FloatArray>, side: Int, frameW: Int, frameH: Int): List<AiBox> {
+        val anchors = out[0].size
+        val raws = ArrayList<Raw>()
+        for (a in 0 until anchors) {
+            var best = -1
+            var bestScore = 0f
+            for (c in LABELS.indices) {
+                val s = out[4 + c][a]
+                if (s > bestScore) { bestScore = s; best = c }
+            }
+            if (best < 0 || bestScore < MIN_SCORE) continue
+            // Model pixels -> padded-square pixels -> frame fractions
+            val scale = side.toFloat() / SIZE
+            val bw = out[2][a] * scale
+            val bh = out[3][a] * scale
+            val bx = (out[0][a] * scale - bw / 2).coerceIn(0f, frameW.toFloat())
+            val by = (out[1][a] * scale - bh / 2).coerceIn(0f, frameH.toFloat())
+            raws += Raw(best, bestScore, bx, by, minOf(bw, frameW - bx), minOf(bh, frameH - by))
+        }
+        // Non-maximum suppression, per label
+        val kept = ArrayList<Raw>()
+        for (r in raws.sortedByDescending { it.score }) {
+            if (kept.none { it.label == r.label && iou(it, r) > NMS_IOU }) kept += r
+        }
+        return kept.map {
+            AiBox(LABELS[it.label], it.score, it.x / frameW, it.y / frameH, it.w / frameW, it.h / frameH)
+        }
+    }
+
+    private fun iou(a: Raw, b: Raw): Float {
+        val x1 = maxOf(a.x, b.x)
+        val y1 = maxOf(a.y, b.y)
+        val x2 = minOf(a.x + a.w, b.x + b.w)
+        val y2 = minOf(a.y + a.h, b.y + b.h)
+        val inter = maxOf(0f, x2 - x1) * maxOf(0f, y2 - y1)
+        val union = a.w * a.h + b.w * b.h - inter
+        return if (union <= 0f) 0f else inter / union
+    }
+}

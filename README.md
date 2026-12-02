@@ -92,7 +92,7 @@ The server owner can give trusted people an **editor key** (Settings > Nuvio Cle
 
 ## Credits and legal
 
-Built on [NuvioTV Reshaped](https://github.com/DavidVamaiotu/NuvioTV-Reshaped) and [NuvioTV](https://github.com/tapframe/NuvioTV), and includes all their features. Unofficial and not supported by the Nuvio or Reshaped teams. Licensed under [GPL v3](./LICENSE). Uses the TMDB API but is not endorsed or certified by TMDB. Nuvio Clean uses Trakt but is not endorsed or certified by Trakt. See the [privacy policy](./PRIVACY.md).
+Built on [NuvioTV Reshaped](https://github.com/DavidVamaiotu/NuvioTV-Reshaped) and [NuvioTV](https://github.com/tapframe/NuvioTV), and includes all their features. Unofficial and not supported by the Nuvio or Reshaped teams. Licensed under [GPL v3](./LICENSE). Uses the TMDB API but is not endorsed or certified by TMDB. The editors' AI scene hints use [NudeNet](https://github.com/notAI-tech/NudeNet) (AGPL-3.0; its licence ships with the model in `app/src/main/assets/nudenet/`). Profile pictures are Microsoft's Fluent Emoji (MIT). Nuvio Clean uses Trakt but is not endorsed or certified by Trakt. See the [privacy policy](./PRIVACY.md).
 
 The app plays media only from add-ons or sources you choose, and hosts nothing. Use it only for content you are allowed to watch. Build details are in [NUVIOTV_CLEAN.md](./NUVIOTV_CLEAN.md).
 
