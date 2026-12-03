@@ -1,5 +1,5 @@
 """
-Original "Shimmer" welcome sound for Nuvio Clean (5.0 s), made by code.
+Original "Shimmer" welcome sound for Nuvio Clean (7.0 s), made by code.
 The owner liked the feel of a stock logo-reveal video (shimmer, whoosh, soft hit) but
 its sound is not ours to use, so this one is new. Timed to the curtain welcome
 (ProfileWelcomeOverlay):
@@ -8,7 +8,8 @@ its sound is not ours to use, so this one is new. Timed to the curtain welcome
   0.60-1.70 s  they open; picture and name fly in -> shimmer swelling, rising whoosh
   1.70 s       the pieces snap into place         -> soft low hit + glassy ding
   2.00-3.10 s  the lines fade in, light flare     -> warm chord, sparkle on the flare
-  4.10-4.80 s  the sign zooms, the pelmet lifts   -> gentle whoosh out
+  3.10-6.10 s  the sign stays to be read          -> the chord rings on softly
+  6.10-6.80 s  the sign zooms, the pelmet lifts   -> gentle whoosh out
 
 Usage: python3 -I make_logo_welcome_sound.py <output folder>
 """
@@ -21,7 +22,7 @@ import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
 
 SR = 44100
-LENGTH = 5.0
+LENGTH = 7.0
 rng = np.random.default_rng(5)
 T = np.arange(int(SR * LENGTH)) / SR
 
@@ -110,7 +111,7 @@ def make():
     s += 0.15 * bell(1318.5, 1.7, 1.4)
 
     # 4. Warm chord under the name (A, C#, E, A)
-    s += 0.30 * pad((220.0, 277.2, 329.6, 440.0), 1.75, 4.85)
+    s += 0.30 * pad((220.0, 277.2, 329.6, 440.0), 1.75, 6.85)
 
     # 5. Sparkle as the light flare sweeps (2.30-3.10 s): quick high bell notes going up
     for k, note in enumerate((1760.0, 2217.5, 2637.0, 3520.0)):
@@ -118,7 +119,7 @@ def make():
     s += 0.08 * swept_noise(2.3, 3.15, 4000, 12000, lambda x: np.sin(np.pi * x))
 
     # 6. Gentle whoosh out as Home appears
-    s += 0.18 * swept_noise(4.05, 4.9, 5000, 900, lambda x: np.sin(np.pi * x) ** 1.5)
+    s += 0.18 * swept_noise(6.05, 6.9, 5000, 900, lambda x: np.sin(np.pi * x) ** 1.5)
 
     # A soft room
     n = int(SR * 1.2)

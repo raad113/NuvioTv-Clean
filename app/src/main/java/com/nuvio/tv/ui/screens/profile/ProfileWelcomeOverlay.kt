@@ -123,7 +123,7 @@ internal fun ProfileWelcomeOverlay(
         }
         delay(150)
         // ...and sweep open while the picture and the name fly in from the sides
-        // (a little longer, the owner's request: about 5 s in all)
+        // (longer at the owner's request: about 7 s in all, so the sign can be read)
         launch { curtainClose.animateTo(0f, tween(1500, easing = CurtainEasing)) }
         coroutineScope {
             launch { signRise.snapTo(0f); signAlpha.animateTo(1f, tween(450)) }
@@ -135,8 +135,8 @@ internal fun ProfileWelcomeOverlay(
             launch { delay(300); tagline.animateTo(1f, tween(400)) }
             launch { delay(600); flare.animateTo(1f, tween(800, easing = LinearEasing)) }
         }
-        // Time to read the sign before Home opens (4.1 s)
-        delay(1_000)
+        // Time to read the sign before Home opens (6.1 s)
+        delay(3_000)
         // Home starts loading while the sign zooms in and the pelmet lifts
         onEnter()
         coroutineScope {
