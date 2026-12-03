@@ -53,6 +53,12 @@ private fun PlayerRuntimeController.showAutoSyncToast(
     duration: Int = Toast.LENGTH_SHORT,
 ) {
     showAutoSyncMessage(context, kind, message, duration)
+    // NuvioTv-Clean: remember a subtitle that synced; try the next best one after a failure
+    when (kind) {
+        AutoSyncBubbleKind.Success -> onCleanStreamSubtitleSynced()
+        AutoSyncBubbleKind.Failure -> onCleanStreamSubtitleSyncFailed()
+        else -> Unit
+    }
 }
 /**
  * Clears the subtitle delay once AutoSync has retimed the subtitle, like Nuvio's

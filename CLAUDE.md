@@ -240,7 +240,11 @@ screen texts.
 Clean texts. An "Arabic" subtitle that isn't Arabic script (built-in tracks
 only) switches once to an Arabic add-on subtitle. Among subtitles in the
 preferred language, the one whose name best matches the video's release
-(2160p/4K, Remux, DV, group...) is picked. Subtitle AutoSync is on by default.
+(2160p/4K, Remux, DV, group...) is picked; the subtitle menu lists them best match
+first (`rankedByRelease`). When AutoSync can't match a subtitle, the next best in
+the same language is tried (up to 2 more per video), and one that synced is
+remembered for that film and file and chosen first next time
+(`PlayerRuntimeControllerSubtitleBestMatch.kt`). Subtitle AutoSync is on by default.
 
 ## Timing: how scenes are placed on the viewer's copy
 

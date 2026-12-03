@@ -2220,7 +2220,8 @@ fun PlayerScreen(
             } else {
                 uiState.serverSubtitleTracks.firstOrNull { it.isSelected }?.index ?: -1
             },
-            addonSubtitles = uiState.addonSubtitles,
+            // NuvioTv-Clean: best match for this video first
+            addonSubtitles = remember(uiState.addonSubtitles, uiState.currentStreamUrl) { viewModel.rankSubtitles(uiState.addonSubtitles) },
             selectedAddonSubtitle = uiState.selectedAddonSubtitle,
             subtitleStyle = uiState.editableSubtitleStyle,
             isEditingHdrStyle = uiState.isEditingHdrSubtitleStyle,

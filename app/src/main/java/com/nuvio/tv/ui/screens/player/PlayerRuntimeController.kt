@@ -629,6 +629,9 @@ class PlayerRuntimeController(
     internal var cleanAiLastSentSignature: String? = null
     @Volatile internal var cleanAiChecks: Int = 0
     @Volatile internal var cleanAiGrabFails: Int = 0
+    // Subtitles tried after AutoSync failures for this video (PlayerRuntimeControllerSubtitleBestMatch.kt)
+    internal var cleanSubTriesStream: String? = null
+    internal val cleanSubTried: MutableSet<String> = mutableSetOf()
     // The editor's AI card (PlayerRuntimeControllerCleanStreamAiHints.kt)
     internal var cleanMarkDefaultKind: CleanStreamMarkKind = CleanStreamMarkKind.KISSING
     internal var cleanAiCardJob: kotlinx.coroutines.Job? = null

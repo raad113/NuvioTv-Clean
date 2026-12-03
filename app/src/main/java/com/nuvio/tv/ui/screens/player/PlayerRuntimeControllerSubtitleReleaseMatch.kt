@@ -43,15 +43,24 @@ private fun releaseWords(text: String?): Set<String> {
  */
 internal fun PlayerRuntimeController.releaseMatchedSubtitle(candidates: List<Subtitle>): Subtitle? {
     if (candidates.size <= 1) return candidates.firstOrNull()
+    // The subtitle that synced well for this film and file last time comes first
+    rememberedGoodSubtitle(candidates)?.let { return it }
+    return rankedByRelease(candidates).first()
+}
+
+/**
+ * [candidates] best match first (the owner's request): the subtitle made for the same
+ * release as the video, then the next closest, and so on; on a tie the add-ons' order
+ * is kept. The subtitle menu shows them in this order, and AutoSync tries the next one
+ * when a subtitle can't be matched.
+ */
+internal fun PlayerRuntimeController.rankedByRelease(candidates: List<Subtitle>): List<Subtitle> {
+    if (candidates.size <= 1) return candidates
     val video = releaseWords(currentFilename) + releaseWords(currentStreamDescription) +
         releaseWords(streamFilenameFromUrl(currentStreamUrl))
-    if (video.isEmpty()) return candidates.first()
-    var best = candidates.first()
-    var bestScore = -1
-    for (subtitle in candidates) {
-        val score = (releaseWords(subtitle.id) + releaseWords(runCatching { java.net.URLDecoder.decode(subtitle.url.substringAfterLast('/'), "UTF-8") }.getOrNull()))
+    if (video.isEmpty()) return candidates
+    return candidates.sortedByDescending { subtitle ->
+        (releaseWords(subtitle.id) + releaseWords(runCatching { java.net.URLDecoder.decode(subtitle.url.substringAfterLast('/'), "UTF-8") }.getOrNull()))
             .count { it in video }
-        if (score > bestScore) { best = subtitle; bestScore = score }
     }
-    return best
 }
