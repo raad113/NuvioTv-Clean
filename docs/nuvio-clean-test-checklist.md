@@ -151,11 +151,13 @@ scenes. One with two scenes close together is best.
 
 ## 9. Added in December 2026
 
-1. **Welcome after the PIN:** enter a correct PIN. Teal curtains close, open on
-   the profile picture and "Welcome, name" between blinking lights, then Home
-   opens. The remote does nothing while it plays.
-2. **New profile:** create one. It asks "Who is this profile for?" (Children &
-   family / Adults). The picture picker starts with Cute animals, Characters,
+1. **Welcome after the PIN:** enter a correct PIN. On a soft white screen the
+   profile picture and "Welcome, name" fly in spinning, snap together with a
+   soft hit, "Nuvio Clean" appears, a light sweeps across, then Home opens. The
+   shimmer sound plays (Settings > Nuvio Clean > Welcome sound: Shimmer, Chime,
+   Off; pressing the row plays the sound). The remote does nothing while it plays.
+2. **New profile:** create one. It asks "Who is this profile for?" (Family /
+   Adults). The picture picker starts with Cute animals, Characters,
    Cinema and Fun. After about 10 seconds the new profile has the CleanStream
    folders and rows, even if a profile was deleted before.
 3. **Children's rows:** on a children's profile, Titanic, The Terminator and Get

@@ -132,7 +132,7 @@ fun CleanStreamSettingsContent(
                         SettingsActionRow(
                             title = com.nuvio.tv.core.cleanstream.CleanText.t("Welcome sound", "صوت الترحيب"),
                             subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
-                                "Plays with the curtain animation after a correct PIN. Press to change it (you hear it straight away)",
+                                "Plays with the welcome animation after a correct PIN. Press to change it (you hear it straight away)",
                                 "يُعزف مع حركة الستارة بعد إدخال رمز صحيح. اضغط لتغييره (تسمعه مباشرة)",
                             ),
                             value = sound.label(config.welcomeSoundStyle),

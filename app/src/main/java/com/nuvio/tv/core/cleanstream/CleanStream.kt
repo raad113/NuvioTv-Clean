@@ -79,10 +79,10 @@ data class CleanStreamConfig(
     val arabic: Boolean = false,
     /** Editors: check the picture with NudeNet while watching and send possible scenes as hints (off by default). */
     val aiHintsEnabled: Boolean = false,
-    /** The welcome sound with the curtain animation after a correct PIN (on by default). */
+    /** The welcome sound with the welcome animation after a correct PIN (on by default). */
     val welcomeSound: Boolean = true,
-    /** Which welcome sound: "off" (default) or "chime" (CleanStreamWelcomeSound). */
-    val welcomeSoundStyle: String = "off",
+    /** Which welcome sound: "logo" (default), "chime" or "off" (CleanStreamWelcomeSound). */
+    val welcomeSoundStyle: String = "logo",
 )
 
 /** Choices offered in settings, cycled by pressing the row. */
@@ -257,9 +257,9 @@ object CleanStreamSettings {
             arabic = p.getBoolean(KEY_ARABIC, false),
             aiHintsEnabled = p.getBoolean(KEY_AI_HINTS, false),
             welcomeSound = p.getBoolean(KEY_WELCOME_SOUND, true),
-            // Off until the viewer chooses a sound (the owner's choice, December 2026)
+            // The new "logo reveal" sound unless the viewer chose another (December 2026)
             welcomeSoundStyle = p.getString(KEY_WELCOME_SOUND_STYLE, null)
-                ?.takeIf { it in CleanStreamWelcomeSound.STYLES } ?: "off",
+                ?.takeIf { it in CleanStreamWelcomeSound.STYLES } ?: "logo",
         )
     }
 
