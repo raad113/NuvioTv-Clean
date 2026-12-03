@@ -233,7 +233,10 @@ same as Appearance > Language), Nuvio Clean's texts (`arabic`), each profile's T
 information language when the profile opens (Arabic also turns TMDB information on;
 `CleanStreamFirstRun.applyLanguageToProfile`) and the Nuvio Clean row names
 (translated by catalog id in `AddonRepositoryImpl.applyDisplayNames`); the screen
-is recreated. Not translated yet: collection folder names, Nuvio Clean's settings
+is recreated. Each profile can have its own language: chosen in Create Profile
+("Language: English / العربية") or in Settings while it is open
+(`setForProfile`); opening a profile with another language switches the app and
+redraws the screen (`applyForProfile`, `recreateRequests` in MainActivity). Not translated yet: collection folder names, Nuvio Clean's settings
 screen texts.
 
 **Other.** Resume card "Continue / Start over". Arabic option for all Nuvio

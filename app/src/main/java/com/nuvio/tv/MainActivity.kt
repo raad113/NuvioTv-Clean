@@ -373,6 +373,10 @@ open class MainActivity : ComponentActivity() {
         externalPlaybackTracker.activityLauncher = externalPlayerLauncher
 
         PluginRuntimeHooks.onActivityCreate(this)
+        // NuvioTv-Clean: a profile with another language opened: draw the screen in it
+        lifecycleScope.launch {
+            com.nuvio.tv.core.cleanstream.CleanStreamLanguage.recreateRequests.collect { recreate() }
+        }
 
         // NuvioTv-Clean: on phones and tablets the TV screens are shown sideways (landscape)
         // and used by touch; TVs are left as they are

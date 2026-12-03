@@ -48,6 +48,28 @@ object CleanStreamLanguage {
     /** The language just chosen ("en" / "ar"). */
     val changes: kotlinx.coroutines.flow.SharedFlow<String> = _changes
 
+    /** A profile's own language (chosen when it was created, or in Settings while it was open). */
+    fun setForProfile(context: Context, profileId: Int, arabic: Boolean) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("profile_lang_$profileId", if (arabic) "ar" else "en").apply()
+    }
+
+    private val _recreate = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** The screen must be drawn again in another language (MainActivity listens). */
+    val recreateRequests: kotlinx.coroutines.flow.SharedFlow<Unit> = _recreate
+
+    /**
+     * When a profile opens: switch the app to its own language if it has one and it
+     * differs from the language in use (the screen is drawn again).
+     */
+    fun applyForProfile(context: Context, profileId: Int) {
+        val own = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("profile_lang_$profileId", null) ?: return
+        if (own == choice(context)) return
+        set(context, own == "ar")
+        _recreate.tryEmit(Unit)
+    }
+
     /** The first-start question: remember that it was asked even if dismissed. */
     fun markAsked(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

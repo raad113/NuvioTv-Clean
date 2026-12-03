@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -569,7 +570,7 @@ fun ProfileSelectionScreen(
                 avatarCatalog = avatarCatalog,
                 isCreating = isCreating,
                 onDismiss = { if (!isCreating) showCreateProfile = false },
-                onCreateProfile = { name, colorHex, avatarId, copyFromProfileId, copyProviderCredentials, forAdults ->
+                onCreateProfile = { name, colorHex, avatarId, copyFromProfileId, copyProviderCredentials, forAdults, arabic ->
                     viewModel.createProfile(
                         name = name,
                         avatarColorHex = colorHex,
@@ -581,6 +582,7 @@ fun ProfileSelectionScreen(
                             is CreateProfileResult.Created -> {
                                 // NuvioTv-Clean: the kind chosen above (adults: scene card)
                                 com.nuvio.tv.core.cleanstream.CleanStreamSettings.setSkipWithButtonFor(context, result.profile.id, forAdults)
+                                com.nuvio.tv.core.cleanstream.CleanStreamLanguage.setForProfile(context, result.profile.id, arabic)
                                 showCreateProfile = false
                                 val sourceName = profiles.firstOrNull { it.id == copyFromProfileId }?.name
                                 if (result.settingsCopyResult?.isSuccess == true && sourceName != null) {
@@ -1430,7 +1432,8 @@ private fun CreateProfileOverlay(
         avatarId: String?,
         copyFromProfileId: Int?,
         copyProviderCredentials: Boolean,
-        forAdults: Boolean
+        forAdults: Boolean,
+        arabic: Boolean
     ) -> Unit
 ) {
     BackHandler(onBack = onDismiss)
@@ -1444,6 +1447,8 @@ private fun CreateProfileOverlay(
     var showSettingsSourceDialog by remember { mutableStateOf(false) }
     // NuvioTv-Clean: who the profile is for (children and family by default)
     var forAdults by remember { mutableStateOf(false) }
+    // ...and its language (the app's current one unless changed)
+    var profileArabic by remember { mutableStateOf(com.nuvio.tv.core.cleanstream.CleanStreamSettings.current.arabic) }
     val selectedAvatar = remember(avatarCatalog, selectedAvatarId) {
         avatarCatalog.find { it.id == selectedAvatarId }
     }
@@ -1512,6 +1517,9 @@ private fun CreateProfileOverlay(
                 Column(
                     modifier = Modifier
                         .width(ProfileSelectionSpacing.EditorPreviewWidth)
+                        // NuvioTv-Clean: scrolls (it follows the remote's focus) so nothing is cut off
+                        .heightIn(max = 400.dp)
+                        .verticalScroll(androidx.compose.foundation.rememberScrollState())
                         .padding(
                             start = NuvioTheme.spacing.xl,
                             top = NuvioTheme.spacing.md,
@@ -1571,27 +1579,23 @@ private fun CreateProfileOverlay(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
-                    Row(
+                    // One under the other, so "Children & family" is never cut off
+                    OverlayButton(
+                        text = (if (!forAdults) "✓ " else "") +
+                            com.nuvio.tv.core.cleanstream.CleanText.t("Children & family", "الأطفال والعائلة"),
+                        isPrimary = !forAdults,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
-                    ) {
-                        OverlayButton(
-                            text = (if (!forAdults) "✓ " else "") +
-                                com.nuvio.tv.core.cleanstream.CleanText.t("Children & family", "الأطفال والعائلة"),
-                            isPrimary = !forAdults,
-                            modifier = Modifier.weight(1f),
-                            enabled = !isCreating,
-                            onClick = { forAdults = false }
-                        )
-                        OverlayButton(
-                            text = (if (forAdults) "✓ " else "") +
-                                com.nuvio.tv.core.cleanstream.CleanText.t("Adults", "البالغون"),
-                            isPrimary = forAdults,
-                            modifier = Modifier.weight(1f),
-                            enabled = !isCreating,
-                            onClick = { forAdults = true }
-                        )
-                    }
+                        enabled = !isCreating,
+                        onClick = { forAdults = false }
+                    )
+                    OverlayButton(
+                        text = (if (forAdults) "✓ " else "") +
+                            com.nuvio.tv.core.cleanstream.CleanText.t("Adults", "البالغون"),
+                        isPrimary = forAdults,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isCreating,
+                        onClick = { forAdults = true }
+                    )
                     Text(
                         text = if (forAdults) com.nuvio.tv.core.cleanstream.CleanText.t(
                             "A card asks about each flagged scene: skip it or watch it.",
@@ -1602,8 +1606,35 @@ private fun CreateProfileOverlay(
                         ),
                         color = NuvioTheme.colors.TextTertiary,
                         fontSize = 12.sp,
-                        maxLines = 3,
+                        maxLines = 4,
                     )
+
+                    // The profile's language: menus, rows and film information
+                    Text(
+                        text = com.nuvio.tv.core.cleanstream.CleanText.t("Language", "اللغة"),
+                        color = NuvioTheme.colors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
+                    ) {
+                        OverlayButton(
+                            text = (if (!profileArabic) "✓ " else "") + "English",
+                            isPrimary = !profileArabic,
+                            modifier = Modifier.weight(1f),
+                            enabled = !isCreating,
+                            onClick = { profileArabic = false }
+                        )
+                        OverlayButton(
+                            text = (if (profileArabic) "✓ " else "") + "العربية",
+                            isPrimary = profileArabic,
+                            modifier = Modifier.weight(1f),
+                            enabled = !isCreating,
+                            onClick = { profileArabic = true }
+                        )
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1622,7 +1653,8 @@ private fun CreateProfileOverlay(
                                     selectedAvatarId,
                                     selectedCopySourceId,
                                     copyProviderCredentials,
-                                    forAdults
+                                    forAdults,
+                                    profileArabic
                                 )
                             }
                         )

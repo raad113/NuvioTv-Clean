@@ -51,7 +51,7 @@ class CleanStreamFirstRun @Inject constructor(
         fun forgetProfile(context: Context, profileId: Int) {
             if (profileId == 1) return
             val suffix = "_$profileId"
-            listOf(PREFS, "clean_stream_starter_addons", "clean_stream_settings").forEach { name ->
+            listOf(PREFS, "clean_stream_starter_addons", "clean_stream_settings", "clean_stream_language").forEach { name ->
                 val p = context.applicationContext.getSharedPreferences(name, Context.MODE_PRIVATE)
                 val stale = p.all.keys.filter { it.endsWith(suffix) }
                 if (stale.isNotEmpty()) p.edit().apply { stale.forEach { remove(it) } }.apply()
@@ -106,6 +106,8 @@ class CleanStreamFirstRun @Inject constructor(
             profileManager.activeProfileId.collect { profileId ->
                 // Subtitle muting is a per-profile choice
                 CleanStreamSettings.setActiveProfile(context, profileId)
+                // This profile's own language (English / Arabic), if it has one
+                runCatching { CleanStreamLanguage.applyForProfile(context, profileId) }
                 // A profile can have its own add-on list (children's profiles often do): it
                 // gets the Nuvio Clean add-on once, and its current rows from this server, like
                 // the profile the app started with. Before, only that one was kept current, so

@@ -210,6 +210,8 @@ object CleanStreamSettings {
 
     /** The Nuvio profile whose subtitle-muting settings are in use. */
     private var activeProfileId: Int = 1
+    /** The profile whose per-profile settings are in use. */
+    val currentProfileId: Int get() = activeProfileId
 
     /** Used until the viewer enters their own server in settings. */
     const val DEFAULT_SERVER_URL = "https://familyskips.duckdns.org"
