@@ -81,14 +81,20 @@ jobs:
             echo "NUVIO_RELEASE_STORE_PASSWORD=$PASS"
           } >> "$GITHUB_ENV"
 
+      # The repository moved (December 2026: a standalone copy instead of a fork), and a new
+      # repository counts its runs from 1 again. Builds continue from the old repository's
+      # last build, 153, so every new build is still a higher version and installs as an update
+      - name: Build number
+        run: echo "BUILD=$(( ${{ github.run_number }} + 153 ))" >> "$GITHUB_ENV"
+
       # Every build gets a higher version (1.0.<build>), so each one installs as an update
       # and the in-app updater, which compares versions like 1.0.6, recognises it
       - name: Stamp version
         run: |
           set -euo pipefail
-          CODE=$((100000 + ${{ github.run_number }}))
+          CODE=$((100000 + ${BUILD}))
           sed -i -E "0,/versionCode[[:space:]]*=[[:space:]]*[0-9]+/s//versionCode = ${CODE}/" app/build.gradle.kts
-          sed -i -E "0,/versionName[[:space:]]*=[[:space:]]*\"[^\"]+\"/s//versionName = \"1.0.${{ github.run_number }}\"/" app/build.gradle.kts
+          sed -i -E "0,/versionName[[:space:]]*=[[:space:]]*\"[^\"]+\"/s//versionName = \"1.0.${BUILD}\"/" app/build.gradle.kts
           grep -nE 'version(Code|Name)[[:space:]]*=' app/build.gradle.kts | head -n 2
 
       - name: Unit tests (CleanStream)
@@ -107,20 +113,20 @@ jobs:
           for pair in universal:any arm64-v8a:arm64 armeabi-v7a:arm32; do
             abi="${pair%%:*}"; alias="${pair##*:}"
             if [ -f "$SRC/app-full-${abi}-release.apk" ]; then
-              cp "$SRC/app-full-${abi}-release.apk" "dist/NuvioTv-Clean-${{ github.run_number }}-${alias}.apk"
+              cp "$SRC/app-full-${abi}-release.apk" "dist/NuvioTv-Clean-${BUILD}-${alias}.apk"
             fi
           done
           # Builds without ABI splits produce a single APK
           if [ -z "$(ls dist)" ]; then
-            cp "$(find "$SRC" -name '*.apk' | head -n 1)" "dist/NuvioTv-Clean-${{ github.run_number }}-any.apk"
+            cp "$(find "$SRC" -name '*.apk' | head -n 1)" "dist/NuvioTv-Clean-${BUILD}-any.apk"
           fi
           # Fixed name, so .../releases/latest/download/NuvioTv-Clean.apk (and one Downloader code) always gets the newest build
-          cp "dist/NuvioTv-Clean-${{ github.run_number }}-any.apk" dist/NuvioTv-Clean.apk
+          cp "dist/NuvioTv-Clean-${BUILD}-any.apk" dist/NuvioTv-Clean.apk
           ls -l dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NuvioTv-Clean-${{ github.run_number }}
+          name: NuvioTv-Clean-${{ env.BUILD }}
           path: dist/*.apk
 
       - name: Publish release
@@ -130,9 +136,9 @@ jobs:
           # Every build is a NIGHTLY (a GitHub pre-release): the in-app updater offers it
           # only on the Nightly channel, and the Downloader code (releases/latest) keeps
           # giving the stable build. Make a nightly stable with promote-stable.yml.
-          gh release create "v1.0.${{ github.run_number }}" dist/*.apk \
+          gh release create "v1.0.${BUILD}" dist/*.apk \
             --target "$GITHUB_SHA" \
-            --title "Nuvio Clean nightly ${{ github.run_number }}" \
+            --title "Nuvio Clean nightly ${BUILD}" \
             --notes "Nightly build of commit ${GITHUB_SHA::7}, for testing. It may have bugs. On Android TV, install NuvioTv-Clean.apk with the Downloader app (or the arm64/arm32 file for your TV), or choose the Nightly update channel in the app." \
             --prerelease \
             --latest=false

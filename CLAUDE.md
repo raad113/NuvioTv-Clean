@@ -33,7 +33,9 @@ not a computer: explain things step by step and keep messages plain.
 - Branch `ccr-ec2cc868-lz49fa` is the default branch. A push builds it
   (`.github/workflows/build-nuviotv-clean.yml`). A newer push cancels the
   running build. `[skip ci]` in the commit message skips the build.
-- Version `1.0.<run number>`, versionCode `100000 + run`.
+- Version `1.0.<build>`, versionCode `100000 + build`, where build = run number
+  + 153 (the repository moved in December 2026 and its run count restarted;
+  the old repository's last build was 153).
 - A compile error shows about 2–3 minutes into the "Unit tests (CleanStream)"
   step. In the job log, grep `e: file://`. A full build takes about 20 minutes.
 - **Every build is a Nightly** (a GitHub pre-release, not "latest").
@@ -44,8 +46,11 @@ not a computer: explain things step by step and keep messages plain.
   build. The in-app channel picker shows Stable and Nightly only (Nightly is
   the old "Beta" channel, and the Tester option was removed).
 - GitHub access from the cloud session: only `gh api` (REST) works. The
-  repository is `raad113/nuviotv-clean` (the old name `nuviotv-reshaped`
-  redirects for git but not for the API).
+  repository is `raad113/nuviotv-clean`, a standalone copy (not a fork)
+  since December 2026, so GitHub search finds it. The old fork is
+  `raad113/NuvioTv-Clean-old` (builds 1-153 and their releases). Five
+  inherited Reshaped workflows are switched off in both (issue bots and
+  the release mirror).
 
 ## Where the Nuvio Clean code is
 
