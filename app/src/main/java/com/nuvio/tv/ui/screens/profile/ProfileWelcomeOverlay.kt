@@ -123,18 +123,20 @@ internal fun ProfileWelcomeOverlay(
         }
         delay(150)
         // ...and sweep open while the picture and the name fly in from the sides
+        // (a little longer, the owner's request: about 5 s in all)
+        launch { curtainClose.animateTo(0f, tween(1500, easing = CurtainEasing)) }
         coroutineScope {
-            launch { curtainClose.animateTo(0f, tween(1100, easing = CurtainEasing)) }
-            launch { signRise.snapTo(0f); signAlpha.animateTo(1f, tween(350)) }
-            fly.animateTo(1f, tween(800, easing = FlyEasing))
+            launch { signRise.snapTo(0f); signAlpha.animateTo(1f, tween(450)) }
+            fly.animateTo(1f, tween(1100, easing = FlyEasing))
         }
-        // They snap into place; the lines fade in and the light sweeps across
+        // They snap into place (1.7 s); the lines fade in and the light sweeps across
         coroutineScope {
-            launch { bounce.animateTo(1f, tween(250, easing = LinearEasing)) }
-            launch { delay(250); tagline.animateTo(1f, tween(300)) }
-            launch { delay(450); flare.animateTo(1f, tween(600, easing = LinearEasing)) }
+            launch { bounce.animateTo(1f, tween(300, easing = LinearEasing)) }
+            launch { delay(300); tagline.animateTo(1f, tween(400)) }
+            launch { delay(600); flare.animateTo(1f, tween(800, easing = LinearEasing)) }
         }
-        delay(400)
+        // Time to read the sign before Home opens (4.1 s)
+        delay(1_000)
         // Home starts loading while the sign zooms in and the pelmet lifts
         onEnter()
         coroutineScope {
