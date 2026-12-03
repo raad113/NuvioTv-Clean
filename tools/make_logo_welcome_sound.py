@@ -1,12 +1,14 @@
 """
-Original "clean logo reveal" welcome sound for Nuvio Clean (3.6 s), made by code.
+Original "Shimmer" welcome sound for Nuvio Clean (3.8 s), made by code.
 The owner liked the feel of a stock logo-reveal video (shimmer, whoosh, soft hit) but
-its sound is not ours to use, so this one is new. Timed to the welcome animation:
+its sound is not ours to use, so this one is new. Timed to the curtain welcome
+(ProfileWelcomeOverlay):
 
-  0.00-0.90 s  blurred pieces fly in and spin    -> shimmer swelling, rising whoosh
-  1.00 s       they snap together                -> soft low hit + glassy ding
-  1.30-2.30 s  "Nuvio Clean" fades in, flare     -> warm chord, sparkle on the flare
-  2.60-3.40 s  the welcome fades, Home appears   -> gentle whoosh out
+  0.00-0.45 s  the curtains close                 -> soft low whoosh
+  0.60-1.40 s  they open; picture and name fly in -> shimmer swelling, rising whoosh
+  1.40 s       the pieces snap into place         -> soft low hit + glassy ding
+  1.65-2.45 s  the lines fade in, light flare     -> warm chord, sparkle on the flare
+  2.85-3.55 s  the sign zooms, the pelmet lifts   -> gentle whoosh out
 
 Usage: python3 -I make_logo_welcome_sound.py <output folder>
 """
@@ -19,7 +21,7 @@ import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
 
 SR = 44100
-LENGTH = 3.6
+LENGTH = 3.8
 rng = np.random.default_rng(5)
 T = np.arange(int(SR * LENGTH)) / SR
 
@@ -83,37 +85,40 @@ def pad(freqs, start, end, gain=1.0):
 def make():
     s = np.zeros_like(T)
 
+    # 0. The curtains close: a soft, low whoosh
+    s += 0.16 * swept_noise(0.0, 0.5, 2500, 500, lambda x: np.sin(np.pi * x) ** 1.5)
+
     # 1. Shimmer while the pieces fly in: high glassy partials with a slow tremolo
     shimmer = np.zeros_like(T)
     for f in (1318.5, 1760.0, 2637.0, 3520.0, 4698.6):
         shimmer += np.sin(2 * np.pi * f * T + rng.uniform(0, 6.28)) * (0.6 + 0.4 * np.sin(2 * np.pi * rng.uniform(5, 9) * T))
-    shimmer *= envelope([(0, 0), (0.15, 0.25), (0.95, 1.0), (1.05, 0.35), (2.2, 0.0), (LENGTH, 0)])
+    shimmer *= envelope([(0, 0), (0.6, 0.0), (0.75, 0.25), (1.35, 1.0), (1.45, 0.35), (2.6, 0.0), (LENGTH, 0)])
     s += 0.05 * shimmer
 
     # 2. Rising whoosh into the landing
-    s += 0.30 * swept_noise(0.05, 1.02, 300, 6000, lambda x: x ** 2.2)
+    s += 0.30 * swept_noise(0.6, 1.42, 300, 6000, lambda x: x ** 2.2)
 
-    # 3. The landing at 1.0 s: a soft low hit and a glassy ding (A major)
+    # 3. The landing at 1.4 s: a soft low hit and a glassy ding (A major)
     hit = np.zeros_like(T)
-    t = T - 1.0
+    t = T - 1.4
     on = t >= 0
     f = 48 + 60 * np.exp(-t[on] * 25)
     hit[on] = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t[on] * 6)
     s += 0.55 * hit
     s += 0.25 * highpass(rng.standard_normal(len(T)), 2000) * np.exp(-np.clip(t, 0, None) * 45) * on
-    s += 0.30 * bell(880.0, 1.0, 1.2)
-    s += 0.15 * bell(1318.5, 1.0, 1.4)
+    s += 0.30 * bell(880.0, 1.4, 1.2)
+    s += 0.15 * bell(1318.5, 1.4, 1.4)
 
     # 4. Warm chord under the name (A, C#, E, A)
-    s += 0.30 * pad((220.0, 277.2, 329.6, 440.0), 1.05, 3.3)
+    s += 0.30 * pad((220.0, 277.2, 329.6, 440.0), 1.45, 3.65)
 
-    # 5. Sparkle as the light flare sweeps (1.6-2.3 s): quick high bell notes going up
+    # 5. Sparkle as the light flare sweeps (1.85-2.45 s): quick high bell notes going up
     for k, note in enumerate((1760.0, 2217.5, 2637.0, 3520.0)):
-        s += 0.08 * bell(note, 1.62 + k * 0.11, 2.5)
-    s += 0.08 * swept_noise(1.55, 2.35, 4000, 12000, lambda x: np.sin(np.pi * x))
+        s += 0.08 * bell(note, 1.87 + k * 0.11, 2.5)
+    s += 0.08 * swept_noise(1.85, 2.5, 4000, 12000, lambda x: np.sin(np.pi * x))
 
     # 6. Gentle whoosh out as Home appears
-    s += 0.18 * swept_noise(2.55, 3.45, 5000, 900, lambda x: np.sin(np.pi * x) ** 1.5)
+    s += 0.18 * swept_noise(2.8, 3.65, 5000, 900, lambda x: np.sin(np.pi * x) ** 1.5)
 
     # A soft room
     n = int(SR * 1.2)

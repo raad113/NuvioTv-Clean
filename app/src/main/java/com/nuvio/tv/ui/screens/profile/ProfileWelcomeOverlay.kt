@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.profile
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -30,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -40,7 +42,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.dp
@@ -52,6 +57,8 @@ import com.nuvio.tv.ui.components.ProfileAvatarCircle
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.sin
 
 /*
  * NuvioTv-Clean: the welcome after a correct PIN. The owner picked "curtain call" in
@@ -59,6 +66,10 @@ import kotlinx.coroutines.launch
  * PIN screen and sweep open; behind them the profile picture and "Welcome, <name>"
  * glow in mint between two rows of blinking marquee bulbs. The sign then zooms towards
  * the viewer, the pelmet lifts away and Home opens like the film starting.
+ * As the curtains open, the picture and the name fly in from the sides, spinning and
+ * blurred, and snap into place; "Nuvio Clean" and "Made with ♥ by Raad" fade in under
+ * the name and a light flare sweeps across (the owner's request, December 2026, taking
+ * the motion of the white "logo reveal" tried in build 156). Blur shows on Android 12+.
  */
 
 private val VelvetLight = Color(0xFF0F5F5C)
@@ -69,6 +80,8 @@ private val Mint = Color(0xFF9FF3EE)
 private val Stage = Color(0xFF07090C)
 
 private val CurtainEasing = CubicBezierEasing(0.6f, 0f, 0.3f, 1f)
+// Fast at first, gently into place (ease-out cubic)
+private val FlyEasing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)
 
 @Composable
 internal fun ProfileWelcomeOverlay(
@@ -85,6 +98,12 @@ internal fun ProfileWelcomeOverlay(
     val signZoom = remember { Animatable(1f) }
     val pelmetLift = remember { Animatable(0f) }
     val exitAlpha = remember { Animatable(1f) }
+    // The fly-in (0 = off at the sides, spinning; 1 = in place), the snap's bounce,
+    // the two lines under the name and the light flare
+    val fly = remember { Animatable(0f) }
+    val bounce = remember { Animatable(0f) }
+    val tagline = remember { Animatable(0f) }
+    val flare = remember { Animatable(0f) }
 
     // The welcome sound chosen in Settings > Nuvio Clean (Shimmer, Chime or Off).
     // Left to finish as Home opens
@@ -103,16 +122,19 @@ internal fun ProfileWelcomeOverlay(
             curtainClose.animateTo(1f, tween(450, easing = CurtainEasing))
         }
         delay(150)
-        // ...and sweep open on the sign
+        // ...and sweep open while the picture and the name fly in from the sides
         coroutineScope {
             launch { curtainClose.animateTo(0f, tween(1100, easing = CurtainEasing)) }
-            launch {
-                delay(450)
-                launch { signAlpha.animateTo(1f, tween(500)) }
-                signRise.animateTo(0f, tween(550, easing = FastOutSlowInEasing))
-            }
+            launch { signRise.snapTo(0f); signAlpha.animateTo(1f, tween(350)) }
+            fly.animateTo(1f, tween(800, easing = FlyEasing))
         }
-        delay(700)
+        // They snap into place; the lines fade in and the light sweeps across
+        coroutineScope {
+            launch { bounce.animateTo(1f, tween(250, easing = LinearEasing)) }
+            launch { delay(250); tagline.animateTo(1f, tween(300)) }
+            launch { delay(450); flare.animateTo(1f, tween(600, easing = LinearEasing)) }
+        }
+        delay(400)
         // Home starts loading while the sign zooms in and the pelmet lifts
         onEnter()
         coroutineScope {
@@ -154,8 +176,10 @@ internal fun ProfileWelcomeOverlay(
                 .graphicsLayer {
                     alpha = signAlpha.value
                     translationY = signRise.value * density
-                    scaleX = signZoom.value
-                    scaleY = signZoom.value
+                    // a small bounce as the pieces snap into place
+                    val snap = 1f + 0.05f * sin(PI.toFloat() * bounce.value)
+                    scaleX = signZoom.value * snap
+                    scaleY = signZoom.value * snap
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -166,7 +190,14 @@ internal fun ProfileWelcomeOverlay(
                 colorHex = profile.avatarColorHex,
                 size = 120.dp,
                 avatarImageUrl = avatarImageUrl,
-                modifier = Modifier.shadow(24.dp, CircleShape, ambientColor = Mint, spotColor = Mint),
+                modifier = Modifier
+                    .graphicsLayer {
+                        translationX = -420.dp.toPx() * (1f - fly.value)
+                        rotationY = (1f - fly.value) * 468f
+                        cameraDistance = 12f * density
+                    }
+                    .blur((14f * (1f - fly.value) * (1f - fly.value)).dp)
+                    .shadow(24.dp, CircleShape, ambientColor = Mint, spotColor = Mint),
             )
             Text(
                 text = CleanText.t("Welcome, ${profile.name}", "أهلاً، ${profile.name}"),
@@ -176,8 +207,67 @@ internal fun ProfileWelcomeOverlay(
                     fontWeight = FontWeight.Bold,
                     shadow = Shadow(color = Mint.copy(alpha = 0.7f), blurRadius = 28f),
                 ),
+                modifier = Modifier
+                    .graphicsLayer {
+                        translationX = 480.dp.toPx() * (1f - fly.value)
+                        rotationY = -(1f - fly.value) * 330f
+                        cameraDistance = 12f * density
+                    }
+                    .blur((14f * (1f - fly.value) * (1f - fly.value)).dp),
             )
+            // "Nuvio Clean" and "Made with ♥ by Raad" (the owner's request)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.graphicsLayer {
+                    alpha = tagline.value
+                    translationY = 8.dp.toPx() * (1f - tagline.value)
+                },
+            ) {
+                Text(
+                    text = "Nuvio Clean",
+                    style = TextStyle(color = Mint, fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+                )
+                androidx.compose.material3.Text(
+                    text = buildAnnotatedString {
+                        append(CleanText.t("Made with ", "صُنع بـ "))
+                        withStyle(SpanStyle(color = Color(0xFFFF5A6E))) { append("♥") }
+                        append(CleanText.t(" by Raad", " بواسطة رعد"))
+                    },
+                    style = TextStyle(color = Color(0xFFB9D9D6), fontSize = 16.sp),
+                )
+            }
             MarqueeBulbs(offset = true)
+        }
+
+        // The light flare sweeping across the sign
+        if (flare.value > 0f && flare.value < 1f) {
+            val strength = sin(PI.toFloat() * flare.value)
+            Canvas(modifier = Modifier.align(Alignment.Center).fillMaxWidth().height(160.dp)) {
+                val x = size.width * (0.2f + 0.6f * flare.value)
+                val y = size.height / 2f
+                val glow = 70.dp.toPx()
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(Color.White.copy(alpha = 0.6f * strength), Color.White.copy(alpha = 0f)),
+                        center = Offset(x, y),
+                        radius = glow,
+                    ),
+                    radius = glow,
+                    center = Offset(x, y),
+                )
+                val streak = 260.dp.toPx()
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        0f to Color.White.copy(alpha = 0f),
+                        0.5f to Color.White.copy(alpha = 0.9f * strength),
+                        1f to Color.White.copy(alpha = 0f),
+                        startX = x - streak,
+                        endX = x + streak,
+                    ),
+                    topLeft = Offset(x - streak, y - 2.dp.toPx()),
+                    size = Size(streak * 2, 4.dp.toPx()),
+                )
+            }
         }
 
         // The two curtains, gathered at the sides when open
