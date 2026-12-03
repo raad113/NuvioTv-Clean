@@ -419,8 +419,10 @@ fun ProfileSelectionScreen(
                             if (profilePinEnabled[profile.id] == true) {
                                 pinOverlayError = null
                                 pinOverlayState = ProfilePinOverlayState.Unlock(profile)
-                            } else {
-                                selectProfile(profile.id)
+                            } else if (welcomeProfile == null) {
+                                // NuvioTv-Clean: the same welcome (curtains and sound) for a
+                                // profile without a PIN, then into the app (the owner's request)
+                                welcomeProfile = profile
                             }
                         }
                     },

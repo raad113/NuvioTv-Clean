@@ -155,7 +155,7 @@ scenes. One with two scenes close together is best.
    the profile picture and "Welcome, name" fly in spinning and snap into place
    between blinking lights, "Nuvio Clean" and "Made with ♥ by Raad" appear, a
    light sweeps across, then Home opens. The chosen sound plays (Settings > Nuvio Clean > Welcome sound: Shimmer, Chime,
-   Off; pressing the row plays the sound). The remote does nothing while it plays.
+   Off; pressing the row plays the sound). The remote does nothing while it plays. Choosing a profile without a PIN plays the same welcome.
 2. **New profile:** create one. It asks "Who is this profile for?" (Family /
    Adults). The picture picker starts with Cute animals, Characters,
    Cinema and Fun. After about 10 seconds the new profile has the CleanStream
