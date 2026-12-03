@@ -86,22 +86,14 @@ internal fun ProfileWelcomeOverlay(
     val pelmetLift = remember { Animatable(0f) }
     val exitAlpha = remember { Animatable(1f) }
 
-    // The welcome sound (original, res/raw/nuvio_clean_welcome.ogg, made for Nuvio Clean):
-    // a soft whoosh as the curtains close, a rising chime as they open, a warm chord under
-    // the name and a sparkle on the zoom. Played at a gentle volume; Settings can turn it off
+    // The welcome sound chosen in Settings > Nuvio Clean (oud, Ardah, Khaleeji, chime or
+    // off), all original and timed to the curtains. Left to finish as Home opens
     val context = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.DisposableEffect(profile.id) {
-        val player = if (com.nuvio.tv.core.cleanstream.CleanStreamSettings.current.welcomeSound) {
-            runCatching {
-                android.media.MediaPlayer.create(context, com.nuvio.tv.R.raw.nuvio_clean_welcome)?.apply {
-                    setVolume(0.7f, 0.7f)
-                    setOnCompletionListener { it.release() }
-                    start()
-                }
-            }.getOrNull()
-        } else null
-        // Left to finish as Home opens (the sparkle ends with the zoom); it frees itself when done
-        onDispose { player?.let { } }
+    LaunchedEffect(profile.id) {
+        com.nuvio.tv.core.cleanstream.CleanStreamWelcomeSound.play(
+            context,
+            com.nuvio.tv.core.cleanstream.CleanStreamSettings.current.welcomeSoundStyle,
+        )
     }
 
     LaunchedEffect(profile.id) {

@@ -128,14 +128,19 @@ fun CleanStreamSettingsContent(
                         )
                     }
                     item(key = "cleanstream_welcome_sound") {
-                        SettingsToggleRow(
+                        val sound = com.nuvio.tv.core.cleanstream.CleanStreamWelcomeSound
+                        SettingsActionRow(
                             title = com.nuvio.tv.core.cleanstream.CleanText.t("Welcome sound", "صوت الترحيب"),
                             subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
-                                "A short chime with the curtain animation after a correct PIN",
-                                "نغمة قصيرة مع حركة الستارة بعد إدخال رمز صحيح",
+                                "Plays with the curtain animation after a correct PIN. Press to hear the next one: Oud, Ardah, Khaleeji, Chime or Off",
+                                "يُعزف مع حركة الستارة بعد إدخال رمز صحيح. اضغط لسماع التالي: عود، عرضة، خليجي، نغمة أو إيقاف",
                             ),
-                            checked = config.welcomeSound,
-                            onToggle = { CleanStreamSettings.setWelcomeSound(!config.welcomeSound) },
+                            value = sound.label(config.welcomeSoundStyle),
+                            onClick = {
+                                val next = sound.next(config.welcomeSoundStyle)
+                                CleanStreamSettings.setWelcomeSoundStyle(next)
+                                sound.play(languageContext, next)
+                            },
                             modifier = Modifier
                         )
                     }

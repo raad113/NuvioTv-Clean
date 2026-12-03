@@ -81,6 +81,8 @@ data class CleanStreamConfig(
     val aiHintsEnabled: Boolean = false,
     /** The welcome sound with the curtain animation after a correct PIN (on by default). */
     val welcomeSound: Boolean = true,
+    /** Which welcome sound: "oud", "ardah", "khaleeji", "chime" or "off" (CleanStreamWelcomeSound). */
+    val welcomeSoundStyle: String = "oud",
 )
 
 /** Choices offered in settings, cycled by pressing the row. */
@@ -207,6 +209,7 @@ object CleanStreamSettings {
     private const val KEY_REVIEW_PREFIX = "review_scenes_"
     private const val KEY_AI_HINTS = "ai_hints_enabled"
     private const val KEY_WELCOME_SOUND = "welcome_sound"
+    private const val KEY_WELCOME_SOUND_STYLE = "welcome_sound_style"
 
     /** The Nuvio profile whose subtitle-muting settings are in use. */
     private var activeProfileId: Int = 1
@@ -254,7 +257,15 @@ object CleanStreamSettings {
             arabic = p.getBoolean(KEY_ARABIC, false),
             aiHintsEnabled = p.getBoolean(KEY_AI_HINTS, false),
             welcomeSound = p.getBoolean(KEY_WELCOME_SOUND, true),
+            // Turned off before the choice existed: stays off
+            welcomeSoundStyle = if (!p.getBoolean(KEY_WELCOME_SOUND, true)) "off"
+            else p.getString(KEY_WELCOME_SOUND_STYLE, null) ?: "oud",
         )
+    }
+
+    fun setWelcomeSoundStyle(style: String) {
+        prefs?.edit()?.putString(KEY_WELCOME_SOUND_STYLE, style)?.putBoolean(KEY_WELCOME_SOUND, style != "off")?.apply()
+        state.value = state.value.copy(welcomeSoundStyle = style, welcomeSound = style != "off")
     }
 
     fun setWelcomeSound(enabled: Boolean) {

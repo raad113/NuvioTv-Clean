@@ -145,6 +145,17 @@ fun AboutSettingsContent(
                                 textAlign = TextAlign.Center
                             )
 
+                            // NuvioTv-Clean: contact and source code (the owner's request)
+                            Text(
+                                text = com.nuvio.tv.core.cleanstream.CleanText.t("Contact", "للتواصل") +
+                                    ": raad113@gmail.com\n" +
+                                    com.nuvio.tv.core.cleanstream.CleanText.t("Source code", "الشيفرة المصدرية") +
+                                    ": github.com/raad113/NuvioTv-Clean",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NuvioTheme.colors.TextSecondary,
+                                textAlign = TextAlign.Center
+                            )
+
                             Text(
                                 text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
                                 style = MaterialTheme.typography.labelSmall,
