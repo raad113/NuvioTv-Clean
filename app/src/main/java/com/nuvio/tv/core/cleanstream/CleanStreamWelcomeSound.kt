@@ -6,28 +6,22 @@ import com.nuvio.tv.R
 
 /**
  * NuvioTv-Clean: the welcome sound with the curtain animation after a correct PIN.
- * The viewer chooses it in Settings > Nuvio Clean (December 2026, the owner's request
- * for something Saudi). All four are original, made by code for Nuvio Clean
- * (tools/make_saudi_welcome.py for the three Saudi ones), 3.2 s, timed to the curtains.
+ * The viewer chooses it in Settings > Nuvio Clean. Off by default: the owner did not
+ * like the chime or the Saudi-style sounds tried in December 2026 and will provide one
+ * (add it to STYLES, label() and resource()). Sounds are 3.2 s, timed to the curtains.
  */
 object CleanStreamWelcomeSound {
     /** In the order the settings row cycles through. */
-    val STYLES = listOf("oud", "ardah", "khaleeji", "chime", "off")
+    val STYLES = listOf("off", "chime")
 
     fun next(style: String): String = STYLES[(STYLES.indexOf(style).coerceAtLeast(0) + 1) % STYLES.size]
 
     fun label(style: String): String = when (style) {
-        "oud" -> CleanText.t("Oud", "عود")
-        "ardah" -> CleanText.t("Ardah drums", "طبول العرضة")
-        "khaleeji" -> CleanText.t("Khaleeji", "خليجي")
         "chime" -> CleanText.t("Chime", "نغمة")
         else -> CleanText.t("Off", "إيقاف")
     }
 
     private fun resource(style: String): Int? = when (style) {
-        "oud" -> R.raw.nuvio_clean_welcome_oud
-        "ardah" -> R.raw.nuvio_clean_welcome_ardah
-        "khaleeji" -> R.raw.nuvio_clean_welcome_khaleeji
         "chime" -> R.raw.nuvio_clean_welcome
         else -> null
     }

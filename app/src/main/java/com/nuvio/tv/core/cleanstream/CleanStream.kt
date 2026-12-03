@@ -81,8 +81,8 @@ data class CleanStreamConfig(
     val aiHintsEnabled: Boolean = false,
     /** The welcome sound with the curtain animation after a correct PIN (on by default). */
     val welcomeSound: Boolean = true,
-    /** Which welcome sound: "oud", "ardah", "khaleeji", "chime" or "off" (CleanStreamWelcomeSound). */
-    val welcomeSoundStyle: String = "oud",
+    /** Which welcome sound: "off" (default) or "chime" (CleanStreamWelcomeSound). */
+    val welcomeSoundStyle: String = "off",
 )
 
 /** Choices offered in settings, cycled by pressing the row. */
@@ -257,9 +257,9 @@ object CleanStreamSettings {
             arabic = p.getBoolean(KEY_ARABIC, false),
             aiHintsEnabled = p.getBoolean(KEY_AI_HINTS, false),
             welcomeSound = p.getBoolean(KEY_WELCOME_SOUND, true),
-            // Turned off before the choice existed: stays off
-            welcomeSoundStyle = if (!p.getBoolean(KEY_WELCOME_SOUND, true)) "off"
-            else p.getString(KEY_WELCOME_SOUND_STYLE, null) ?: "oud",
+            // Off until the viewer chooses a sound (the owner's choice, December 2026)
+            welcomeSoundStyle = p.getString(KEY_WELCOME_SOUND_STYLE, null)
+                ?.takeIf { it in CleanStreamWelcomeSound.STYLES } ?: "off",
         )
     }
 
