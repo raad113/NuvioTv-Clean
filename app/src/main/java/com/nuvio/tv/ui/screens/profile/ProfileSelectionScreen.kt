@@ -1579,10 +1579,10 @@ private fun CreateProfileOverlay(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
-                    // One under the other, so "Children & family" is never cut off
+                    // One under the other, short words, so nothing is cut off
                     OverlayButton(
                         text = (if (!forAdults) "✓ " else "") +
-                            com.nuvio.tv.core.cleanstream.CleanText.t("Children & family", "الأطفال والعائلة"),
+                            com.nuvio.tv.core.cleanstream.CleanText.t("Family", "العائلة"),
                         isPrimary = !forAdults,
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !isCreating,
