@@ -540,9 +540,9 @@ internal fun buildCollectionFolderItem(
     occurrence: Int = 0
 ): ModernCarouselItem {
     val title = if (!folder.coverEmoji.isNullOrBlank()) {
-        "${folder.coverEmoji}  ${folder.title}"
+        "${folder.coverEmoji}  ${com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(folder.title)}"
     } else {
-        folder.title
+        com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(folder.title)
     }
     // Cover image takes priority over emoji. Emoji is only used as fallback
     // when no cover image is available.
@@ -553,8 +553,8 @@ internal fun buildCollectionFolderItem(
 
     return ModernCarouselItem(
         key = "collection_${collection.id}_${folder.id}_$occurrence",
-        title = if (folder.hideTitle) "" else folder.title,
-        subtitle = if (folder.hideTitle) null else collection.title,
+        title = if (folder.hideTitle) "" else com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(folder.title),
+        subtitle = if (folder.hideTitle) null else com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(collection.title),
         imageUrl = imageUrl,
         heroPreview = HeroPreview(
             title = if (folder.hideTitle) "" else title,

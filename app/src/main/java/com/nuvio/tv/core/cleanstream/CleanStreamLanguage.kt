@@ -20,6 +20,7 @@ object CleanStreamLanguage {
     private const val PREFS = "clean_stream_language"
     private const val KEY_CHOICE = "choice" // "en" | "ar"
     private const val KEY_ASKED = "asked_v1"
+    private const val KEY_DEFAULT = "default_lang" // the first start's choice, for profiles without their own
 
     /** "en", "ar", or null when never chosen. */
     fun choice(context: Context): String? =
@@ -63,11 +64,43 @@ object CleanStreamLanguage {
      * differs from the language in use (the screen is drawn again).
      */
     fun applyForProfile(context: Context, profileId: Int) {
-        val own = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString("profile_lang_$profileId", null) ?: return
-        if (own == choice(context)) return
+        val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // A profile without its own language uses the one chosen at the first start
+        // (English if none). Before, it kept the last profile's language, so choosing
+        // Arabic for one profile changed the others too (the owner's report, December 2026).
+        val own = prefs.getString("profile_lang_$profileId", null)
+            ?: prefs.getString(KEY_DEFAULT, null)
+            // Nothing chosen anywhere: only leave Arabic; another language picked in
+            // Appearance > Language is kept as it is
+            ?: if (CleanStreamSettings.current.arabic || LocaleCache.localeTag.startsWith("ar")) "en" else return
+        if (own == choice(context) && CleanStreamSettings.current.arabic == (own == "ar")) return
         set(context, own == "ar")
         _recreate.tryEmit(Unit)
+    }
+
+    /** The language for profiles that have none of their own (the first start's answer). */
+    fun setDefault(context: Context, arabic: Boolean) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_DEFAULT, if (arabic) "ar" else "en").apply()
+    }
+
+    /**
+     * Appearance > Language was changed (Nuvio's own setting): Nuvio Clean's texts and
+     * row names follow it, and it becomes the open profile's language. Before, Arabic
+     * chosen there left Nuvio Clean's rows and texts in English.
+     */
+    fun followAppLanguage(context: Context, tag: String) {
+        val arabic = tag.startsWith("ar")
+        if (tag.isNotBlank() && !arabic && !tag.startsWith("en")) {
+            // Another language: Nuvio Clean's texts are English
+            CleanStreamSettings.setArabic(false)
+            return
+        }
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_CHOICE, if (arabic) "ar" else "en").putBoolean(KEY_ASKED, true).apply()
+        CleanStreamSettings.setArabic(arabic)
+        setForProfile(context, CleanStreamSettings.currentProfileId, arabic)
+        _changes.tryEmit(if (arabic) "ar" else "en")
     }
 
     /** The first-start question: remember that it was asked even if dismissed. */

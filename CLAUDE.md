@@ -241,8 +241,14 @@ information language when the profile opens (Arabic also turns TMDB information 
 is recreated. Each profile can have its own language: chosen in Create Profile
 ("Language: English / العربية") or in Settings while it is open
 (`setForProfile`); opening a profile with another language switches the app and
-redraws the screen (`applyForProfile`, `recreateRequests` in MainActivity). Not translated yet: collection folder names, Nuvio Clean's settings
-screen texts.
+redraws the screen (`applyForProfile`, `recreateRequests` in MainActivity). A profile
+without its own language uses the first start's answer (`setDefault`), else English;
+before, it kept the last profile's language. Appearance > Language also sets Nuvio
+Clean's language for the open profile (`followAppLanguage`). Collection and folder
+names from the server are translated when drawn (`CleanStreamTitles`, by English name;
+names the viewer made stay as they are). The welcome is drawn left to right in every
+language (in Arabic the mirrored layout moved the curtains over the sign). Not
+translated yet: Nuvio Clean's settings screen texts, Trakt list names inside folders.
 
 **About screen.** Shows the owner's contact email and the repository address (github.com/raad113/NuvioTv-Clean), the owner's request.
 

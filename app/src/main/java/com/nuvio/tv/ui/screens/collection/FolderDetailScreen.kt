@@ -286,7 +286,7 @@ private fun FolderHeader(folder: com.nuvio.tv.domain.model.CollectionFolder) {
             )
         }
         Text(
-            text = folder.title,
+            text = com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(folder.title),
             style = MaterialTheme.typography.headlineMedium.copy(
                 textDirection = folder.title.contentTextDirection()
             ),
@@ -350,7 +350,7 @@ private fun TabbedGridContent(
             )
         }
         Text(
-            text = folder.title,
+            text = com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(folder.title),
             style = MaterialTheme.typography.headlineMedium.copy(
                 textDirection = folder.title.contentTextDirection()
             ),

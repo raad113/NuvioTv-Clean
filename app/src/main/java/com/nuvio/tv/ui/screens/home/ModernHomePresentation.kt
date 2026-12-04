@@ -250,7 +250,7 @@ internal fun buildModernHomePresentation(
                         val occurrenceCounts = mutableMapOf<String, Int>()
                         HeroCarouselRow(
                             key = rowKey,
-                            title = collection.title,
+                            title = com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(collection.title),
                             globalRowIndex = index,
                             items = collection.folders.map { folder ->
                                 val occurrence = occurrenceCounts.getOrDefault(folder.id, 0)

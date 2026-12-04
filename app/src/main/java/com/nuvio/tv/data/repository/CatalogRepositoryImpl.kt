@@ -93,7 +93,9 @@ class CatalogRepositoryImpl @Inject constructor(
                     addonName = addonName,
                     addonBaseUrl = addonBaseUrl,
                     catalogId = catalogId,
-                    catalogName = catalogName,
+                    // NuvioTv-Clean: the Nuvio Clean rows' names in Arabic when it is chosen
+                    catalogName = if (addonId == com.nuvio.tv.core.cleanstream.CleanStreamFirstRun.ADDON_ID)
+                        com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(catalogName) else catalogName,
                     type = ContentType.fromString(type),
                     rawType = type,
                     items = items,

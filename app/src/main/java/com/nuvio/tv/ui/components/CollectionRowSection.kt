@@ -135,7 +135,7 @@ fun CollectionRowSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = collection.title,
+                text = com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(collection.title),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     textDirection = collection.title.contentTextDirection()
                 ),
@@ -327,7 +327,7 @@ private fun FolderCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = folder.title.take(2).uppercase(),
+                        text = com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(folder.title).take(2).uppercase(),
                         style = MaterialTheme.typography.headlineLarge,
                         color = NuvioTheme.colors.TextSecondary
                     )
@@ -364,7 +364,7 @@ private fun FolderCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = folder.title,
+                        text = com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(folder.title),
                         style = MaterialTheme.typography.labelMedium.copy(
                             textDirection = folder.title.contentTextDirection()
                         ),

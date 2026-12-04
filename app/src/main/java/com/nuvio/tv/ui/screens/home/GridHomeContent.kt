@@ -824,7 +824,7 @@ fun GridHomeContent(
                     }
 
                     is GridItem.CollectionHeader -> {
-                        SectionDivider(catalogName = gridItem.title)
+                        SectionDivider(catalogName = com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(gridItem.title))
                     }
 
                     is GridItem.CollectionFolder -> {
@@ -1095,7 +1095,7 @@ private fun GridCollectionFolderCard(
             } else {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = folder.title.take(2).uppercase(),
+                        text = com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(folder.title).take(2).uppercase(),
                         style = MaterialTheme.typography.headlineMedium,
                         color = NuvioTheme.colors.TextSecondary
                     )
@@ -1137,7 +1137,7 @@ private fun GridCollectionFolderCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = folder.title,
+                        text = com.nuvio.tv.core.cleanstream.CleanStreamTitles.display(folder.title),
                         style = MaterialTheme.typography.labelMedium.copy(
                             textDirection = folder.title.contentTextDirection()
                         ),

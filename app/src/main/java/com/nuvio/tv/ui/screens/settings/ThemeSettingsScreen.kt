@@ -374,6 +374,8 @@ fun ThemeSettingsContent(
                 context.getSharedPreferences("app_locale", android.content.Context.MODE_PRIVATE)
                     .edit().putString("locale_tag", newTag).apply()
                 LocaleCache.localeTag = newTag
+                // NuvioTv-Clean: Nuvio Clean's texts and rows follow, for this profile
+                runCatching { com.nuvio.tv.core.cleanstream.CleanStreamLanguage.followAppLanguage(context, newTag) }
                 selectedTag = tag
                 showLanguageDialog = false
                 if (previousTag != tag) {

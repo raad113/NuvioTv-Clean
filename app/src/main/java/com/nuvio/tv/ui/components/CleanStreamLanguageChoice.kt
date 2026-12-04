@@ -86,6 +86,8 @@ fun CleanStreamFirstLanguageQuestion() {
 
 /** Apply the language everywhere and draw the screen again in it. */
 fun chooseLanguage(context: Context, arabic: Boolean) {
+    // The first start's answer is also the language of profiles that have none of their own
+    if (!CleanStreamLanguage.wasAsked(context)) CleanStreamLanguage.setDefault(context, arabic)
     CleanStreamLanguage.set(context, arabic)
     CleanStreamLanguage.setForProfile(context, com.nuvio.tv.core.cleanstream.CleanStreamSettings.currentProfileId, arabic)
     context.findCleanStreamActivity()?.recreate()

@@ -57,6 +57,9 @@ import com.nuvio.tv.ui.components.ProfileAvatarCircle
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -154,6 +157,9 @@ internal fun ProfileWelcomeOverlay(
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
+    // Drawn left to right in every language: in Arabic the mirrored layout moved the
+    // curtains over the sign (December 2026). The Arabic text itself still reads right to left.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -319,6 +325,7 @@ internal fun ProfileWelcomeOverlay(
             val trim = 5.dp.toPx()
             drawRect(Mint, Offset(0f, size.height - trim), Size(size.width, trim))
         }
+    }
     }
 }
 
