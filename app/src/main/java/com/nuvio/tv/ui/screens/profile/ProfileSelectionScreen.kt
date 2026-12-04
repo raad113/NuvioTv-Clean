@@ -572,7 +572,7 @@ fun ProfileSelectionScreen(
                 avatarCatalog = avatarCatalog,
                 isCreating = isCreating,
                 onDismiss = { if (!isCreating) showCreateProfile = false },
-                onCreateProfile = { name, colorHex, avatarId, copyFromProfileId, copyProviderCredentials, forAdults, arabic ->
+                onCreateProfile = { name, colorHex, avatarId, copyFromProfileId, copyProviderCredentials, forAdults, arabic, addPin ->
                     viewModel.createProfile(
                         name = name,
                         avatarColorHex = colorHex,
@@ -586,6 +586,11 @@ fun ProfileSelectionScreen(
                                 com.nuvio.tv.core.cleanstream.CleanStreamSettings.setSkipWithButtonFor(context, result.profile.id, forAdults)
                                 com.nuvio.tv.core.cleanstream.CleanStreamLanguage.setForProfile(context, result.profile.id, arabic)
                                 showCreateProfile = false
+                                // NuvioTv-Clean: "Add a PIN" was chosen: set it straight away
+                                if (addPin) {
+                                    pinOverlayError = null
+                                    pinOverlayState = ProfilePinOverlayState.Set(result.profile)
+                                }
                                 val sourceName = profiles.firstOrNull { it.id == copyFromProfileId }?.name
                                 if (result.settingsCopyResult?.isSuccess == true && sourceName != null) {
                                     profileActionMessage = context.getString(
@@ -1435,7 +1440,8 @@ private fun CreateProfileOverlay(
         copyFromProfileId: Int?,
         copyProviderCredentials: Boolean,
         forAdults: Boolean,
-        arabic: Boolean
+        arabic: Boolean,
+        addPin: Boolean
     ) -> Unit
 ) {
     BackHandler(onBack = onDismiss)
@@ -1451,6 +1457,8 @@ private fun CreateProfileOverlay(
     var forAdults by remember { mutableStateOf(false) }
     // ...and its language (the app's current one unless changed)
     var profileArabic by remember { mutableStateOf(com.nuvio.tv.core.cleanstream.CleanStreamSettings.current.arabic) }
+    // ...and whether to protect it with a PIN (asked right after Create)
+    var addPin by remember { mutableStateOf(false) }
     val selectedAvatar = remember(avatarCatalog, selectedAvatarId) {
         avatarCatalog.find { it.id == selectedAvatarId }
     }
@@ -1638,6 +1646,43 @@ private fun CreateProfileOverlay(
                         )
                     }
 
+                    // NuvioTv-Clean: a PIN for the new profile (the owner's request)
+                    Text(
+                        text = com.nuvio.tv.core.cleanstream.CleanText.t("PIN (password)", "رمز الدخول"),
+                        color = NuvioTheme.colors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
+                    ) {
+                        OverlayButton(
+                            text = (if (!addPin) "✓ " else "") + com.nuvio.tv.core.cleanstream.CleanText.t("No PIN", "بدون رمز"),
+                            isPrimary = !addPin,
+                            modifier = Modifier.weight(1f),
+                            enabled = !isCreating,
+                            onClick = { addPin = false }
+                        )
+                        OverlayButton(
+                            text = (if (addPin) "✓ " else "") + com.nuvio.tv.core.cleanstream.CleanText.t("Add a PIN", "إضافة رمز"),
+                            isPrimary = addPin,
+                            modifier = Modifier.weight(1f),
+                            enabled = !isCreating,
+                            onClick = { addPin = true }
+                        )
+                    }
+                    if (addPin) {
+                        Text(
+                            text = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                "After Create, you choose the PIN with the dial",
+                                "بعد الإنشاء تختار الرمز بقرص الأرقام",
+                            ),
+                            color = NuvioTheme.colors.TextTertiary,
+                            fontSize = 12.sp,
+                        )
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
@@ -1656,7 +1701,8 @@ private fun CreateProfileOverlay(
                                     selectedCopySourceId,
                                     copyProviderCredentials,
                                     forAdults,
-                                    profileArabic
+                                    profileArabic,
+                                    addPin
                                 )
                             }
                         )
