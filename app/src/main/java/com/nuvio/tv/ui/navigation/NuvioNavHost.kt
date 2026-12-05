@@ -282,7 +282,9 @@ private fun PlaybackNavHost(
                     )
                 },
                 onNavigateToCatalogSeeAll = { catalogId, addonId, type ->
-                    navController.navigate(Screen.CatalogSeeAll.createRoute(catalogId, addonId, type))
+                    // NuvioTv-Clean: "See all" on the "My Library" row opens Library
+                    if (addonId == com.nuvio.tv.ui.screens.home.LIBRARY_ROW_ADDON_ID) navController.navigate(Screen.Library.route)
+                    else navController.navigate(Screen.CatalogSeeAll.createRoute(catalogId, addonId, type))
                 },
                 onNavigateToFolderDetail = { collectionId, folderId ->
                     navController.navigate(Screen.FolderDetail.createRoute(collectionId, folderId))

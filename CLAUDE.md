@@ -276,6 +276,17 @@ Today / Tomorrow / This week / Later / Not announced / Ended) or a Month grid. O
 reminder is a card on Home on the day (or up to 3 days later), once per episode
 (`CleanStreamReminderCard`; reminders per profile on the TV). Home's "Coming up" row
 (up to 14, placed after the Nuvio Clean rows, `HomeViewModelCleanSchedule.kt`).
+An optional "My Library" row (Settings > Nuvio Clean, per profile, off by default; newest
+added first, up to 30; "See all" opens Library) goes next to it.
+
+**What to skip, per profile.** Filter levels are per profile since December 2026
+(`level_<category>_<profile>`, falling back to the old whole-TV `level_<category>`).
+Create Profile has "What to skip" (Kissing, Sex scenes, Nudity, Violence, Strong language
+(muted), Drugs and alcohol, Frightening scenes; each Skip or Allow; the first five
+preselected); profiles made before are asked once on Home (`CleanStreamFilterFirstRunQuestion`,
+Cancel keeps their levels); Settings > Nuvio Clean > "What to skip (this profile)" changes
+it. Kissing is `sex`/`low`, so "allow kissing, skip sex" = Sex at Medium, both = High
+(`CleanStreamFilterChoices`, pure Kotlin, tested; dialog `CleanStreamFilterDialog`).
 
 **About screen.** Shows the owner's contact email and the repository address (github.com/raad113/NuvioTv-Clean), the owner's request.
 

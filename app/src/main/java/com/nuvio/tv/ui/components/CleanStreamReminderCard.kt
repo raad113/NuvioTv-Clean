@@ -59,12 +59,13 @@ fun CleanStreamReminderCard(
     val entries by schedule.entries.collectAsState()
     val reminders by schedule.reminders.collectAsState()
     val starterOffer by CleanStreamStarterAddons.offer.collectAsState()
+    val filterQuestion by CleanStreamFilterQuestion.showing.collectAsState()
     var due by remember { mutableStateOf<List<Entry>>(emptyList()) }
     LaunchedEffect(entries, reminders) {
         if (due.isEmpty()) due = schedule.dueReminders()
     }
     // Never on top of the starter add-ons question
-    if (due.isEmpty() || starterOffer != null) return
+    if (due.isEmpty() || starterOffer != null || filterQuestion) return
     val list = due
     val close = {
         schedule.markShown(list)

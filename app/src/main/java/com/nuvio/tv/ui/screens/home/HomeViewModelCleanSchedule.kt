@@ -10,6 +10,7 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.ui.screens.schedule.ScheduleText
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -20,6 +21,8 @@ import java.time.LocalDate
  */
 
 internal const val SCHEDULE_ROW_ADDON_ID = "nuvioclean.schedule"
+/** The optional "My Library" row (Settings > Nuvio Clean, per profile); its "See all" opens Library. */
+const val LIBRARY_ROW_ADDON_ID = "nuvioclean.library"
 
 /** Load the Schedule, and rebuild the rows when it changes or the profile changes. */
 internal fun HomeViewModel.observeCleanSchedule() {
@@ -27,8 +30,57 @@ internal fun HomeViewModel.observeCleanSchedule() {
         profileManager.activeProfileId.collect { cleanSchedule.refresh() }
     }
     viewModelScope.launch {
-        cleanSchedule.entries.distinctUntilChanged().collect { scheduleUpdateCatalogRows() }
+        cleanSchedule.entries.collect { scheduleUpdateCatalogRows() }
     }
+    // The "My Library" row: the library, and the setting turned on or off
+    viewModelScope.launch {
+        libraryRepository.libraryItems.collect { items ->
+            cleanLibraryEntries = items
+            if (com.nuvio.tv.core.cleanstream.CleanStreamSettings.current.libraryRow) scheduleUpdateCatalogRows()
+        }
+    }
+    viewModelScope.launch {
+        com.nuvio.tv.core.cleanstream.CleanStreamSettings.flow
+            .map { it.libraryRow }
+            .distinctUntilChanged()
+            .collect { scheduleUpdateCatalogRows() }
+    }
+}
+
+/** "My Library": newest added first, when the profile turned it on. */
+internal fun HomeViewModel.cleanLibraryRow(): CatalogRow? {
+    if (!com.nuvio.tv.core.cleanstream.CleanStreamSettings.current.libraryRow) return null
+    val items = cleanLibraryEntries
+        .sortedByDescending { it.listedAt }
+        .take(30)
+        .map { e ->
+            MetaPreview(
+                id = e.id,
+                type = ContentType.fromString(e.type),
+                rawType = e.type,
+                name = e.name,
+                poster = e.poster,
+                posterShape = e.posterShape,
+                background = e.background,
+                logo = e.logo,
+                description = e.description,
+                releaseInfo = e.releaseInfo,
+                imdbRating = e.imdbRating,
+                genres = e.genres,
+            )
+        }
+    if (items.isEmpty()) return null
+    return CatalogRow(
+        addonId = LIBRARY_ROW_ADDON_ID,
+        addonName = "Nuvio Clean",
+        addonBaseUrl = "",
+        catalogId = "my-library",
+        catalogName = CleanText.t("My Library", "مكتبتي"),
+        type = ContentType.fromString("movie"),
+        rawType = "movie",
+        items = items,
+        hasMore = false, // never paged; "See all" (30 shown) opens Library
+    )
 }
 
 /** The "Coming up" row: dated titles from a week ago on, at most 14 (no "See all"). */
@@ -73,9 +125,13 @@ internal fun HomeViewModel.cleanScheduleRow(): CatalogRow? {
     )
 }
 
-/** Put the "Coming up" row right after the first run of Nuvio Clean rows (else on top). */
+/** Put the "Coming up" and "My Library" rows right after the first run of Nuvio Clean rows (else on top). */
 internal fun HomeViewModel.withCleanScheduleRow(rows: List<HomeRow>): List<HomeRow> {
-    val row = runCatching { cleanScheduleRow() }.getOrNull() ?: return rows
+    val added = listOfNotNull(
+        runCatching { cleanScheduleRow() }.getOrNull(),
+        runCatching { cleanLibraryRow() }.getOrNull(),
+    ).map { HomeRow.Catalog(it) }
+    if (added.isEmpty()) return rows
     fun isClean(r: HomeRow): Boolean = when (r) {
         is HomeRow.Catalog -> r.row.addonId == CleanStreamFirstRun.ADDON_ID
         is HomeRow.CollectionRow -> r.collection.id.startsWith("cs-") || r.collection.id.startsWith("cleanstream-")
@@ -83,5 +139,5 @@ internal fun HomeViewModel.withCleanScheduleRow(rows: List<HomeRow>): List<HomeR
     }
     val first = rows.indexOfFirst(::isClean)
     val at = if (first < 0) 0 else (first until rows.size).firstOrNull { !isClean(rows[it]) } ?: rows.size
-    return rows.take(at) + HomeRow.Catalog(row) + rows.drop(at)
+    return rows.take(at) + added + rows.drop(at)
 }

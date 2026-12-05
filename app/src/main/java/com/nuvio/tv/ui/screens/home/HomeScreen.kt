@@ -539,6 +539,12 @@ fun HomeScreen(
 
     // NuvioTv-Clean: the one-time "Add the recommended add-ons?" question
     com.nuvio.tv.ui.components.CleanStreamStarterAddonsDialog()
+    // NuvioTv-Clean: "What should Nuvio Clean skip?", once for profiles made before it
+    val cleanProfileId by viewModel.profileManager.activeProfileId.collectAsStateWithLifecycle()
+    com.nuvio.tv.ui.components.CleanStreamFilterFirstRunQuestion(
+        profileId = cleanProfileId,
+        profileName = viewModel.profileManager.activeProfile?.name,
+    )
     // NuvioTv-Clean: the Schedule's reminder card, once on the day
     com.nuvio.tv.ui.components.CleanStreamReminderCard(
         schedule = viewModel.cleanSchedule,

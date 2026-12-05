@@ -83,6 +83,8 @@ data class CleanStreamConfig(
     val welcomeSound: Boolean = true,
     /** Which welcome sound: "logo" (default), "chime" or "off" (CleanStreamWelcomeSound). */
     val welcomeSoundStyle: String = "logo",
+    /** Per profile: a "My Library" row on Home (off by default; the owner's request, December 2026). */
+    val libraryRow: Boolean = false,
 )
 
 /** Choices offered in settings, cycled by pressing the row. */
@@ -229,6 +231,7 @@ object CleanStreamSettings {
     private const val KEY_SUB_WORDS_PREFIX = "subtitle_mute_words_"
     private const val KEY_SKIP_BUTTON_PREFIX = "skip_with_button_"
     private const val KEY_REVIEW_PREFIX = "review_scenes_"
+    private const val KEY_LIBRARY_ROW_PREFIX = "library_row_"
     private const val KEY_AI_HINTS = "ai_hints_enabled"
     private const val KEY_WELCOME_SOUND = "welcome_sound"
     private const val KEY_WELCOME_SOUND_STYLE = "welcome_sound_style"
@@ -263,9 +266,7 @@ object CleanStreamSettings {
         state.value = CleanStreamConfig(
             enabled = p.getBoolean(KEY_ENABLED, true),
             serverUrl = p.getString(KEY_SERVER, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_SERVER_URL,
-            levels = CleanStreamCategory.entries.associateWith { cat ->
-                CleanStreamLevel.from(p.getString("level_${cat.key}", null)) ?: cat.defaultLevel
-            },
+            levels = levelsFor(p, activeProfileId),
             marginMs = p.getLong(KEY_MARGIN, 1_000L),
             offsetMs = p.getLong(KEY_OFFSET, 0L),
             quickSeverity = p.getString(KEY_QUICK_SEVERITY, null) ?: "medium",
@@ -273,6 +274,7 @@ object CleanStreamSettings {
             customMuteWords = p.getString(KEY_SUB_WORDS_PREFIX + activeProfileId, null) ?: "",
             skipWithButton = p.getBoolean(KEY_SKIP_BUTTON_PREFIX + activeProfileId, defaultSkipWithButton(activeProfileId)),
             reviewScenes = p.getBoolean(KEY_REVIEW_PREFIX + activeProfileId, false),
+            libraryRow = p.getBoolean(KEY_LIBRARY_ROW_PREFIX + activeProfileId, false),
             editorKey = p.getString(KEY_EDITOR, null) ?: "",
             sendCrashReports = p.getBoolean(KEY_SEND_REPORTS, false),
             cleanRowsFirst = p.getBoolean(KEY_CLEAN_ROWS_FIRST, true),
@@ -377,7 +379,57 @@ object CleanStreamSettings {
             customMuteWords = p.getString(KEY_SUB_WORDS_PREFIX + profileId, null) ?: "",
             skipWithButton = p.getBoolean(KEY_SKIP_BUTTON_PREFIX + profileId, defaultSkipWithButton(profileId)),
             reviewScenes = p.getBoolean(KEY_REVIEW_PREFIX + profileId, false),
+            levels = levelsFor(p, profileId),
+            libraryRow = p.getBoolean(KEY_LIBRARY_ROW_PREFIX + profileId, false),
         )
+    }
+
+    /** This profile: show a "My Library" row on Home. */
+    fun setLibraryRow(show: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_LIBRARY_ROW_PREFIX + activeProfileId, show)?.apply()
+        state.value = state.value.copy(libraryRow = show)
+    }
+
+    // ---- filter levels, per profile (December 2026; one for the whole TV before) ----
+
+    private const val KEY_FILTERS_ASKED_PREFIX = "filters_asked_"
+
+    /**
+     * A profile's filter levels: its own ("level_<category>_<profile>"), else the levels
+     * the whole TV had before they were per profile ("level_<category>"), else defaults.
+     */
+    private fun levelsFor(p: SharedPreferences, profileId: Int): Map<CleanStreamCategory, CleanStreamLevel> =
+        CleanStreamCategory.entries.associateWith { cat ->
+            CleanStreamLevel.from(p.getString("level_${cat.key}_$profileId", null))
+                ?: CleanStreamLevel.from(p.getString("level_${cat.key}", null))
+                ?: cat.defaultLevel
+        }
+
+    /** A profile's levels as category key -> level key (for CleanStreamFilterChoices). */
+    fun levelKeysFor(context: Context, profileId: Int): Map<String, String> {
+        init(context)
+        val p = prefs ?: return emptyMap()
+        return levelsFor(p, profileId).entries.associate { (cat, level) -> cat.key to level.key }
+    }
+
+    val defaultLevelKeys: Map<String, String>
+        get() = CleanStreamCategory.entries.associate { it.key to it.defaultLevel.key }
+
+    /** Save a profile's levels (category key -> level key) and that it was asked "What to skip". */
+    fun setLevelsFor(context: Context, profileId: Int, levels: Map<String, String>) {
+        init(context)
+        val p = prefs ?: return
+        val edit = p.edit()
+        levels.forEach { (cat, level) -> edit.putString("level_${cat}_$profileId", level) }
+        edit.putBoolean(KEY_FILTERS_ASKED_PREFIX + profileId, true).apply()
+        if (profileId == activeProfileId) state.value = state.value.copy(levels = levelsFor(p, profileId))
+    }
+
+    /** Whether this profile was asked "What should Nuvio Clean skip?" (Create Profile or once on Home). */
+    fun filtersAsked(profileId: Int): Boolean = prefs?.getBoolean(KEY_FILTERS_ASKED_PREFIX + profileId, false) == true
+
+    fun setFiltersAsked(profileId: Int) {
+        prefs?.edit()?.putBoolean(KEY_FILTERS_ASKED_PREFIX + profileId, true)?.apply()
     }
 
     private const val KEY_TITLE_OFFSET_PREFIX = "title_offset_"
@@ -479,7 +531,7 @@ object CleanStreamSettings {
     }
 
     fun setLevel(category: CleanStreamCategory, level: CleanStreamLevel) {
-        prefs?.edit()?.putString("level_${category.key}", level.key)?.apply()
+        prefs?.edit()?.putString("level_${category.key}_$activeProfileId", level.key)?.apply()
         state.value = state.value.copy(levels = state.value.levels + (category to level))
     }
 }

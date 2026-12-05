@@ -64,6 +64,8 @@ fun CleanStreamSettingsContent(
     var showServerDialog by remember { mutableStateOf(false) }
     var showEditorDialog by remember { mutableStateOf(false) }
     var showWordsDialog by remember { mutableStateOf(false) }
+    // NuvioTv-Clean: "What to skip" for the open profile
+    var showSkipChoices by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SettingsDetailHeader(
@@ -154,6 +156,18 @@ fun CleanStreamSettingsContent(
                             },
                             value = if (config.cleanRowsFirst) "On" else "Off",
                             onClick = { CleanStreamSettings.setCleanRowsFirst(!config.cleanRowsFirst) },
+                            modifier = Modifier
+                        )
+                    }
+                    item(key = "cleanstream_library_row") {
+                        SettingsActionRow(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("My Library row on Home (this profile)", "صف مكتبتي في الرئيسية (هذا الملف)"),
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                "Shows the films and shows you saved to your Library as a row on Home, newest first, next to the Nuvio Clean rows",
+                                "يعرض الأفلام والمسلسلات التي حفظتها في المكتبة صفاً في الرئيسية، الأحدث أولاً، بجانب صفوف نوفيو كلين",
+                            ),
+                            value = if (config.libraryRow) com.nuvio.tv.core.cleanstream.CleanText.t("On", "مفعّل") else com.nuvio.tv.core.cleanstream.CleanText.t("Off", "متوقف"),
+                            onClick = { CleanStreamSettings.setLibraryRow(!config.libraryRow) },
                             modifier = Modifier
                         )
                     }
@@ -254,12 +268,25 @@ fun CleanStreamSettingsContent(
                             modifier = Modifier
                         )
                     }
+                    item(key = "cleanstream_skip_choices") {
+                        val skipNow = com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.fromLevels(
+                            config.levels.entries.associate { (cat, level) -> cat.key to level.key }
+                        )
+                        SettingsActionRow(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("What to skip (this profile)", "ما يُتخطى (هذا الملف)"),
+                            subtitle = com.nuvio.tv.ui.components.filterSummary(skipNow),
+                            value = "›",
+                            onClick = { showSkipChoices = true },
+                            enabled = config.enabled,
+                            modifier = Modifier
+                        )
+                    }
                     CleanStreamCategory.entries.forEach { category ->
                         item(key = "cleanstream_level_${category.key}") {
                             val level = config.levels[category] ?: category.defaultLevel
                             SettingsActionRow(
                                 title = category.label,
-                                subtitle = "Press to change: Off, Low, Medium, High",
+                                subtitle = "This profile. Press to change: Off, Low, Medium, High",
                                 value = level.label,
                                 onClick = { CleanStreamSettings.setLevel(category, level.next()) },
                                 enabled = config.enabled,
@@ -287,6 +314,22 @@ fun CleanStreamSettingsContent(
             },
             onReset = { CleanStreamSettings.setServerUrl(""); showServerDialog = false },
             onDismiss = { showServerDialog = false }
+        )
+    }
+
+    if (showSkipChoices) {
+        val profileId = CleanStreamSettings.currentProfileId
+        com.nuvio.tv.ui.components.CleanStreamFilterDialog(
+            title = com.nuvio.tv.core.cleanstream.CleanText.t(
+                "What should Nuvio Clean skip on this profile?",
+                "ما الذي يتخطاه نوفيو كلين في هذا الملف؟",
+            ),
+            initial = com.nuvio.tv.ui.components.currentFilterChoices(context, profileId),
+            onSave = { skip ->
+                com.nuvio.tv.ui.components.saveFilterChoices(context, profileId, skip)
+                showSkipChoices = false
+            },
+            onDismiss = { showSkipChoices = false },
         )
     }
 

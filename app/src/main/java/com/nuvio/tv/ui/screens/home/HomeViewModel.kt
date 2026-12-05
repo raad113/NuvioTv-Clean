@@ -96,6 +96,9 @@ class HomeViewModel @Inject constructor(
         mdbListRepository
     )
 ) : ViewModel() {
+    /** NuvioTv-Clean: the open profile's library, for the optional "My Library" row. */
+    @Volatile internal var cleanLibraryEntries: List<com.nuvio.tv.domain.model.LibraryEntry> = emptyList()
+
     companion object {
         internal const val TAG = "HomeViewModel"
         internal const val STARTUP_GRACE_PERIOD_MS = 1_500L

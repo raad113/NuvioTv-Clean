@@ -572,7 +572,7 @@ fun ProfileSelectionScreen(
                 avatarCatalog = avatarCatalog,
                 isCreating = isCreating,
                 onDismiss = { if (!isCreating) showCreateProfile = false },
-                onCreateProfile = { name, colorHex, avatarId, copyFromProfileId, copyProviderCredentials, forAdults, arabic, addPin ->
+                onCreateProfile = { name, colorHex, avatarId, copyFromProfileId, copyProviderCredentials, forAdults, arabic, addPin, skipKinds ->
                     viewModel.createProfile(
                         name = name,
                         avatarColorHex = colorHex,
@@ -585,6 +585,8 @@ fun ProfileSelectionScreen(
                                 // NuvioTv-Clean: the kind chosen above (adults: scene card)
                                 com.nuvio.tv.core.cleanstream.CleanStreamSettings.setSkipWithButtonFor(context, result.profile.id, forAdults)
                                 com.nuvio.tv.core.cleanstream.CleanStreamLanguage.setForProfile(context, result.profile.id, arabic)
+                                // ...and what it skips (kissing, nudity...)
+                                com.nuvio.tv.ui.components.saveFilterChoices(context, result.profile.id, skipKinds)
                                 showCreateProfile = false
                                 // NuvioTv-Clean: "Add a PIN" was chosen: set it straight away
                                 if (addPin) {
@@ -1441,7 +1443,8 @@ private fun CreateProfileOverlay(
         copyProviderCredentials: Boolean,
         forAdults: Boolean,
         arabic: Boolean,
-        addPin: Boolean
+        addPin: Boolean,
+        skipKinds: Set<com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.Kind>
     ) -> Unit
 ) {
     BackHandler(onBack = onDismiss)
@@ -1459,6 +1462,9 @@ private fun CreateProfileOverlay(
     var profileArabic by remember { mutableStateOf(com.nuvio.tv.core.cleanstream.CleanStreamSettings.current.arabic) }
     // ...and whether to protect it with a PIN (asked right after Create)
     var addPin by remember { mutableStateOf(false) }
+    // ...and what Nuvio Clean skips on it (the owner's request)
+    var skipKinds by remember { mutableStateOf(com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.defaults) }
+    var showSkipChoices by remember { mutableStateOf(false) }
     val selectedAvatar = remember(avatarCatalog, selectedAvatarId) {
         avatarCatalog.find { it.id == selectedAvatarId }
     }
@@ -1619,6 +1625,32 @@ private fun CreateProfileOverlay(
                         maxLines = 4,
                     )
 
+                    // NuvioTv-Clean: what this profile skips (kissing, sex, nudity, violence...)
+                    Text(
+                        text = com.nuvio.tv.core.cleanstream.CleanText.t("What to skip", "ما يُتخطى"),
+                        color = NuvioTheme.colors.TextSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    OverlayButton(
+                        text = com.nuvio.tv.ui.components.filterSummary(skipKinds) + "  ›",
+                        isPrimary = false,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isCreating,
+                        onClick = { showSkipChoices = true }
+                    )
+                    if (showSkipChoices) {
+                        com.nuvio.tv.ui.components.CleanStreamFilterDialog(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                "What should Nuvio Clean skip on this profile?",
+                                "ما الذي يتخطاه نوفيو كلين في هذا الملف؟",
+                            ),
+                            initial = skipKinds,
+                            onSave = { skipKinds = it; showSkipChoices = false },
+                            onDismiss = { showSkipChoices = false },
+                        )
+                    }
+
                     // The profile's language: menus, rows and film information
                     Text(
                         text = com.nuvio.tv.core.cleanstream.CleanText.t("Language", "اللغة"),
@@ -1702,7 +1734,8 @@ private fun CreateProfileOverlay(
                                     copyProviderCredentials,
                                     forAdults,
                                     profileArabic,
-                                    addPin
+                                    addPin,
+                                    skipKinds
                                 )
                             }
                         )
