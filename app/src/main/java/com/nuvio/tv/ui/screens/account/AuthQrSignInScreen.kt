@@ -17,6 +17,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -176,6 +181,7 @@ fun AuthQrSignInScreen(
             .fillMaxSize()
             .background(Color.Black)
             .authGradientBackground()
+            .windowInsetsPadding(WindowInsets.systemBars)
     ) {
         Row(
             modifier = Modifier
@@ -328,10 +334,14 @@ private fun AuthQrLoginPane(
 ) {
     val focusEmail = useEmailLogin && !isSignedIn
     val focusMainAction = !focusEmail && !uiState.isLoading
+    // NuvioTv-Clean: on a phone the pane is taller than the screen, which hid
+    // "Continue without account" below the edge. It now scrolls (centred when it fits).
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
     Column(
-        modifier = modifier.padding(horizontal = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 48.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = if (isSignedIn) {
@@ -433,6 +443,7 @@ private fun AuthQrLoginPane(
                 )
             }
         }
+    }
     }
 }
 
