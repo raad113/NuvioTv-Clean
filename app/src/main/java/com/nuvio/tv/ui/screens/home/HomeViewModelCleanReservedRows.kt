@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.home
 
 import android.content.Context
 import com.nuvio.tv.core.cleanstream.CleanStreamFirstRun
+import com.nuvio.tv.domain.model.HomeLayout
 import com.nuvio.tv.domain.model.stableKey
 import com.nuvio.tv.domain.model.legacyKey
 
