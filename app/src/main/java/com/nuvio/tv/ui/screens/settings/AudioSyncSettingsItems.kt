@@ -152,7 +152,7 @@ internal fun SpeechModelOfferDialog(onDismiss: () -> Unit) {
     val model by SubtitleSyncStatus.speechModel.collectAsStateWithLifecycle()
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    androidx.compose.ui.window.Dialog(
+    com.nuvio.tv.ui.components.TouchDialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {

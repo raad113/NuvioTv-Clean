@@ -3049,7 +3049,7 @@ private fun OpenNewProfileDialog(name: String, onOpen: () -> Unit, onStay: () ->
         repeat(2) { withFrameNanos { } }
         runCatching { openFocus.requestFocus() }
     }
-    androidx.compose.ui.window.Dialog(
+    com.nuvio.tv.ui.components.TouchDialog(
         onDismissRequest = onStay,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
     ) {

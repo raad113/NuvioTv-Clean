@@ -382,6 +382,10 @@ lines.
 - Phones (the owner's choice, December 2026: option B, the TV app made phone-friendly,
   Android only; Windows through an Android player such as BlueStacks). Step 1 done:
   landscape on non-TV devices (`MainActivity`), PIN wheel numbers and arrows tappable.
+  Step 2: taps everywhere. TV buttons (tv-material) ignore touch, so on a non-TV device a
+  short tap presses the deepest pressable item under the finger, found in the Compose
+  semantics tree (`CleanStreamTouchTaps`, hooked in `MainActivity.dispatchTouchEvent`; Compose
+  dialogs are separate windows, so every `Dialog` is `TouchDialog`, which hooks its window).
   Next steps wait for the owner's notes after trying it on a phone.
 - Phone app (touch) and Windows, probably based on `DavidVamaiotu/NuvioMobile-Reshaped`
   (Kotlin Multiplatform; the owner would fork it).

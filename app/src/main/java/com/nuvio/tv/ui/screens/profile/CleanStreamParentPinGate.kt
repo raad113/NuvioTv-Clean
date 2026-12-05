@@ -13,7 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.window.Dialog
+import com.nuvio.tv.ui.components.TouchDialog as Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.nuvio.tv.R
 import com.nuvio.tv.core.cleanstream.CleanStreamSettings

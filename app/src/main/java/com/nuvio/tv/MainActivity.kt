@@ -1392,6 +1392,24 @@ open class MainActivity : ComponentActivity() {
         ambientIdleController.onInteraction()
     }
 
+    // NuvioTv-Clean: on phones and tablets a tap presses the TV button under the finger
+    private val cleanTouchTaps by lazy {
+        if (com.nuvio.tv.core.cleanstream.CleanStreamTouchTaps.isTouchDevice(this)) {
+            com.nuvio.tv.core.cleanstream.CleanStreamTouchTaps(this)
+        } else null
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        val taps = cleanTouchTaps
+        if (taps != null && taps.onTouch(window.decorView, ev)) {
+            val cancel = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (ambientIdleController.consumeKeyEvent(event)) return true
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
