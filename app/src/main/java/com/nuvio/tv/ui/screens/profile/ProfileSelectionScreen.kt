@@ -629,6 +629,13 @@ fun ProfileSelectionScreen(
                             CreateProfileResult.Failed -> {
                                 profileActionMessage = context.getString(R.string.profile_create_error)
                             }
+                            // NuvioTv-Clean: nothing created, the account couldn't be reached
+                            CreateProfileResult.AccountUnreachable -> {
+                                profileActionMessage = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                    "Couldn't reach your Nuvio account, so the profile wasn't made. Check the internet and try again.",
+                                    "تعذر الوصول إلى حسابك في نوفيو، لذلك لم يُنشأ الملف. تحقق من الإنترنت وحاول مرة أخرى.",
+                                )
+                            }
                         }
                     }
                 }

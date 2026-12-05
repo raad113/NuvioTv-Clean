@@ -62,6 +62,10 @@ class ProfileSyncService @Inject constructor(
         }
     }
 
+    /** NuvioTv-Clean: signed in to a Nuvio account, so profiles are kept in the account too. */
+    val isSignedIn: Boolean
+        get() = authManager.authState.value is AuthState.FullAccount
+
     suspend fun pushToRemote(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val profiles = profileManager.profiles.value

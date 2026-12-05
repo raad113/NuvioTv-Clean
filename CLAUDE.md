@@ -92,7 +92,10 @@ with `CleanStream`, or are marked `NuvioTv-Clean:` in comments.
   when a profile is created or deleted) clears Nuvio Clean's per-profile flags and
   settings (keys ending `_<id>`), or a new profile got no Nuvio Clean rows.
   Creating a profile also first pulls the account's profile list (so the new
-  profile never takes an account profile's number), clears this TV's leftover data
+  profile never takes an account profile's number: it had, and on entering it the
+  account's profile replaced it; signed in and the account unreachable after 3 tries =
+  nothing is created, "Couldn't reach your Nuvio account"; the new list is pushed with
+  3 tries, else the profile is removed again), clears this TV's leftover data
   for the number, and deletes the account's leftover data for it
   (`sync_delete_profile_data`): a new profile had shown a deleted profile's Continue
   Watching (December 2026).

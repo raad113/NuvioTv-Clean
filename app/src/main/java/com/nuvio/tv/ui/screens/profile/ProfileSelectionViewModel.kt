@@ -34,6 +34,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 sealed interface CreateProfileResult {
+    /** NuvioTv-Clean: signed in, but the account couldn't be reached: nothing was created. */
+    data object AccountUnreachable : CreateProfileResult
     data class Created(
         val profile: UserProfile,
         val settingsCopyResult: Result<Unit>?
@@ -195,8 +197,16 @@ class ProfileSelectionViewModel @Inject constructor(
             _isCreating.value = true
             val result = try {
                 // NuvioTv-Clean: first get the account's own profile list, so the new
-                // profile never takes the number of a profile the account already has
-                val accountListed = profileSyncService.pullFromRemote(force = true).isSuccess
+                // profile never takes the number of a profile the account already has.
+                // Before, it could: on entering it, the account's profile with that number
+                // replaced it (the owner's report, December 2026). Signed in and the account
+                // can't be reached: create nothing rather than a profile that will vanish.
+                val signedIn = profileSyncService.isSignedIn
+                val accountListed = signedIn && retrying { profileSyncService.pullFromRemote(force = true).isSuccess }
+                if (signedIn && !accountListed) {
+                    onComplete(CreateProfileResult.AccountUnreachable)
+                    return@launch
+                }
                 val profile = profileManager.createProfile(
                     name = name,
                     avatarColorHex = avatarColorHex,
@@ -207,7 +217,13 @@ class ProfileSelectionViewModel @Inject constructor(
                     // keeps under it (watch history of a profile deleted before) is left over:
                     // remove it, or the new profile shows another profile's Continue Watching
                     if (accountListed) profileSyncService.deleteProfileData(profile.id)
-                    profileSyncService.pushToRemote()
+                    // The account must know the new profile, or the next sync removes it
+                    val saved = retrying { profileSyncService.pushToRemote().isSuccess }
+                    if (signedIn && !saved) {
+                        profileManager.deleteProfile(profile.id)
+                        onComplete(CreateProfileResult.AccountUnreachable)
+                        return@launch
+                    }
                     val copyResult = copyFromProfileId?.let { sourceProfileId ->
                         profileSettingsSyncService.copyProfileSetup(
                             sourceProfileId = sourceProfileId,
@@ -230,6 +246,15 @@ class ProfileSelectionViewModel @Inject constructor(
             }
             onComplete(result)
         }
+    }
+
+    /** NuvioTv-Clean: up to 3 tries, a second apart. */
+    private suspend fun retrying(block: suspend () -> Boolean): Boolean {
+        repeat(3) { attempt ->
+            if (block()) return true
+            if (attempt < 2) delay(1_000)
+        }
+        return false
     }
 
     fun copyProfileSettings(
