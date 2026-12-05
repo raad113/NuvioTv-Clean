@@ -327,16 +327,19 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     maybeFindCleanStreamHints(positionMs)
     checkCleanStreamFinish(positionMs)
     checkCleanStreamAiHints(positionMs)
-    if (config.skipWithButton) trackCleanStreamAsk(positionMs, config.offsetMs)
+    // The scene card, for the kinds this profile chose "Ask" for in "What to skip"
+    if (config.askKinds.isNotEmpty() || config.skipWithButton) trackCleanStreamAsk(positionMs, config.offsetMs)
     // Timing adjustment and safety margin from settings
     // Profiles that skip by themselves (e.g. children's) also skip unconfirmed scenes,
     // so they stay protected while the data is being checked. Unconfirmed word mutes apply
     // on every profile (muting a word costs nothing if it was marked wrongly)
+    // Kinds set to "Skip" are skipped by themselves on every profile (unconfirmed ones
+    // too, as on children's profiles); kinds set to "Ask" are left to the scene card
     val candidates = com.nuvio.tv.core.cleanstream.CleanStreamRules.candidates(
-        skipsByThemselves = !config.skipWithButton,
+        skipsByThemselves = true,
         confirmed = cleanSkips,
         pending = cleanPending,
-    )
+    ).filterNot { com.nuvio.tv.core.cleanstream.CleanStreamRules.asks(it, config.askKinds, config.skipWithButton) }
     val active: CleanSkip? = com.nuvio.tv.core.cleanstream.CleanStreamRules.activeScene(
         positionMs = positionMs,
         candidates = candidates,
@@ -394,8 +397,7 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     if (active == null || active.channel == "audio") return
     // In a watch party only the host controls playback (muting above still applies)
     if (isPartyControlLocked) return
-    // This profile prefers a "Skip" button (see cleanStreamPendingIntervals)
-    if (config.skipWithButton) return
+    // (Scenes the card asks about are not among the candidates, see above)
 
     val now = SystemClock.elapsedRealtime()
     if (now - cleanLastSeekAt < CLEAN_SEEK_GUARD_MS) return

@@ -39,6 +39,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Text
 import com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices
 import com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.Kind
+import com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.Mode
 import com.nuvio.tv.core.cleanstream.CleanStreamSettings
 import com.nuvio.tv.core.cleanstream.CleanStreamStarterAddons
 import com.nuvio.tv.core.cleanstream.CleanText
@@ -75,15 +76,16 @@ private fun kindNote(kind: Kind): String = when (kind) {
     Kind.FEAR -> CleanText.t("Scenes that may scare children", "مشاهد قد تخيف الأطفال")
 }
 
-/** A short line of what is skipped, for the Create Profile button. */
-fun filterSummary(skip: Set<Kind>): String {
-    val skipped = Kind.entries.filter { it in skip }
-    return when {
-        skipped.isEmpty() -> CleanText.t("Nothing skipped", "لا يُتخطى شيء")
-        skipped.size == Kind.entries.size -> CleanText.t("Everything", "كل شيء")
-        else -> CleanText.t("Skips ${skipped.size} of ${Kind.entries.size}: ", "يتخطى ${skipped.size} من ${Kind.entries.size}: ") +
-            skipped.joinToString(CleanText.t(", ", "، ")) { kindName(it) }
-    }
+/** A short line of the choices, for the Create Profile button and the Settings row. */
+fun filterSummary(modes: Map<Kind, Mode>): String {
+    val skip = Kind.entries.filter { modes[it] == Mode.SKIP }
+    val ask = Kind.entries.filter { modes[it] == Mode.ASK }
+    if (skip.isEmpty() && ask.isEmpty()) return CleanText.t("Nothing skipped", "لا يُتخطى شيء")
+    val sep = CleanText.t(", ", "، ")
+    return listOfNotNull(
+        skip.takeIf { it.isNotEmpty() }?.let { CleanText.t("Skip: ", "تخطٍّ: ") + it.joinToString(sep) { k -> kindName(k) } },
+        ask.takeIf { it.isNotEmpty() }?.let { CleanText.t("Ask: ", "اسأل: ") + it.joinToString(sep) { k -> kindName(k) } },
+    ).joinToString(" · ")
 }
 
 /**
@@ -93,11 +95,11 @@ fun filterSummary(skip: Set<Kind>): String {
 @Composable
 fun CleanStreamFilterDialog(
     title: String,
-    initial: Set<Kind>,
-    onSave: (Set<Kind>) -> Unit,
+    initial: Map<Kind, Mode>,
+    onSave: (Map<Kind, Mode>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var skip by remember { mutableStateOf(initial) }
+    var modes by remember { mutableStateOf(initial) }
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -114,19 +116,22 @@ fun CleanStreamFilterDialog(
         ) {
             Text(title, color = Color(0xFFEEF2F8), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                CleanText.t("Press OK to switch between Skip and Allow.", "اضغط OK للتبديل بين تخطٍّ وسماح."),
+                CleanText.t(
+                    "Press OK to change. Skip: skipped by itself. Ask: a card asks \"Skip?\" when it starts. Allow: plays.",
+                    "اضغط OK للتغيير. تخطٍّ: يُتخطى تلقائياً. اسأل: تسأل بطاقة \"تخطي؟\" عند بدايته. سماح: يُعرض.",
+                ),
                 color = Color(0xFFB4BFCE),
                 fontSize = 14.sp,
             )
             Kind.entries.forEachIndexed { index, kind ->
                 ChoiceRow(
                     kind = kind,
-                    skipped = kind in skip,
+                    mode = modes[kind] ?: Mode.ALLOW,
                     modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
-                ) { skip = CleanStreamFilterChoices.toggle(skip, kind) }
+                ) { modes = CleanStreamFilterChoices.next(modes, kind) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
-                PillButton(CleanText.t("Save", "حفظ"), primary = true) { onSave(skip) }
+                PillButton(CleanText.t("Save", "حفظ"), primary = true) { onSave(modes) }
                 PillButton(CleanText.t("Cancel", "إلغاء"), primary = false, onClick = onDismiss)
             }
         }
@@ -134,7 +139,8 @@ fun CleanStreamFilterDialog(
 }
 
 @Composable
-private fun ChoiceRow(kind: Kind, skipped: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ChoiceRow(kind: Kind, mode: Mode, modifier: Modifier, onClick: () -> Unit) {
+    val skipped = mode != Mode.ALLOW
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
     Row(
@@ -153,16 +159,19 @@ private fun ChoiceRow(kind: Kind, skipped: Boolean, modifier: Modifier, onClick:
         }
         Box(
             modifier = Modifier
-                .width(110.dp)
+                .width(120.dp)
                 .background(if (skipped) Teal.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f), RoundedCornerShape(50))
                 .border(1.dp, if (skipped) Teal else Color.White.copy(alpha = 0.2f), RoundedCornerShape(50))
                 .padding(vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                if (skipped) {
-                    if (kind == Kind.LANGUAGE) CleanText.t("✓ Mute", "✓ كتم") else CleanText.t("✓ Skip", "✓ تخطٍّ")
-                } else CleanText.t("Allow", "سماح"),
+                when {
+                    mode == Mode.ALLOW -> CleanText.t("Allow", "سماح")
+                    kind == Kind.LANGUAGE -> CleanText.t("✓ Mute", "✓ كتم")
+                    mode == Mode.ASK -> CleanText.t("? Ask", "؟ اسأل")
+                    else -> CleanText.t("✓ Skip", "✓ تخطٍّ")
+                },
                 color = if (skipped) Mint else Color.White.copy(alpha = 0.75f),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -172,11 +181,11 @@ private fun ChoiceRow(kind: Kind, skipped: Boolean, modifier: Modifier, onClick:
 }
 
 @Composable
-private fun PillButton(text: String, primary: Boolean, onClick: () -> Unit) {
+private fun PillButton(text: String, primary: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(50)
     Box(
-        modifier = Modifier
+        modifier = modifier
             .background(
                 when {
                     focused && primary -> Teal
@@ -196,29 +205,28 @@ private fun PillButton(text: String, primary: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Save [skip] as [profileId]'s filter levels. */
-fun saveFilterChoices(context: Context, profileId: Int, skip: Set<Kind>) {
+/** Save [modes] as [profileId]'s filter levels and the kinds its scene card asks about. */
+fun saveFilterChoices(context: Context, profileId: Int, modes: Map<Kind, Mode>) {
     val current = CleanStreamSettings.levelKeysFor(context, profileId)
+    CleanStreamSettings.setAskKindsFor(context, profileId, CleanStreamFilterChoices.askKinds(modes))
     CleanStreamSettings.setLevelsFor(
         context, profileId,
-        CleanStreamFilterChoices.toLevels(skip, current, CleanStreamSettings.defaultLevelKeys),
+        CleanStreamFilterChoices.toLevels(modes, current, CleanStreamSettings.defaultLevelKeys),
     )
 }
 
-/** What [profileId] skips now. */
-fun currentFilterChoices(context: Context, profileId: Int): Set<Kind> =
-    CleanStreamFilterChoices.fromLevels(CleanStreamSettings.levelKeysFor(context, profileId))
-
-/** True while the one-time question is on screen (other Home cards wait). */
-object CleanStreamFilterQuestion {
-    private val _showing = MutableStateFlow(false)
-    val showing: StateFlow<Boolean> = _showing.asStateFlow()
-    internal fun set(value: Boolean) { _showing.value = value }
-}
+/** What [profileId] does now with each kind. */
+fun currentFilterChoices(context: Context, profileId: Int): Map<Kind, Mode> =
+    CleanStreamFilterChoices.fromSettings(
+        CleanStreamSettings.levelKeysFor(context, profileId),
+        CleanStreamSettings.askKindsFor(context, profileId),
+    )
 
 /**
  * Once per profile, on Home: profiles made before "What to skip" was in Create Profile
- * are asked now. Cancel or Back keeps what they had and doesn't ask again.
+ * are asked now. Cancel keeps what they had and doesn't ask again. On a children's
+ * profile a grown-up enters the main profile's PIN first (when it has one); "Later"
+ * asks again at the next start of the app.
  */
 @Composable
 fun CleanStreamFilterFirstRunQuestion(profileId: Int, profileName: String?) {
@@ -226,23 +234,97 @@ fun CleanStreamFilterFirstRunQuestion(profileId: Int, profileName: String?) {
     val starterOffer by CleanStreamStarterAddons.offer.collectAsState()
     var asked by remember(profileId) {
         CleanStreamSettings.init(context)
-        mutableStateOf(CleanStreamSettings.filtersAsked(profileId))
+        mutableStateOf(CleanStreamSettings.filtersAsked(profileId) || profileId in CleanStreamFilterQuestion.laterThisRun)
     }
     val show = !asked && starterOffer == null
     LaunchedEffect(show) { CleanStreamFilterQuestion.set(show) }
     if (!show) return
-    val initial = remember(profileId) { currentFilterChoices(context, profileId) }
-    CleanStreamFilterDialog(
-        title = if (profileName.isNullOrBlank()) CleanText.t("What should Nuvio Clean skip on this profile?", "ما الذي يتخطاه نوفيو كلين في هذا الملف؟")
-        else CleanText.t("What should Nuvio Clean skip for $profileName?", "ما الذي يتخطاه نوفيو كلين لـ $profileName؟"),
-        initial = initial,
-        onSave = { skip ->
-            saveFilterChoices(context, profileId, skip)
-            asked = true
-        },
-        onDismiss = {
-            CleanStreamSettings.setFiltersAsked(profileId)
-            asked = true
-        },
-    )
+    // null while checking whether a grown-up's PIN is needed
+    var needsPin by remember(profileId) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(profileId) {
+        needsPin = com.nuvio.tv.ui.screens.profile.cleanStreamNeedsParentPin(context, profileId)
+    }
+    var stage by remember(profileId) { mutableStateOf("intro") }
+    val later = {
+        CleanStreamFilterQuestion.laterThisRun += profileId
+        asked = true
+    }
+    when {
+        needsPin == null -> return
+        needsPin == true && stage == "intro" -> ParentIntro(
+            profileName = profileName,
+            onEnterPin = { stage = "pin" },
+            onLater = later,
+        )
+        needsPin == true && stage == "pin" -> com.nuvio.tv.ui.screens.profile.CleanStreamParentPinGate(
+            onUnlocked = { stage = "choose" },
+            onCancel = later,
+        )
+        else -> {
+            val initial = remember(profileId) { currentFilterChoices(context, profileId) }
+            CleanStreamFilterDialog(
+                title = if (profileName.isNullOrBlank()) CleanText.t("What should Nuvio Clean skip on this profile?", "ما الذي يتخطاه نوفيو كلين في هذا الملف؟")
+                else CleanText.t("What should Nuvio Clean skip for $profileName?", "ما الذي يتخطاه نوفيو كلين لـ $profileName؟"),
+                initial = initial,
+                onSave = { modes ->
+                    saveFilterChoices(context, profileId, modes)
+                    asked = true
+                },
+                onDismiss = {
+                    CleanStreamSettings.setFiltersAsked(profileId)
+                    asked = true
+                },
+            )
+        }
+    }
+}
+
+/** "A grown-up needs to choose": before the main profile's PIN on a children's profile. */
+@Composable
+private fun ParentIntro(profileName: String?, onEnterPin: () -> Unit, onLater: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Dialog(onDismissRequest = onLater, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val shape = RoundedCornerShape(20.dp)
+        Column(
+            modifier = Modifier
+                .widthIn(max = 600.dp)
+                .background(Color(0xFF161C26), shape)
+                .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+                .padding(horizontal = 30.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                CleanText.t("New: choose what to skip", "جديد: اختر ما يُتخطى"),
+                color = Color(0xFFEEF2F8), fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                if (profileName.isNullOrBlank()) CleanText.t(
+                    "A parent can now choose what Nuvio Clean skips on this profile: kissing, nudity, violence and more. Enter the main profile's PIN to choose.",
+                    "يمكن للوالدين الآن اختيار ما يتخطاه نوفيو كلين في هذا الملف: التقبيل والعري والعنف وغيرها. أدخل رمز الملف الرئيسي للاختيار.",
+                ) else CleanText.t(
+                    "A parent can now choose what Nuvio Clean skips for $profileName: kissing, nudity, violence and more. Enter the main profile's PIN to choose.",
+                    "يمكن للوالدين الآن اختيار ما يتخطاه نوفيو كلين لـ $profileName: التقبيل والعري والعنف وغيرها. أدخل رمز الملف الرئيسي للاختيار.",
+                ),
+                color = Color(0xFFB4BFCE), fontSize = 15.sp, lineHeight = 21.sp,
+            )
+            Text(
+                CleanText.t("Until then, everything stays as it is.", "حتى ذلك الحين يبقى كل شيء كما هو."),
+                color = Color(0xFF8D99AB), fontSize = 13.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PillButton(CleanText.t("Enter PIN", "إدخال الرمز"), primary = true, modifier = Modifier.focusRequester(focus), onClick = onEnterPin)
+                PillButton(CleanText.t("Later", "لاحقاً"), primary = false, onClick = onLater)
+            }
+        }
+    }
+}
+
+/** True while the one-time question is on screen (other Home cards wait). */
+object CleanStreamFilterQuestion {
+    private val _showing = MutableStateFlow(false)
+    val showing: StateFlow<Boolean> = _showing.asStateFlow()
+    internal fun set(value: Boolean) { _showing.value = value }
+    /** Profiles whose grown-up chose "Later": asked again at the next start of the app. */
+    internal val laterThisRun = mutableSetOf<Int>()
 }

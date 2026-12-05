@@ -184,7 +184,7 @@ enum class ProfileSelectionMode {
     Management
 }
 
-private sealed interface ProfilePinOverlayState {
+internal sealed interface ProfilePinOverlayState {
     val profile: UserProfile
 
     data class Unlock(override val profile: UserProfile) : ProfilePinOverlayState
@@ -1444,7 +1444,7 @@ private fun CreateProfileOverlay(
         forAdults: Boolean,
         arabic: Boolean,
         addPin: Boolean,
-        skipKinds: Set<com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.Kind>
+        skipKinds: Map<com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.Kind, com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.Mode>
     ) -> Unit
 ) {
     BackHandler(onBack = onDismiss)
@@ -1463,7 +1463,9 @@ private fun CreateProfileOverlay(
     // ...and whether to protect it with a PIN (asked right after Create)
     var addPin by remember { mutableStateOf(false) }
     // ...and what Nuvio Clean skips on it (the owner's request)
-    var skipKinds by remember { mutableStateOf(com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.defaults) }
+    // (follows Family / Adults until changed: children skip, adults are asked)
+    var chosenSkipKinds by remember { mutableStateOf<Map<com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.Kind, com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.Mode>?>(null) }
+    val skipKinds = chosenSkipKinds ?: com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.defaults(forAdults)
     var showSkipChoices by remember { mutableStateOf(false) }
     val selectedAvatar = remember(avatarCatalog, selectedAvatarId) {
         avatarCatalog.find { it.id == selectedAvatarId }
@@ -1646,7 +1648,7 @@ private fun CreateProfileOverlay(
                                 "ما الذي يتخطاه نوفيو كلين في هذا الملف؟",
                             ),
                             initial = skipKinds,
-                            onSave = { skipKinds = it; showSkipChoices = false },
+                            onSave = { chosenSkipKinds = it; showSkipChoices = false },
                             onDismiss = { showSkipChoices = false },
                         )
                     }
@@ -2232,7 +2234,7 @@ private fun EditProfileOverlay(
 }
 
 @Composable
-private fun ProfilePinOverlay(
+internal fun ProfilePinOverlay(
     state: ProfilePinOverlayState,
     isWorking: Boolean,
     errorMessage: String?,

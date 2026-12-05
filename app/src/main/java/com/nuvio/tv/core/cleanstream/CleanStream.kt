@@ -83,8 +83,14 @@ data class CleanStreamConfig(
     val welcomeSound: Boolean = true,
     /** Which welcome sound: "logo" (default), "chime" or "off" (CleanStreamWelcomeSound). */
     val welcomeSoundStyle: String = "logo",
-    /** Per profile: a "My Library" row on Home (off by default; the owner's request, December 2026). */
-    val libraryRow: Boolean = false,
+    /** Per profile: a "My Library" row on Home (on by default; the owner's request, December 2026). */
+    val libraryRow: Boolean = true,
+    /**
+     * Per profile: the kinds of scene the scene card asks about (CleanStreamFilterChoices
+     * Kind names); every other flagged kind is skipped by itself. Until the profile chose
+     * in "What to skip": every kind on adults' profiles, none on children's.
+     */
+    val askKinds: Set<String> = emptySet(),
 )
 
 /** Choices offered in settings, cycled by pressing the row. */
@@ -274,7 +280,8 @@ object CleanStreamSettings {
             customMuteWords = p.getString(KEY_SUB_WORDS_PREFIX + activeProfileId, null) ?: "",
             skipWithButton = p.getBoolean(KEY_SKIP_BUTTON_PREFIX + activeProfileId, defaultSkipWithButton(activeProfileId)),
             reviewScenes = p.getBoolean(KEY_REVIEW_PREFIX + activeProfileId, false),
-            libraryRow = p.getBoolean(KEY_LIBRARY_ROW_PREFIX + activeProfileId, false),
+            libraryRow = p.getBoolean(KEY_LIBRARY_ROW_PREFIX + activeProfileId, true),
+            askKinds = askKindsFor(p, activeProfileId),
             editorKey = p.getString(KEY_EDITOR, null) ?: "",
             sendCrashReports = p.getBoolean(KEY_SEND_REPORTS, false),
             cleanRowsFirst = p.getBoolean(KEY_CLEAN_ROWS_FIRST, true),
@@ -380,8 +387,32 @@ object CleanStreamSettings {
             skipWithButton = p.getBoolean(KEY_SKIP_BUTTON_PREFIX + profileId, defaultSkipWithButton(profileId)),
             reviewScenes = p.getBoolean(KEY_REVIEW_PREFIX + profileId, false),
             levels = levelsFor(p, profileId),
-            libraryRow = p.getBoolean(KEY_LIBRARY_ROW_PREFIX + profileId, false),
+            libraryRow = p.getBoolean(KEY_LIBRARY_ROW_PREFIX + profileId, true),
+            askKinds = askKindsFor(p, profileId),
         )
+    }
+
+    private const val KEY_ASK_KINDS_PREFIX = "ask_kinds_"
+
+    /** The kinds the card asks about: the profile's own choice, else all (adults) or none (children). */
+    private fun askKindsFor(p: SharedPreferences, profileId: Int): Set<String> =
+        p.getStringSet(KEY_ASK_KINDS_PREFIX + profileId, null)?.toSet()
+            ?: if (p.getBoolean(KEY_SKIP_BUTTON_PREFIX + profileId, defaultSkipWithButton(profileId)))
+                CleanStreamFilterChoices.Kind.entries.filter { it.canAsk }.map { it.name }.toSet()
+            else emptySet()
+
+    /** A profile's card kinds now (Kind names). */
+    fun askKindsFor(context: Context, profileId: Int): Set<String> {
+        init(context)
+        return prefs?.let { askKindsFor(it, profileId) } ?: emptySet()
+    }
+
+    /** Save the kinds the card asks about for [profileId]. */
+    fun setAskKindsFor(context: Context, profileId: Int, kinds: Set<String>) {
+        init(context)
+        val p = prefs ?: return
+        p.edit().putStringSet(KEY_ASK_KINDS_PREFIX + profileId, kinds).apply()
+        if (profileId == activeProfileId) state.value = state.value.copy(askKinds = kinds)
     }
 
     /** This profile: show a "My Library" row on Home. */
@@ -498,14 +529,19 @@ object CleanStreamSettings {
      * children and family (false, scenes skipped by themselves).
      */
     fun setSkipWithButtonFor(context: Context, profileId: Int, withButton: Boolean) {
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_SKIP_BUTTON_PREFIX + profileId, withButton).apply()
-        if (profileId == activeProfileId) state.value = state.value.copy(skipWithButton = withButton)
+        val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        p.edit().putBoolean(KEY_SKIP_BUTTON_PREFIX + profileId, withButton).apply()
+        if (profileId == activeProfileId) state.value = state.value.copy(skipWithButton = withButton, askKinds = askKindsFor(p, profileId))
     }
 
     fun setSkipWithButton(withButton: Boolean) {
-        prefs?.edit()?.putBoolean(KEY_SKIP_BUTTON_PREFIX + activeProfileId, withButton)?.apply()
-        state.value = state.value.copy(skipWithButton = withButton)
+        val p = prefs
+        p?.edit()?.putBoolean(KEY_SKIP_BUTTON_PREFIX + activeProfileId, withButton)
+            ?.remove(KEY_ASK_KINDS_PREFIX + activeProfileId)?.apply()
+        state.value = state.value.copy(
+            skipWithButton = withButton,
+            askKinds = p?.let { askKindsFor(it, activeProfileId) } ?: state.value.askKinds,
+        )
     }
 
     /** This profile: watch unconfirmed scenes and say afterwards whether they were right. */
@@ -929,6 +965,7 @@ object CleanStreamClient {
                 refId = o.optString("refId").takeIf { it.isNotBlank() && it != "null" },
                 durationMs = o.optLong("durationMs", 0).takeIf { it > 0 },
                 category = o.optString("category"),
+                severity = o.optString("severity"),
                 disputed = o.optBoolean("disputed", false),
                 forChildren = o.optBoolean("forChildren", true),
             )

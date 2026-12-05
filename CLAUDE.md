@@ -276,17 +276,28 @@ Today / Tomorrow / This week / Later / Not announced / Ended) or a Month grid. O
 reminder is a card on Home on the day (or up to 3 days later), once per episode
 (`CleanStreamReminderCard`; reminders per profile on the TV). Home's "Coming up" row
 (up to 14, placed after the Nuvio Clean rows, `HomeViewModelCleanSchedule.kt`).
-An optional "My Library" row (Settings > Nuvio Clean, per profile, off by default; newest
+A "My Library" row (Settings > Nuvio Clean, per profile, on by default (the owner's choice); newest
 added first, up to 30; "See all" opens Library) goes next to it.
 
 **What to skip, per profile.** Filter levels are per profile since December 2026
 (`level_<category>_<profile>`, falling back to the old whole-TV `level_<category>`).
-Create Profile has "What to skip" (Kissing, Sex scenes, Nudity, Violence, Strong language
-(muted), Drugs and alcohol, Frightening scenes; each Skip or Allow; the first five
-preselected); profiles made before are asked once on Home (`CleanStreamFilterFirstRunQuestion`,
-Cancel keeps their levels); Settings > Nuvio Clean > "What to skip (this profile)" changes
-it. Kissing is `sex`/`low`, so "allow kissing, skip sex" = Sex at Medium, both = High
+Each kind (Kissing, Sex scenes, Nudity, Violence, Strong language, Drugs and alcohol,
+Frightening scenes) is **Skip** (by itself), **Ask** (the scene card, only for that kind)
+or **Allow**; strong language is Mute or Allow (the owner's choice). Saved as levels plus
+the card's kinds (`askKinds`, `ask_kinds_<profile>`; without a saved choice: every kind on
+adults' profiles, none on children's, so older profiles behave as before). The player
+skips "Skip" kinds by itself on every profile (unconfirmed ones too, as on children's) and
+leaves "Ask" kinds to the card (`CleanStreamRules.asks`, scene kind from category and
+severity: kissing = `sex`/`low`). Create Profile has "What to skip" (follows Family = Skip /
+Adults = Ask until changed); profiles made before are asked once on Home
+(`CleanStreamFilterFirstRunQuestion`, Cancel keeps their levels); Settings > Nuvio Clean >
+"What to skip (this profile)" changes it. "Allow kissing, skip sex" = Sex at Medium
 (`CleanStreamFilterChoices`, pure Kotlin, tested; dialog `CleanStreamFilterDialog`).
+**Parent PIN:** on a children's profile (not the main one), the one-time question and the
+Settings rows that weaken protection (Nuvio Clean on/off, how scenes are handled, What to
+skip, the filter levels, subtitle muting) ask for the main profile's PIN first, on the same
+dial (`CleanStreamParentPinGate`); only when the main profile has a PIN. "Later" asks again
+at the next app start (the owner's choice).
 
 **About screen.** Shows the owner's contact email and the repository address (github.com/raad113/NuvioTv-Clean), the owner's request.
 

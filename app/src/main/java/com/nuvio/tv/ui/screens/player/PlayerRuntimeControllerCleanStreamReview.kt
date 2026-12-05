@@ -63,7 +63,9 @@ internal fun PlayerRuntimeController.trackCleanStreamAsk(positionMs: Long, offse
     val current = _uiState.value.cleanReview
     // "Skipped · Go back · Wrong" stays for its few seconds whatever plays now
     if (current?.skipped == true) return
+    val config = com.nuvio.tv.core.cleanstream.CleanStreamSettings.current
     fun playing(s: CleanSkip) = s.channel != "audio" && s.cardId() !in cleanAskDone && !isCleanSkipDisabled(s) &&
+        com.nuvio.tv.core.cleanstream.CleanStreamRules.asks(s, config.askKinds, config.skipWithButton) &&
         positionMs >= s.startMs + offsetMs - ASK_LEAD_MS && positionMs < s.endMs + offsetMs
     val confirmed = cleanSkips.firstOrNull { playing(it) }
     // Viewers said "Not a scene" about a disputed one: it waits for an editor, adults aren't asked

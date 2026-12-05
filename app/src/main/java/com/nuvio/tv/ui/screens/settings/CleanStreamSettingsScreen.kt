@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import kotlinx.coroutines.launch
+
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +68,18 @@ fun CleanStreamSettingsContent(
     var showWordsDialog by remember { mutableStateOf(false) }
     // NuvioTv-Clean: "What to skip" for the open profile
     var showSkipChoices by remember { mutableStateOf(false) }
+    // On a children's profile, changes to what is skipped wait for the main profile's PIN
+    // (when it has one); once entered, it isn't asked again while this screen is open
+    var parentUnlocked by remember { mutableStateOf(false) }
+    var parentPinFor by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val gateScope = androidx.compose.runtime.rememberCoroutineScope()
+    val withParentPin: (() -> Unit) -> Unit = { action ->
+        if (parentUnlocked) action()
+        else gateScope.launch {
+            if (com.nuvio.tv.ui.screens.profile.cleanStreamNeedsParentPin(context, CleanStreamSettings.currentProfileId)) parentPinFor = action
+            else action()
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SettingsDetailHeader(
@@ -87,7 +101,7 @@ fun CleanStreamSettingsContent(
                             title = "Scene skipping",
                             subtitle = "Skip flagged scenes and mute flagged language while playing",
                             checked = config.enabled,
-                            onToggle = { CleanStreamSettings.setEnabled(!config.enabled) },
+                            onToggle = { withParentPin { CleanStreamSettings.setEnabled(!config.enabled) } },
                             modifier = Modifier
                                 .padding(top = NuvioTheme.spacing.xxs)
                                 .then(
@@ -112,7 +126,7 @@ fun CleanStreamSettingsContent(
                             },
                             value = if (config.skipWithButton) com.nuvio.tv.core.cleanstream.CleanText.t("Ask me (adults)", "اسألني (للكبار)")
                             else com.nuvio.tv.core.cleanstream.CleanText.t("Skip by itself (children)", "تخطٍ تلقائي (للأطفال)"),
-                            onClick = { CleanStreamSettings.setSkipWithButton(!config.skipWithButton) },
+                            onClick = { withParentPin { CleanStreamSettings.setSkipWithButton(!config.skipWithButton) } },
                             enabled = config.enabled,
                             modifier = Modifier
                         )
@@ -217,7 +231,7 @@ fun CleanStreamSettingsContent(
                             title = "Mute bad language using subtitles (this profile)",
                             subtitle = "Mutes the sound while subtitle lines with strong English or Arabic swear words are spoken. Uses subtitles from your subtitle add-ons",
                             checked = config.subtitleMuteEnabled,
-                            onToggle = { CleanStreamSettings.setSubtitleMuteEnabled(!config.subtitleMuteEnabled) },
+                            onToggle = { withParentPin { CleanStreamSettings.setSubtitleMuteEnabled(!config.subtitleMuteEnabled) } },
                             enabled = config.enabled,
                             modifier = Modifier
                         )
@@ -269,14 +283,15 @@ fun CleanStreamSettingsContent(
                         )
                     }
                     item(key = "cleanstream_skip_choices") {
-                        val skipNow = com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.fromLevels(
-                            config.levels.entries.associate { (cat, level) -> cat.key to level.key }
+                        val skipNow = com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.fromSettings(
+                            config.levels.entries.associate { (cat, level) -> cat.key to level.key },
+                            config.askKinds,
                         )
                         SettingsActionRow(
                             title = com.nuvio.tv.core.cleanstream.CleanText.t("What to skip (this profile)", "ما يُتخطى (هذا الملف)"),
                             subtitle = com.nuvio.tv.ui.components.filterSummary(skipNow),
                             value = "›",
-                            onClick = { showSkipChoices = true },
+                            onClick = { withParentPin { showSkipChoices = true } },
                             enabled = config.enabled,
                             modifier = Modifier
                         )
@@ -288,7 +303,7 @@ fun CleanStreamSettingsContent(
                                 title = category.label,
                                 subtitle = "This profile. Press to change: Off, Low, Medium, High",
                                 value = level.label,
-                                onClick = { CleanStreamSettings.setLevel(category, level.next()) },
+                                onClick = { withParentPin { CleanStreamSettings.setLevel(category, level.next()) } },
                                 enabled = config.enabled,
                                 modifier = Modifier
                             )
@@ -314,6 +329,17 @@ fun CleanStreamSettingsContent(
             },
             onReset = { CleanStreamSettings.setServerUrl(""); showServerDialog = false },
             onDismiss = { showServerDialog = false }
+        )
+    }
+
+    parentPinFor?.let { action ->
+        com.nuvio.tv.ui.screens.profile.CleanStreamParentPinGate(
+            onUnlocked = {
+                parentUnlocked = true
+                parentPinFor = null
+                action()
+            },
+            onCancel = { parentPinFor = null },
         )
     }
 

@@ -205,4 +205,17 @@ class CleanStreamRulesTest {
         // but its word mute still applies
         assertEquals(listOf(scene, unconfirmedScene, viewersWord, disputed), list)
     }
+
+    @Test fun cardAsksOnlyAboutChosenKinds() {
+        val kiss = CleanSkip(startMs = 0, endMs = 1000, channel = "both", label = "kiss", category = "sex", severity = "low")
+        val sex = kiss.copy(severity = "high")
+        val word = kiss.copy(channel = "audio", category = "language")
+        val other = kiss.copy(category = "scene", severity = "")
+        val ask = setOf("KISSING")
+        org.junit.Assert.assertTrue(CleanStreamRules.asks(kiss, ask, profileAsks = false))
+        org.junit.Assert.assertFalse(CleanStreamRules.asks(sex, ask, profileAsks = true))
+        org.junit.Assert.assertFalse(CleanStreamRules.asks(word, setOf("LANGUAGE"), profileAsks = true))
+        org.junit.Assert.assertTrue(CleanStreamRules.asks(other, emptySet(), profileAsks = true))
+        org.junit.Assert.assertFalse(CleanStreamRules.asks(other, emptySet(), profileAsks = false))
+    }
 }

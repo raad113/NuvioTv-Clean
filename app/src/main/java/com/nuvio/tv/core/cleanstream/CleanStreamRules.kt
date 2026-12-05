@@ -46,6 +46,17 @@ object CleanStreamRules {
      * nothing if they were marked wrongly; their other unconfirmed scenes are
      * offered on the card instead.
      */
+    /**
+     * Whether the scene card asks about [scene] (the profile chose "Ask" for its kind in
+     * "What to skip"); otherwise it is skipped by itself. A scene of no known kind follows
+     * the profile's own way ([profileAsks]: adults' card). Word mutes are never asked.
+     */
+    fun asks(scene: CleanSkip, askKinds: Set<String>, profileAsks: Boolean): Boolean {
+        if (scene.channel == "audio") return false
+        val kind = CleanStreamFilterChoices.kindOf(scene.category, scene.severity) ?: return profileAsks
+        return kind.name in askKinds
+    }
+
     fun candidates(skipsByThemselves: Boolean, confirmed: List<CleanSkip>, pending: List<CleanSkip>): List<CleanSkip> =
         // One viewer's unconfirmed mark waits for a second viewer or an editor before
         // children skip it (so nobody can cut up films alone); word mutes always apply
@@ -222,6 +233,8 @@ data class CleanSkip(
     val durationMs: Long? = null,
     /** The server's category: "sex", "nudity", "violence", "language"... */
     val category: String = "",
+    /** The server's severity: "low", "medium", "high" (kissing is sex/low). */
+    val severity: String = "",
     /**
      * Unconfirmed only: viewers said "Not a scene" and it waits for the admin or an
      * editor. Children's profiles still skip it; adults are no longer asked.
