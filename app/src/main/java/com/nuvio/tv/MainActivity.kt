@@ -1192,6 +1192,10 @@ open class MainActivity : ComponentActivity() {
                             focusedSplashTheme = null
                             hasSelectedProfileThisSession = false
                         }
+                        // NuvioTv-Clean: "Open it now" after creating a profile in Settings
+                        LaunchedEffect(Unit) {
+                            com.nuvio.tv.core.cleanstream.CleanStreamProfileSwitch.requests.collect { handleSwitchProfile() }
+                        }
                         Box(modifier = Modifier.fillMaxSize()) {
                             CompositionLocalProvider(LocalNavViewModelStoreOwner provides navViewModelStoreOwner) {
                                 // Nuvio RS hook: optional top pill menu replaces the sidebar

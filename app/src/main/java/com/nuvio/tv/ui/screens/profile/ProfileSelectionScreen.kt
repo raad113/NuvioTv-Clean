@@ -265,6 +265,9 @@ fun ProfileSelectionScreen(
         theme?.brandWordmarkResource
     }
     var welcomeProfile by remember { mutableStateOf<UserProfile?>(null) }
+    // NuvioTv-Clean: a profile just created in Settings > Profiles: offer to open it
+    var openNewProfile by remember { mutableStateOf<UserProfile?>(null) }
+    var openAfterPinFor by remember { mutableStateOf<Int?>(null) }
     val selectProfile: (Int) -> Unit = { profileId ->
         if (!viewModel.isSelectingProfile) {
             onProfileClicked()
@@ -454,6 +457,10 @@ fun ProfileSelectionScreen(
                                         is SetProfilePinResult.Success -> {
                                             pinOverlayState = null
                                             pinOverlayError = null
+                                            if (openAfterPinFor == activePinOverlay.profile.id) {
+                                                openAfterPinFor = null
+                                                openNewProfile = activePinOverlay.profile
+                                            }
                                             profileActionMessage = context.getString(R.string.profile_pin_saved_for_profile, activePinOverlay.profile.name)
                                         }
                                         is SetProfilePinResult.CurrentPinRequired -> {
@@ -552,6 +559,17 @@ fun ProfileSelectionScreen(
             }
         }
 
+        openNewProfile?.let { profile ->
+            OpenNewProfileDialog(
+                name = profile.name,
+                onOpen = {
+                    openNewProfile = null
+                    com.nuvio.tv.core.cleanstream.CleanStreamProfileSwitch.request()
+                },
+                onStay = { openNewProfile = null },
+            )
+        }
+
         welcomeProfile?.let { profile ->
             ProfileWelcomeOverlay(
                 profile = profile,
@@ -592,6 +610,9 @@ fun ProfileSelectionScreen(
                                 if (addPin) {
                                     pinOverlayError = null
                                     pinOverlayState = ProfilePinOverlayState.Set(result.profile)
+                                    if (isManagementMode) openAfterPinFor = result.profile.id
+                                } else if (isManagementMode) {
+                                    openNewProfile = result.profile
                                 }
                                 val sourceName = profiles.firstOrNull { it.id == copyFromProfileId }?.name
                                 if (result.settingsCopyResult?.isSuccess == true && sourceName != null) {
@@ -3010,5 +3031,57 @@ private fun OverlayButton(
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+/** NuvioTv-Clean: "Open <name> now?" after a profile was created in Settings > Profiles. */
+@Composable
+private fun OpenNewProfileDialog(name: String, onOpen: () -> Unit, onStay: () -> Unit) {
+    val openFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        repeat(2) { withFrameNanos { } }
+        runCatching { openFocus.requestFocus() }
+    }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onStay,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        val shape = RoundedCornerShape(20.dp)
+        Column(
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .background(Color(0xFF161C26), shape)
+                .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+                .padding(horizontal = 30.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = com.nuvio.tv.core.cleanstream.CleanText.t("\"$name\" is ready", "\"$name\" جاهز"),
+                color = Color(0xFFEEF2F8),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = com.nuvio.tv.core.cleanstream.CleanText.t(
+                    "You're still in your current profile. Open the new one now?",
+                    "ما زلت في ملفك الحالي. هل تريد فتح الملف الجديد الآن؟",
+                ),
+                color = Color(0xFFB4BFCE),
+                fontSize = 15.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)) {
+                OverlayButton(
+                    text = com.nuvio.tv.core.cleanstream.CleanText.t("Open it", "افتحه"),
+                    isPrimary = true,
+                    modifier = Modifier.focusRequester(openFocus),
+                    onClick = onOpen,
+                )
+                OverlayButton(
+                    text = com.nuvio.tv.core.cleanstream.CleanText.t("Stay here", "ابقَ هنا"),
+                    isPrimary = false,
+                    onClick = onStay,
+                )
+            }
+        }
     }
 }

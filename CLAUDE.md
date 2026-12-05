@@ -96,6 +96,10 @@ with `CleanStream`, or are marked `NuvioTv-Clean:` in comments.
   for the number, and deletes the account's leftover data for it
   (`sync_delete_profile_data`): a new profile had shown a deleted profile's Continue
   Watching (December 2026).
+  A profile created in Settings > Profiles (the picker in management mode) leaves the
+  TV in the current profile, so a card asks "\"name\" is ready · Open it / Stay here";
+  Open it shows the profile picker (`CleanStreamProfileSwitch`, MainActivity runs its
+  switch-profile step).
 - Home: Nuvio Clean rows first, right after Continue watching (setting; a row
   order saved before December 2026 had them moved to the top once,
   `cleanRowsPlaced`; once the viewer arranges rows in Catalog
