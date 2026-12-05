@@ -175,6 +175,14 @@ fun Modifier.dpadVerticalFastScroll(
             return@onPreviewKeyEvent false
         }
 
+        // NuvioTv-Clean: a press held a little long sends one or two repeats; the fast
+        // scroll then took over and landed on a row of its own choosing, so moving between
+        // Home rows "fought" the viewer (December 2026). Those first repeats now move one row
+        // each, like a press; the fast scroll starts only when Down/Up is really held.
+        if (native.repeatCount < VERTICAL_FAST_SCROLL_MIN_REPEATS && modeRef.get() != FastScrollMode.Vertical) {
+            return@onPreviewKeyEvent false
+        }
+
         // Vertical repeat: enter or extend fast-scroll drag mode.
         val sign = if (kc == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
         val needsStart = modeRef.get() != FastScrollMode.Vertical ||
@@ -261,3 +269,6 @@ fun Modifier.dpadVerticalFastScroll(
         }
     }
 }
+
+/** NuvioTv-Clean: repeats before a held Down/Up starts the fast scroll (about 0.5 s held). */
+private const val VERTICAL_FAST_SCROLL_MIN_REPEATS = 4
