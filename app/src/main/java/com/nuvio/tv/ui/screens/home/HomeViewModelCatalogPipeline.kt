@@ -810,7 +810,7 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
                 }
             }
         }
-    }.let { withCleanScheduleRow(it) } // NuvioTv-Clean: the Schedule's "Coming up" row
+    }.let { withCleanScheduleRow(withReservedCleanRows(it)) } // NuvioTv-Clean: Nuvio Clean rows keep their place; "Coming up"
 
     val nextGridItems = if (currentLayout == HomeLayout.GRID) {
         val posterCardWidthDp = _uiState.value.posterCardWidthDp

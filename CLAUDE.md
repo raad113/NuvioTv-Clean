@@ -303,6 +303,10 @@ only after 4 key repeats (a slightly long press had started it and it landed on 
 own choosing), the My Library row rebuilds Home only when its titles change, and "Coming up" /
 "My Library" are placed only once Home has finished loading (`cleanExtraRowsShown`; their place
 after the Nuvio Clean rows kept moving as those arrived, and the focus slid back).
+Nuvio Clean rows keep their place while Home loads (the owner's idea): Home remembers, per
+profile, the Nuvio Clean rows it showed once loading finished, and at the next start shows a
+grey loading row (the same `PlaceholderCatalog` other rows get) for each one not there yet;
+the real row replaces it in place (`HomeViewModelCleanReservedRows.kt`, Modern layout).
 
 **What to skip, per profile.** Filter levels are per profile since December 2026
 (`level_<category>_<profile>`, falling back to the old whole-TV `level_<category>`).
