@@ -33,6 +33,9 @@ object CrashRecorder {
     fun install(context: Context) {
         appContext = context.applicationContext
         CleanStreamSettings.init(context)
+        // Crashes Java can't catch (inside the video player's or the AI's native code) and
+        // freezes ("not responding"): Android keeps a record of why the app closed
+        runCatching { recordSystemExits(context.applicationContext) }
         // Reports from a crash are sent on the next start (a crashing app cannot send reliably)
         sendPendingInBackground()
         val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -108,5 +111,60 @@ object CrashRecorder {
             ?.sortedByDescending { it.name.substringAfterLast('-') + it.name }
             ?.drop(MAX_REPORTS)
             ?.forEach { it.delete() }
+    }
+
+    private const val KEY_LAST_EXIT = "last_exit_time"
+
+    /**
+     * NuvioTv-Clean: the app closed by a native crash or a freeze since the last start
+     * (December 2026: playback crashed and no report came). Android 11+ only.
+     */
+    private fun recordSystemExits(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return
+        val prefs = context.getSharedPreferences(SENT_PREFS, Context.MODE_PRIVATE)
+        val last = prefs.getLong(KEY_LAST_EXIT, 0L)
+        val exits = am.getHistoricalProcessExitReasons(context.packageName, 0, 10)
+        var newest = last
+        for (exit in exits) {
+            if (exit.timestamp <= last) continue
+            newest = maxOf(newest, exit.timestamp)
+            val reason = when (exit.reason) {
+                android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash"
+                android.app.ApplicationExitInfo.REASON_ANR -> "not responding (froze)"
+                android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "closed for low memory"
+                else -> continue // Java crashes are recorded by the handler below
+            }
+            val trace = runCatching {
+                exit.traceInputStream?.use { input ->
+                    val bytes = input.readBytes().let { if (it.size > 400_000) it.copyOf(400_000) else it }
+                    if (exit.reason == android.app.ApplicationExitInfo.REASON_ANR) {
+                        String(bytes, Charsets.UTF_8).take(30_000)
+                    } else {
+                        // A native crash record is binary: keep its readable parts
+                        // (library and function names, the signal, the thread)
+                        Regex("[\\x20-\\x7E]{6,}").findAll(String(bytes, Charsets.ISO_8859_1))
+                            .map { it.value }
+                            .filter { it.contains(".so") || it.contains("Java_") || it.contains("SIG") ||
+                                it.contains("Abort") || it.contains("thread") || it.contains("com.nuvio") }
+                            .distinct().take(120).joinToString("\n")
+                    }
+                }
+            }.getOrNull().orEmpty()
+            val time = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(exit.timestamp))
+            val report = buildString {
+                appendLine("Nuvio Clean crash report")
+                appendLine("App closed: $reason")
+                appendLine("Time: $time")
+                appendLine("App: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                appendLine("Details: ${exit.description.orEmpty()}")
+                appendLine()
+                append(trace)
+            }
+            val dir = File(context.cacheDir, "autosync-debug").apply { mkdirs() }
+            File(dir, "autosync-crash-$time-sys.txt").writeText(report)
+        }
+        if (newest != last) prefs.edit().putLong(KEY_LAST_EXIT, newest).apply()
     }
 }

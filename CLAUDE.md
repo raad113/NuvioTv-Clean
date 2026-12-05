@@ -69,6 +69,8 @@ with `CleanStream`, or are marked `NuvioTv-Clean:` in comments.
 - `core/cleanstream/CleanText.kt`: English/Arabic texts (`t(en, ar)`).
 - `core/cleanstream/CrashRecorder.kt`: crash and error reports (sent only when
   "Send crash reports" is on; a repeating error is reported once per 30 min).
+  Native crashes, freezes and low-memory kills are read at the next start from
+  Android's exit records (`recordSystemExits`, Android 11+; "App closed: ..." reports).
 - `ui/screens/player/PlayerRuntimeControllerCleanStream*.kt`: player logic.
   `...CleanStream.kt` (skips, mutes, English subtitle), `...Align.kt` (placing
   scenes on this copy), `...Review.kt` (scene card), `...Resume.kt`,
