@@ -290,18 +290,19 @@ skips "Skip" kinds by itself on every profile (unconfirmed ones too, as on child
 leaves "Ask" kinds to the card (`CleanStreamRules.asks`, scene kind from category and
 severity: kissing = `sex`/`low`). Create Profile has "What to skip" (follows Family = Skip /
 Adults = Ask until changed); profiles made before are asked once on Home
-(`CleanStreamFilterFirstRunQuestion`, Cancel keeps their levels); Settings > Nuvio Clean >
-"What to skip (this profile)" changes it. "Allow kissing, skip sex" = Sex at Medium
+(`CleanStreamFilterFirstRunQuestion`, Cancel keeps their levels); the kind rows in
+Settings > Nuvio Clean change it. "Allow kissing, skip sex" = Sex at Medium
 (`CleanStreamFilterChoices`, pure Kotlin, tested; dialog `CleanStreamFilterDialog`).
-Settings > Nuvio Clean has only "What to skip" for skipping (right after Nuvio Clean
-on/off); the old per-category level rows (Off/Low/Medium/High) were removed, and "How
+Settings > Nuvio Clean shows one row per kind right after Nuvio Clean on/off, each
+Skip / Ask / Off (strong language Mute / Off), the same choices as the dialog (the old
+Off/Low/Medium/High levels are no longer shown; the owner's choice), and "How
 scenes are handled" became "Who is this profile for? Family / Adults", which no longer
 changes skipping (it saves the card's kinds first) and only sets the children's
 protections (adult films out of the rows, pause when skips can't load, parent PIN).
 The owner agreed, December 2026.
 **Parent PIN:** on a children's profile (not the main one), the one-time question and the
-Settings rows that weaken protection (Nuvio Clean on/off, Family / Adults, What to
-skip, subtitle muting) ask for the main profile's PIN first, on the same
+Settings rows that weaken protection (Nuvio Clean on/off, Family / Adults, the kind
+rows, subtitle muting) ask for the main profile's PIN first, on the same
 dial (`CleanStreamParentPinGate`); only when the main profile has a PIN. "Later" asks again
 at the next app start (the owner's choice).
 

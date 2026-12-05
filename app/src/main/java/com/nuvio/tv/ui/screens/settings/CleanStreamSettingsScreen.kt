@@ -110,19 +110,39 @@ fun CleanStreamSettingsContent(
                                 )
                         )
                     }
-                    item(key = "cleanstream_skip_choices") {
-                        val skipNow = com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.fromSettings(
-                            config.levels.entries.associate { (cat, level) -> cat.key to level.key },
-                            config.askKinds,
-                        )
-                        SettingsActionRow(
-                            title = com.nuvio.tv.core.cleanstream.CleanText.t("What to skip (this profile)", "ما يُتخطى (هذا الملف)"),
-                            subtitle = com.nuvio.tv.ui.components.filterSummary(skipNow),
-                            value = "›",
-                            onClick = { withParentPin { showSkipChoices = true } },
-                            enabled = config.enabled,
-                            modifier = Modifier
-                        )
+                    // NuvioTv-Clean: what this profile skips, one row per kind: Skip (by
+                    // itself), Ask (the scene card) or Off; strong language Mute or Off
+                    // (the owner's choice; Off/Low/Medium/High before)
+                    val skipNow = com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.fromSettings(
+                        config.levels.entries.associate { (cat, level) -> cat.key to level.key },
+                        config.askKinds,
+                    )
+                    com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.Kind.entries.forEach { kind ->
+                        item(key = "cleanstream_kind_${kind.name}") {
+                            val mode = skipNow[kind] ?: com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.Mode.ALLOW
+                            SettingsActionRow(
+                                title = com.nuvio.tv.ui.components.kindName(kind),
+                                subtitle = if (kind.canAsk) com.nuvio.tv.core.cleanstream.CleanText.t(
+                                    "This profile. Press to change: Skip, Ask, Off",
+                                    "هذا الملف. اضغط للتغيير: تخطٍّ، اسأل، إيقاف",
+                                ) else com.nuvio.tv.core.cleanstream.CleanText.t(
+                                    "This profile. Press to change: Mute, Off",
+                                    "هذا الملف. اضغط للتغيير: كتم، إيقاف",
+                                ),
+                                value = com.nuvio.tv.ui.components.modeLabel(kind, mode),
+                                onClick = {
+                                    withParentPin {
+                                        com.nuvio.tv.ui.components.saveFilterChoices(
+                                            context,
+                                            CleanStreamSettings.currentProfileId,
+                                            com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.next(skipNow, kind),
+                                        )
+                                    }
+                                },
+                                enabled = config.enabled,
+                                modifier = Modifier
+                            )
+                        }
                     }
                     // NuvioTv-Clean: who the profile is for. It no longer decides what is
                     // skipped ("What to skip" above does); it turns the children's

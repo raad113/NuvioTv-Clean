@@ -56,7 +56,7 @@ import kotlinx.coroutines.flow.asStateFlow
 private val Teal = Color(0xFF3FD0C9)
 private val Mint = Color(0xFF7FE0C8)
 
-internal fun kindName(kind: Kind): String = when (kind) {
+fun kindName(kind: Kind): String = when (kind) {
     Kind.KISSING -> CleanText.t("Kissing", "التقبيل")
     Kind.SEX -> CleanText.t("Sex scenes", "المشاهد الجنسية")
     Kind.NUDITY -> CleanText.t("Nudity", "العري")
@@ -74,6 +74,14 @@ private fun kindNote(kind: Kind): String = when (kind) {
     Kind.LANGUAGE -> CleanText.t("Swear words are muted, the film goes on", "تُكتم الشتائم ويستمر الفيلم")
     Kind.DRUGS -> CleanText.t("Drug use and drinking", "تعاطي المخدرات والشرب")
     Kind.FEAR -> CleanText.t("Scenes that may scare children", "مشاهد قد تخيف الأطفال")
+}
+
+/** The value shown for a kind: Skip, Ask, Off (strong language: Mute, Off). */
+fun modeLabel(kind: Kind, mode: Mode): String = when {
+    mode == Mode.ALLOW -> CleanText.t("Off", "إيقاف")
+    kind == Kind.LANGUAGE -> CleanText.t("Mute", "كتم")
+    mode == Mode.ASK -> CleanText.t("Ask", "اسأل")
+    else -> CleanText.t("Skip", "تخطٍّ")
 }
 
 /** A short line of the choices, for the Create Profile button and the Settings row. */
