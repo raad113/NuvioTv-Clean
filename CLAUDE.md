@@ -273,7 +273,12 @@ and confirmations), that this TV can show (`CleanStreamDeviceCaps`: screen size,
 Dolby Vision, 4K HEVC/AV1 decoders) and this internet can play (size / running time
 against a 3 MB speed test from the server, `GET /api/speed`, kept 30 min). Too slow
 beats marked. It is moved first in the list with "★ Best for this TV · reasons"; the
-viewer still chooses (the owner's choice).
+viewer still chooses (the owner's choice). A copy whose loading got stuck (20 s, nothing loaded
+ahead) twice at the same spot is remembered on the TV (`CleanStreamStalledCopies`, name and
+size only), never recommended again, and the player opens the sources list once with "This
+copy keeps stopping at m:ss" (`...CleanStreamHealth.kt`). In-app updates fall back to
+github.com's pages when the GitHub API answers 403/429 (60 requests an hour per home
+connection; `UpdateRepository`).
 
 **Schedule (side menu > Schedule, and Home's "Coming up" row).** After the "Agenda" of
 `nuvio-native-legacy` (the owner's request, December 2026). Followed titles = the open

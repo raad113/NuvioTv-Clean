@@ -422,12 +422,16 @@ class StreamScreenViewModel @Inject constructor(
         }
         val speed = runCatching { com.nuvio.tv.core.cleanstream.CleanStreamClient.measureSpeedMbps(serverUrl) }.getOrNull()
         val runtimeMinutes = _uiState.value.runtime ?: if (season != null) 45 else 110
+        val stalled = com.nuvio.tv.core.cleanstream.CleanStreamStalledCopies.forVideo(context, videoId)
         val candidates = streams.map { stream ->
+            val text = listOfNotNull(stream.name, stream.title, stream.description, stream.behaviorHints?.filename)
+                .joinToString(" ")
             com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.Candidate(
-                text = listOfNotNull(stream.name, stream.title, stream.description, stream.behaviorHints?.filename)
-                    .joinToString(" "),
+                text = text,
                 sizeBytes = stream.behaviorHints?.videoSize,
                 torrentOnly = stream.isTorrent(),
+                stalledHere = com.nuvio.tv.core.cleanstream.CleanStreamStalledCopies
+                    .matches(stalled, text, stream.behaviorHints?.videoSize),
             )
         }
         val pick = com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.pick(candidates, copies, caps, speed, runtimeMinutes)

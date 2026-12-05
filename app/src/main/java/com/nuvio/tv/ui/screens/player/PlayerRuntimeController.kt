@@ -601,6 +601,10 @@ class PlayerRuntimeController(
     // Playback health for the sync report: loading pauses so far
     internal var cleanBufferingSince: Long = 0L
     internal var cleanBufferingCount: Int = 0
+    // NuvioTv-Clean: where long loading pauses happened (a copy that stops at the same spot)
+    internal val cleanStallPositions = mutableListOf<Long>()
+    internal var cleanStallCounted: Boolean = false
+    internal var cleanStallOffered: Boolean = false
     internal var cleanBufferingTotalMs: Long = 0L
     // Editor hints from hearing-impaired subtitles: looked for once per playback
     internal var cleanHintsStarted: Boolean = false

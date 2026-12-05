@@ -20,10 +20,16 @@ internal fun PlayerRuntimeController.trackCleanStreamPlaybackHealth() {
         cleanBufferingSince = now
         cleanBufferingCount++
         cleanDiag("Loading pause #$cleanBufferingCount started, video ready ahead: ${(player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 100 / 10.0} s")
+    } else if (buffering && !cleanStallCounted && now - cleanBufferingSince >= STALL_MS &&
+        player.bufferedPosition - player.currentPosition < 1_000
+    ) {
+        cleanStallCounted = true
+        checkCleanStreamStalledCopy(player.currentPosition)
     } else if (!buffering && cleanBufferingSince != 0L) {
         val waited = now - cleanBufferingSince
         cleanBufferingTotalMs += waited
         cleanBufferingSince = 0L
+        cleanStallCounted = false
         cleanDiag("Loading pause #$cleanBufferingCount ended after ${waited / 100 / 10.0} s")
     }
 }
@@ -35,4 +41,34 @@ internal fun PlayerRuntimeController.cleanStreamHealthLine(): String {
     val video = f?.let { "${it.width}x${it.height} ${it.sampleMimeType ?: ""} ${if (it.bitrate > 0) "${it.bitrate / 1_000_000.0} Mbit/s" else "bitrate unknown"}" } ?: "unknown"
     val ahead = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000
     return "Playback: video $video, ready ahead ${ahead} s, loading pauses $cleanBufferingCount (${cleanBufferingTotalMs / 1000} s in total)"
+}
+
+private const val STALL_MS = 20_000L
+
+/**
+ * A pause of 20 s with nothing loaded ahead, at the same spot (within 5 s) as an earlier
+ * one, means this copy is broken there: it is remembered so "Best for this TV" never
+ * recommends it again, and the sources list opens once so another copy can be chosen.
+ */
+private fun PlayerRuntimeController.checkCleanStreamStalledCopy(position: Long) {
+    val again = cleanStallPositions.any { kotlin.math.abs(it - position) <= 5_000 }
+    cleanStallPositions += position
+    val at = "${position / 60_000}:${"%02d".format(position / 1000 % 60)}"
+    cleanDiag("Loading stuck at $at with nothing loaded ahead" + if (again) " (again at the same spot)" else "")
+    if (!again) return
+    val copy = cleanStreamCopy()
+    val videoId = currentVideoId ?: contentId ?: return
+    com.nuvio.tv.core.cleanstream.CleanStreamStalledCopies.remember(context, videoId, copy?.name, copy?.size)
+    cleanDiag("This copy stops at $at: it won't be recommended on this TV again")
+    if (cleanStallOffered) return
+    cleanStallOffered = true
+    android.widget.Toast.makeText(
+        context,
+        com.nuvio.tv.core.cleanstream.CleanText.t(
+            "This copy keeps stopping at $at. Choose another source.",
+            "هذه النسخة تتوقف عند $at. اختر مصدرًا آخر."
+        ),
+        android.widget.Toast.LENGTH_LONG
+    ).show()
+    showSourcesPanel()
 }

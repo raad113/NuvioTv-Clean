@@ -22,7 +22,7 @@ object CleanStreamBestCopy {
     )
 
     /** One stream as offered: its texts and, when known, its file size in bytes. */
-    data class Candidate(val text: String, val sizeBytes: Long?, val torrentOnly: Boolean = false)
+    data class Candidate(val text: String, val sizeBytes: Long?, val torrentOnly: Boolean = false, val stalledHere: Boolean = false)
 
     /** A copy the scenes were marked on (from the skip server). */
     data class MarkedCopy(val name: String, val sizeBytes: Long?, val byEditor: Boolean)
@@ -139,6 +139,7 @@ object CleanStreamBestCopy {
                 if (caps.hdr10) score += 8 else score -= 10
             }
             if (c.torrentOnly) score -= 15
+            if (c.stalledHere) score -= 1000 // froze at the same spot on this TV
 
             // 3. This internet connection
             val needed = neededMbps(r.sizeBytes, runtimeMinutes)
