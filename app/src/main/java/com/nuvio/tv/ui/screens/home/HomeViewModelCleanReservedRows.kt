@@ -15,6 +15,8 @@ import com.nuvio.tv.domain.model.legacyKey
  * profile, and shows the same kind of loading row for each one still missing while
  * Home loads. When the real row arrives it takes that row's place without moving
  * anything. Once loading has finished, missing rows are dropped and the list is saved.
+ * "Coming up" and "My Library" are kept the same way: their loading row stays until the
+ * Schedule (or the library) has loaded, then the real row takes its place.
  */
 
 private const val PREFS = "cleanstream_home_rows"
@@ -55,14 +57,18 @@ private data class ReservedCleanRow(
     }
 }
 
+/** Rows kept in place: the Nuvio Clean add-on's rows, "Coming up" and "My Library". */
+private fun isReservedAddon(addonId: String) =
+    addonId == CleanStreamFirstRun.ADDON_ID || addonId == SCHEDULE_ROW_ADDON_ID || addonId == LIBRARY_ROW_ADDON_ID
+
 private fun HomeRow.cleanCatalogKey(): String? = when (this) {
-    is HomeRow.Catalog -> row.legacyKey().takeIf { row.addonId == CleanStreamFirstRun.ADDON_ID }
-    is HomeRow.PlaceholderCatalog -> catalogKey.takeIf { addonId == CleanStreamFirstRun.ADDON_ID }
+    is HomeRow.Catalog -> row.legacyKey().takeIf { isReservedAddon(row.addonId) }
+    is HomeRow.PlaceholderCatalog -> catalogKey.takeIf { isReservedAddon(addonId) }
     else -> null
 }
 
 private fun HomeRow.toReserved(): ReservedCleanRow? = when (this) {
-    is HomeRow.Catalog -> if (row.addonId != CleanStreamFirstRun.ADDON_ID) null else ReservedCleanRow(
+    is HomeRow.Catalog -> if (!isReservedAddon(row.addonId)) null else ReservedCleanRow(
         catalogKey = row.legacyKey(),
         stableKey = row.stableKey(),
         addonId = row.addonId,
@@ -73,7 +79,7 @@ private fun HomeRow.toReserved(): ReservedCleanRow? = when (this) {
         apiType = row.apiType,
         displayTitle = row.catalogName,
     )
-    is HomeRow.PlaceholderCatalog -> if (addonId != CleanStreamFirstRun.ADDON_ID) null else ReservedCleanRow(
+    is HomeRow.PlaceholderCatalog -> if (!isReservedAddon(addonId)) null else ReservedCleanRow(
         catalogKey, stableCatalogKey, addonId, addonName, addonBaseUrl, catalogId, catalogName, apiType, displayTitle
     )
     else -> null
@@ -83,8 +89,16 @@ internal fun HomeViewModel.withReservedCleanRows(rows: List<HomeRow>): List<Home
     if (_uiState.value.homeLayout != HomeLayout.MODERN) return rows
     val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val prefKey = "rows_${profileManager.activeProfileId.value}"
-    val loading = catalogsLoadInProgress || pendingCatalogLoads > 0
-    if (!loading) {
+    val catalogsLoading = catalogsLoadInProgress || pendingCatalogLoads > 0
+    // "Coming up" waits for the Schedule, "My Library" for the library; the add-on rows for Home
+    val scheduleLoading = !cleanScheduleReady()
+    val libraryLoading = !cleanLibraryLoaded
+    fun stillLoading(addonId: String) = when (addonId) {
+        SCHEDULE_ROW_ADDON_ID -> catalogsLoading || scheduleLoading
+        LIBRARY_ROW_ADDON_ID -> catalogsLoading || libraryLoading
+        else -> catalogsLoading
+    }
+    if (!catalogsLoading && !scheduleLoading && !libraryLoading) {
         // Loading done: remember what is shown now for the next start
         val shown = rows.mapNotNull { it.toReserved() }
         if (shown.isNotEmpty()) prefs.edit().putString(prefKey, shown.joinToString("\n") { it.encode() }).apply()
@@ -94,14 +108,16 @@ internal fun HomeViewModel.withReservedCleanRows(rows: List<HomeRow>): List<Home
         .mapNotNull { ReservedCleanRow.decode(it) }.toList()
     if (remembered.isEmpty()) return rows
     val present = rows.mapNotNull { it.cleanCatalogKey() }.toSet()
-    val missing = remembered.filter { it.catalogKey !in present }
+    // A row whose source has finished loading and is still missing is not coming: no place for it
+    val missing = remembered.filter { it.catalogKey !in present && stillLoading(it.addonId) }
     if (missing.isEmpty()) return rows
+    val missingKeys = missing.map { it.catalogKey }.toSet()
 
     // Put each missing row where it was last time: after the remembered row before it
     // that is on screen, else where the Nuvio Clean rows start (or at the top).
     val result = rows.toMutableList()
     remembered.forEachIndexed { i, row ->
-        if (row.catalogKey in present) return@forEachIndexed
+        if (row.catalogKey !in missingKeys) return@forEachIndexed
         val before = remembered.subList(0, i).map { it.catalogKey }.toSet()
         val anchor = result.indexOfLast { it.cleanCatalogKey() in before }
         val at = if (anchor >= 0) anchor + 1 else {

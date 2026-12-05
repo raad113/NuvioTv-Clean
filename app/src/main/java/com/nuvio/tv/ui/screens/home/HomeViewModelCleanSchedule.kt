@@ -28,8 +28,19 @@ const val LIBRARY_ROW_ADDON_ID = "nuvioclean.library"
 internal fun HomeViewModel.observeCleanSchedule() {
     viewModelScope.launch {
         profileManager.activeProfileId.collect {
-            cleanExtraRowsShown = false
+            cleanScheduleLoadFinished = false
             cleanSchedule.refresh()
+        }
+    }
+    // When the Schedule finishes loading, the "Coming up" loading row is replaced (or dropped)
+    viewModelScope.launch {
+        var was = false
+        cleanSchedule.loading.collect { now ->
+            if (was && !now) {
+                cleanScheduleLoadFinished = true
+                scheduleUpdateCatalogRows()
+            }
+            was = now
         }
     }
     viewModelScope.launch {
@@ -42,6 +53,10 @@ internal fun HomeViewModel.observeCleanSchedule() {
         var shown: List<String>? = null
         libraryRepository.libraryItems.collect { items ->
             cleanLibraryEntries = items
+            if (!cleanLibraryLoaded) {
+                cleanLibraryLoaded = true
+                scheduleUpdateCatalogRows()
+            }
             val now = items.sortedByDescending { it.listedAt }.take(30).map { it.id + "|" + it.poster }
             if (now == shown) return@collect
             shown = now
@@ -55,6 +70,10 @@ internal fun HomeViewModel.observeCleanSchedule() {
             .collect { scheduleUpdateCatalogRows() }
     }
 }
+
+/** The Schedule has loaded for this profile (or was already loaded when Home opened). */
+internal fun HomeViewModel.cleanScheduleReady(): Boolean =
+    !cleanSchedule.loading.value && (cleanScheduleLoadFinished || cleanSchedule.entries.value.isNotEmpty())
 
 /** "My Library": newest added first, when the profile turned it on. */
 internal fun HomeViewModel.cleanLibraryRow(): CatalogRow? {
@@ -141,17 +160,11 @@ internal fun HomeViewModel.withCleanScheduleRow(rows: List<HomeRow>): List<HomeR
         runCatching { cleanLibraryRow() }.getOrNull(),
     ).map { HomeRow.Catalog(it) }
     if (added.isEmpty()) return rows
-    // Placed once Home's rows have loaded: before that the place after the Nuvio Clean rows
-    // kept moving as they arrived, and the rows around the focus moved with it
-    if (!cleanExtraRowsShown) {
-        if (pendingCatalogLoads > 0) {
-            // Ask again shortly; Home rebuilds as the last rows arrive anyway
-            return rows
-        }
-        cleanExtraRowsShown = true
-    }
+    // Shown as soon as they have titles; while Home loads, withReservedCleanRows keeps
+    // their place with a loading row, like every other row, so nothing moves later
     fun isClean(r: HomeRow): Boolean = when (r) {
         is HomeRow.Catalog -> r.row.addonId == CleanStreamFirstRun.ADDON_ID
+        is HomeRow.PlaceholderCatalog -> r.addonId == CleanStreamFirstRun.ADDON_ID
         is HomeRow.CollectionRow -> r.collection.id.startsWith("cs-") || r.collection.id.startsWith("cleanstream-")
         else -> false
     }
