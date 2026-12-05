@@ -273,7 +273,10 @@ and confirmations), that this TV can show (`CleanStreamDeviceCaps`: screen size,
 Dolby Vision, 4K HEVC/AV1 decoders) and this internet can play (size / running time
 against a 3 MB speed test from the server, `GET /api/speed`, kept 30 min). Too slow
 beats marked. It is moved first in the list with "★ Best for this TV · reasons"; the
-viewer still chooses (the owner's choice). A copy whose loading got stuck (20 s, nothing loaded
+viewer still chooses (the owner's choice). **Turned off for now** (the owner's choice,
+December 2026, after it picked a copy that froze and one whose subtitles wouldn't sync):
+`BEST_FOR_THIS_TV_ENABLED = false` in `StreamScreenViewModel`; the plan to bring it back
+is to let freezes and failed subtitle syncs count against a copy, shared via the server. A copy whose loading got stuck (20 s, nothing loaded
 ahead) twice at the same spot is remembered on the TV (`CleanStreamStalledCopies`, name and
 size only), never recommended again, and the player opens the sources list once with "This
 copy keeps stopping at m:ss" (`...CleanStreamHealth.kt`). In-app updates fall back to

@@ -330,7 +330,9 @@ class StreamScreenViewModel @Inject constructor(
         loadMissingMetaDetailsIfNeeded()
         loadStreams()
         loadRatings()
-        watchForBestStream()
+        // NuvioTv-Clean: "Best for this TV" is off for now (the owner's choice, December 2026:
+        // it picked a copy that froze and one whose subtitles wouldn't sync). Set to true to bring it back.
+        if (BEST_FOR_THIS_TV_ENABLED) watchForBestStream()
     }
 
     // ---- NuvioTv-Clean: ratings box (the owner's request, December 2026) ----
@@ -381,6 +383,10 @@ class StreamScreenViewModel @Inject constructor(
     }
 
     // ---- NuvioTv-Clean: "Best for this TV" (the owner's request, December 2026) ----
+
+    private companion object BestForThisTv {
+        const val BEST_FOR_THIS_TV_ENABLED = false
+    }
 
     @Volatile private var bestStreamKey: String? = null
     private var markedCopies: List<com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.MarkedCopy>? = null
