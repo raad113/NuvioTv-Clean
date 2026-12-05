@@ -70,10 +70,14 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
                 if (bitmap != null) {
                     val boxes = withContext(Dispatchers.Default) { CleanStreamNudeNet.detect(context, bitmap) }
                     bitmap.recycle()
+                    val nudeNet = com.nuvio.tv.core.cleanstream.CleanStreamNudeNet
                     if (boxes == null) {
-                        // The model can't run on this device: stop for this session
-                        cleanAiDisabled = true
-                        cleanDiag("AI hints: the picture check can't run on this device; turned off")
+                        // The model can't load on this device, or 5 frames in a row failed:
+                        // stop for this film (one bad frame no longer turns it off)
+                        if (nudeNet.loadFailed || nudeNet.frameFailuresInRow >= 5) {
+                            cleanAiDisabled = true
+                            cleanDiag("AI hints: the picture check can't run on this device; turned off (${nudeNet.lastError})")
+                        }
                     } else if (cleanAiKey == key) {
                         cleanAiFrames += AiFrame(positionMs, boxes)
                         cleanAiChecks++

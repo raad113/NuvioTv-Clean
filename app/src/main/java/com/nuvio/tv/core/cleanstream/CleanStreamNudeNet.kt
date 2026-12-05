@@ -34,6 +34,17 @@ object CleanStreamNudeNet {
     @Volatile private var session: OrtSession? = null
     @Volatile private var failed = false
 
+    /** True when the model itself can't be loaded on this device (not just one frame). */
+    val loadFailed: Boolean get() = failed
+
+    /** NuvioTv-Clean: why the check last failed, for the sync report ("AI hints:"). */
+    @Volatile var lastError: String? = null
+        private set
+
+    /** Frames in a row that failed; the check stops for the film after 5. */
+    @Volatile var frameFailuresInRow = 0
+        private set
+
     private fun session(context: Context): OrtSession? {
         if (failed) return null
         session?.let { return it }
@@ -43,7 +54,9 @@ object CleanStreamNudeNet {
                 OrtEnvironment.getEnvironment().createSession(bytes, OrtSession.SessionOptions())
             }.onFailure {
                 failed = true
+                lastError = "model load: ${it.javaClass.simpleName}: ${it.message?.take(200)}"
                 Log.w(TAG, "NudeNet could not be loaded: ${it.message}")
+                CrashRecorder.recordHandled("AI scene check (model load)", it)
             }.getOrNull().also { session = it }
         }
     }
@@ -84,8 +97,11 @@ object CleanStreamNudeNet {
                 }
             }
         }.onFailure {
+            frameFailuresInRow++
+            lastError = "frame: ${it.javaClass.simpleName}: ${it.message?.take(200)}"
             Log.w(TAG, "NudeNet failed on a frame: ${it.message}")
-        }.getOrNull()
+            CrashRecorder.recordHandled("AI scene check (frame)", it)
+        }.onSuccess { frameFailuresInRow = 0 }.getOrNull()
     }
 
     private class Raw(val label: Int, val score: Float, val x: Float, val y: Float, val w: Float, val h: Float)
