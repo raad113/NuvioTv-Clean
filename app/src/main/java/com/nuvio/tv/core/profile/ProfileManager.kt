@@ -105,8 +105,10 @@ class ProfileManager @Inject constructor(
             usesPrimaryPlugins = usesPrimaryPlugins,
             avatarId = avatarId
         )
-        // NuvioTv-Clean: a reused id must start clean (Nuvio Clean rows, settings)
-        com.nuvio.tv.core.cleanstream.CleanStreamFirstRun.forgetProfile(context, nextId)
+        // NuvioTv-Clean: a reused id must start clean: anything this TV still keeps under
+        // it (Continue Watching, library, settings, Nuvio Clean rows) belonged to a profile
+        // deleted before, also one deleted on another device while this TV was off
+        removeLocalProfileData(nextId)
         factory.markProfileCreated(nextId)
         profileDataStore.upsertProfile(profile)
         profiles.first { entries -> entries.any { it.id == nextId } }

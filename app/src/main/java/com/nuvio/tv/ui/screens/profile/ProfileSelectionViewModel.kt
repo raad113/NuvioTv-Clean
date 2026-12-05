@@ -194,12 +194,19 @@ class ProfileSelectionViewModel @Inject constructor(
         viewModelScope.launch {
             _isCreating.value = true
             val result = try {
+                // NuvioTv-Clean: first get the account's own profile list, so the new
+                // profile never takes the number of a profile the account already has
+                val accountListed = profileSyncService.pullFromRemote(force = true).isSuccess
                 val profile = profileManager.createProfile(
                     name = name,
                     avatarColorHex = avatarColorHex,
                     avatarId = avatarId
                 )
                 if (profile != null) {
+                    // ...and the number is free in the account, so whatever the account still
+                    // keeps under it (watch history of a profile deleted before) is left over:
+                    // remove it, or the new profile shows another profile's Continue Watching
+                    if (accountListed) profileSyncService.deleteProfileData(profile.id)
                     profileSyncService.pushToRemote()
                     val copyResult = copyFromProfileId?.let { sourceProfileId ->
                         profileSettingsSyncService.copyProfileSetup(

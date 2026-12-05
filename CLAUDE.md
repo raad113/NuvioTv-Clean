@@ -91,6 +91,11 @@ with `CleanStream`, or are marked `NuvioTv-Clean:` in comments.
 - Profile ids are reused after a delete: `CleanStreamFirstRun.forgetProfile` (called
   when a profile is created or deleted) clears Nuvio Clean's per-profile flags and
   settings (keys ending `_<id>`), or a new profile got no Nuvio Clean rows.
+  Creating a profile also first pulls the account's profile list (so the new
+  profile never takes an account profile's number), clears this TV's leftover data
+  for the number, and deletes the account's leftover data for it
+  (`sync_delete_profile_data`): a new profile had shown a deleted profile's Continue
+  Watching (December 2026).
 - Home: Nuvio Clean rows first, right after Continue watching (setting; a row
   order saved before December 2026 had them moved to the top once,
   `cleanRowsPlaced`; once the viewer arranges rows in Catalog
