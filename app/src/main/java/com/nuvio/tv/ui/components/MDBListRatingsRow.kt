@@ -23,6 +23,7 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun MDBListRatingsRow(
     ratings: MDBListRatings,
@@ -36,10 +37,13 @@ fun MDBListRatingsRow(
             .take(maxItems)
     }
 
-    Row(
+    // NuvioTv-Clean: wraps to a second line when the space is narrow (the stream screen's
+    // ratings box had squeezed "75" into "7" over "5")
+    androidx.compose.foundation.layout.FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
         orderedProviders.forEach { provider ->
             val rating = getRatingValue(ratings, provider) ?: return@forEach
@@ -114,7 +118,9 @@ private fun RatingBadge(
         Text(
             text = formatMDBListRating(provider, rating),
             style = MaterialTheme.typography.labelMedium,
-            color = NuvioTheme.extendedColors.textSecondary
+            color = NuvioTheme.extendedColors.textSecondary,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

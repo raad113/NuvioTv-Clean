@@ -34,8 +34,14 @@ internal fun HomeViewModel.observeCleanSchedule() {
     }
     // The "My Library" row: the library, and the setting turned on or off
     viewModelScope.launch {
+        // Rebuild Home only when the row would really change (the library is sent again on
+        // every sync; rebuilding Home each time could move the focus while moving between rows)
+        var shown: List<String>? = null
         libraryRepository.libraryItems.collect { items ->
             cleanLibraryEntries = items
+            val now = items.sortedByDescending { it.listedAt }.take(30).map { it.id + "|" + it.poster }
+            if (now == shown) return@collect
+            shown = now
             if (com.nuvio.tv.core.cleanstream.CleanStreamSettings.current.libraryRow) scheduleUpdateCatalogRows()
         }
     }
