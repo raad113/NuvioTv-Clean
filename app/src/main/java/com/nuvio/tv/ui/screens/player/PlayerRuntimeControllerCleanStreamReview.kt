@@ -205,7 +205,8 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
         launchCleanStream("cleanstream review") {
             if (right) {
                 val ref = withTimeoutOrNull(15_000L) { cleanStreamLocalTimeline() }
-                ids.forEach { CleanStreamClient.vote(serverUrl, contentKey, it, up = true, ref = ref, placed = placed) }
+                val copy = cleanStreamCopy()
+                ids.forEach { CleanStreamClient.vote(serverUrl, contentKey, it, up = true, ref = ref, placed = placed, copy = copy) }
             } else {
                 ids.forEach { CleanStreamClient.vote(serverUrl, contentKey, it, up = false, reason = "not_a_scene") }
             }

@@ -108,6 +108,28 @@ object CleanStreamTiming {
  * pattern of speech, so comparing fingerprints tells how one copy's times map
  * onto another's, even across frame rates, cuts and languages.
  */
+/**
+ * The copy (file) being played, sent with marks and confirmations so the stream list
+ * can put the same copy first ("Best for this TV"). Only the file name and size: never
+ * a link (links can hold personal tokens).
+ */
+data class CleanStreamCopy(val name: String, val size: Long?) {
+    fun toJson(): JSONObject = JSONObject().put("name", name).apply { size?.let { put("size", it) } }
+
+    companion object {
+        fun of(filename: String?, description: String?, size: Long?): CleanStreamCopy? {
+            val name = (filename?.takeIf { it.isNotBlank() } ?: description?.lineSequence()?.firstOrNull())
+                ?.replace(Regex("https?://\\S+"), " ")
+                ?.substringBefore('?')
+                ?.trim()
+                ?.take(200)
+                .orEmpty()
+            if (name.length < 4 && (size == null || size <= 0)) return null
+            return CleanStreamCopy(name, size?.takeIf { it > 0 })
+        }
+    }
+}
+
 data class TimingRef(
     /** "embedded" (subtitles inside the video file) or "subtitle" (an add-on subtitle). */
     val kind: String,
@@ -558,6 +580,8 @@ object CleanStreamClient {
         ref: TimingRef? = null,
         /** Where the viewer saw the skip on the copy [ref] describes (start to end, ms). */
         placed: Pair<Long, Long>? = null,
+        /** The copy (file) it was confirmed on, for "Best for this TV". */
+        copy: CleanStreamCopy? = null,
     ): Boolean = withContext(Dispatchers.IO) {
         val id = URLEncoder.encode(contentId, "UTF-8")
         val seg = URLEncoder.encode(segmentId, "UTF-8")
@@ -568,6 +592,7 @@ object CleanStreamClient {
             // The fingerprint and the times must describe the same copy
             placed?.let { (start, end) -> payload.put("placed", JSONObject().put("startMs", start).put("endMs", end)) }
         }
+        if (up) copy?.let { payload.put("copy", it.toJson()) }
         request("POST", "${serverUrl.trimEnd('/')}/api/vote/$id/$seg", payload.toString()) != null
     }
 
@@ -591,6 +616,61 @@ object CleanStreamClient {
         val clean = text.replace(Regex("https?://\\S+"), "[address removed]").take(20_000)
         val payload = JSONObject().put("kind", kind).put("text", clean).toString()
         return request("POST", "${CleanStreamSettings.current.serverUrl.trimEnd('/')}/api/reports", payload) != null
+    }
+
+    /** The copies (files) this title's scenes were marked on, the most used first. */
+    suspend fun fetchMarkedCopies(serverUrl: String, contentId: String): List<CleanStreamBestCopy.MarkedCopy> =
+        withContext(Dispatchers.IO) {
+            val id = URLEncoder.encode(contentId, "UTF-8")
+            val body = request("GET", "${serverUrl.trimEnd('/')}/api/copies/$id") ?: return@withContext emptyList()
+            runCatching {
+                val arr = JSONObject(body).optJSONArray("copies") ?: return@runCatching emptyList()
+                (0 until arr.length()).map { i ->
+                    val o = arr.getJSONObject(i)
+                    CleanStreamBestCopy.MarkedCopy(
+                        name = o.optString("name", ""),
+                        sizeBytes = o.optLong("size", 0L).takeIf { it > 0 },
+                        byEditor = o.optBoolean("editor", false),
+                    )
+                }
+            }.getOrDefault(emptyList())
+        }
+
+    @Volatile private var speedMbps: Double? = null
+    @Volatile private var speedAt = 0L
+
+    /**
+     * This connection's speed in Mbps, timed on a 3 MB download from the skip server
+     * (kept for 30 minutes), or null when it couldn't be measured.
+     */
+    suspend fun measureSpeedMbps(serverUrl: String): Double? = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        if (speedMbps != null && now - speedAt < 30 * 60_000L) return@withContext speedMbps
+        runCatching {
+            val conn = java.net.URL("${serverUrl.trimEnd('/')}/api/speed").openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 5_000
+            conn.readTimeout = 8_000
+            try {
+                conn.inputStream.use { input ->
+                    val buf = ByteArray(64 * 1024)
+                    var total = 0L
+                    var startedAt = 0L
+                    var startBytes = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        total += n
+                        // Start the clock after the first 256 KB, once the connection is up to speed
+                        if (startedAt == 0L && total >= 256 * 1024) { startedAt = System.nanoTime(); startBytes = total }
+                    }
+                    val seconds = (System.nanoTime() - startedAt) / 1e9
+                    if (startedAt == 0L || seconds <= 0.01) null
+                    else (total - startBytes) * 8 / seconds / 1_000_000.0
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull()?.also { speedMbps = it; speedAt = now }
     }
 
     private val refCache = java.util.concurrent.ConcurrentHashMap<String, TimingRef>()
@@ -618,6 +698,8 @@ object CleanStreamClient {
         ref: TimingRef? = null,
         /** "both" skips the scene; "audio" only mutes it (strong language). */
         channel: String = "both",
+        /** The copy (file) it was marked on, for "Best for this TV". */
+        copy: CleanStreamCopy? = null,
     ): String? = withContext(Dispatchers.IO) {
         val id = URLEncoder.encode(contentId, "UTF-8")
         val payload = JSONObject()
@@ -629,6 +711,7 @@ object CleanStreamClient {
             .put("comment", comment)
             .put("contributor", "nuviotv-clean")
             .apply { ref?.let { put("ref", it.toJson()) } }
+            .apply { copy?.let { put("copy", it.toJson()) } }
             .toString()
         val body = request("POST", "${serverUrl.trimEnd('/')}/api/contribute/$id", payload) ?: return@withContext null
         runCatching { JSONObject(body).optString("status", "pending") }.getOrDefault("pending")

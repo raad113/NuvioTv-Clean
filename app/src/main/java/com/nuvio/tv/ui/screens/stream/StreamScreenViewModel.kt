@@ -63,6 +63,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -72,6 +73,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -79,6 +81,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 private const val TAG = "StreamScreenViewModel"
@@ -112,6 +115,10 @@ class StreamScreenViewModel @Inject constructor(
     private val serverPlayback: ServerPlayback,
     party: com.nuvio.tv.core.party.PartyRepository,
     profileManager: com.nuvio.tv.core.profile.ProfileManager,
+    // NuvioTv-Clean: ratings box and "Best for this TV"
+    private val mdbListRepository: com.nuvio.tv.data.repository.MDBListRepository,
+    private val tmdbService: com.nuvio.tv.core.tmdb.TmdbService,
+    private val tmdbApi: com.nuvio.tv.data.remote.api.TmdbApi,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
     private var autoPlayHandledForSession = false
@@ -322,6 +329,124 @@ class StreamScreenViewModel @Inject constructor(
         }
         loadMissingMetaDetailsIfNeeded()
         loadStreams()
+        loadRatings()
+        watchForBestStream()
+    }
+
+    // ---- NuvioTv-Clean: ratings box (the owner's request, December 2026) ----
+
+    /**
+     * Ratings for the box on the left: MDBList's (IMDb, Rotten Tomatoes, Metacritic,
+     * Letterboxd...) when this profile has its own MDBList key in Settings, else TMDB's
+     * score; and the US age rating with its age.
+     */
+    private fun loadRatings() {
+        val metaId = contentId ?: videoId.substringBefore(":")
+        if (metaId.isBlank()) return
+        val isSeries = contentType.equals("series", true) || contentType.equals("tv", true)
+        viewModelScope.launch {
+            val mdb = runCatching {
+                val meta = (metaRepository.getMetaFromAllAddons(type = contentType, id = metaId)
+                    .first { it !is NetworkResult.Loading } as? NetworkResult.Success)?.data
+                meta?.let { mdbListRepository.getRatingsForMeta(it, metaId, contentType)?.ratings }
+            }.getOrNull()
+            var tmdbScore: Double? = null
+            var certification: String? = null
+            runCatching {
+                val tmdbId = tmdbService.ensureTmdbId(metaId, if (isSeries) "tv" else "movie")?.toIntOrNull()
+                if (tmdbId != null) {
+                    val key = com.nuvio.tv.BuildConfig.TMDB_API_KEY
+                    if (isSeries) {
+                        tmdbScore = tmdbApi.getTvDetails(tmdbId, key, "en").body()?.voteAverage
+                        certification = tmdbApi.getTvContentRatings(tmdbId, key).body()?.results.orEmpty()
+                            .firstOrNull { it.iso31661 == "US" }?.rating?.takeIf { it.isNotBlank() }
+                    } else {
+                        tmdbScore = tmdbApi.getMovieDetails(tmdbId, key, "en").body()?.voteAverage
+                        certification = tmdbApi.getMovieReleaseDates(tmdbId, key).body()?.results.orEmpty()
+                            .firstOrNull { it.iso31661 == "US" }?.releaseDates.orEmpty()
+                            .mapNotNull { it.certification?.trim()?.takeIf(String::isNotBlank) }
+                            .firstOrNull()
+                    }
+                }
+            }
+            val ratings = StreamRatings(
+                mdbList = mdb,
+                tmdbScore = tmdbScore?.takeIf { it > 0 },
+                usRating = certification,
+            )
+            if (ratings.mdbList != null || ratings.tmdbScore != null || ratings.usRating != null) {
+                _uiState.update { it.copy(ratings = ratings) }
+            }
+        }
+    }
+
+    // ---- NuvioTv-Clean: "Best for this TV" (the owner's request, December 2026) ----
+
+    @Volatile private var bestStreamKey: String? = null
+    private var markedCopies: List<com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.MarkedCopy>? = null
+
+    /** Grouped by provider as before, with the best stream for this TV first. */
+    private fun groupStreamsByProvider(streams: List<Stream>): List<Stream> {
+        val grouped = com.nuvio.tv.ui.screens.stream.groupStreamsByProvider(streams)
+        val key = bestStreamKey ?: return grouped
+        val index = grouped.indexOfFirst { it.stableKey(0) == key }
+        if (index <= 0) return grouped
+        return listOf(grouped[index]) + grouped.subList(0, index) + grouped.subList(index + 1, grouped.size)
+    }
+
+    /**
+     * Once the streams have arrived (and again when more arrive), pick the best one for
+     * this TV: the copy the scenes were marked on, that this screen and this internet
+     * connection can play (CleanStreamBestCopy). It goes first with a tag.
+     */
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    private fun watchForBestStream() {
+        viewModelScope.launch {
+            _uiState.map { it.allStreams }
+                .distinctUntilChanged()
+                .debounce(1_200L)
+                .collectLatest { streams -> if (streams.size >= 2) pickBestStream(streams) }
+        }
+    }
+
+    private suspend fun pickBestStream(streams: List<Stream>) {
+        val settings = com.nuvio.tv.core.cleanstream.CleanStreamSettings.current
+        val serverUrl = settings.serverUrl
+        val caps = withContext(Dispatchers.Default) { com.nuvio.tv.core.cleanstream.CleanStreamDeviceCaps.get(context) }
+        val copies = markedCopies ?: run {
+            val id = videoId.takeIf { it.startsWith("tt") }
+            val list = if (id != null && settings.enabled) {
+                runCatching { com.nuvio.tv.core.cleanstream.CleanStreamClient.fetchMarkedCopies(serverUrl, id) }.getOrDefault(emptyList())
+            } else emptyList()
+            list.also { markedCopies = it }
+        }
+        val speed = runCatching { com.nuvio.tv.core.cleanstream.CleanStreamClient.measureSpeedMbps(serverUrl) }.getOrNull()
+        val runtimeMinutes = _uiState.value.runtime ?: if (season != null) 45 else 110
+        val candidates = streams.map { stream ->
+            com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.Candidate(
+                text = listOfNotNull(stream.name, stream.title, stream.description, stream.behaviorHints?.filename)
+                    .joinToString(" "),
+                sizeBytes = stream.behaviorHints?.videoSize,
+                torrentOnly = stream.isTorrent(),
+            )
+        }
+        val pick = com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.pick(candidates, copies, caps, speed, runtimeMinutes)
+        val key = pick?.let { streams[it.index].stableKey(0) }
+        if (key == bestStreamKey && pick?.reasons == _uiState.value.bestReasons) return
+        bestStreamKey = key
+        updateUiStateIfChanged { state ->
+            val fullFiltered = groupStreamsByProvider(
+                if (state.selectedAddonFilter == null) state.allStreams
+                else state.allStreams.filter { it.addonName == state.selectedAddonFilter }
+            )
+            streamFilterFullList = fullFiltered
+            val shown = state.filteredStreams.size.coerceAtLeast(STREAM_FILTER_PAGE_SIZE).coerceAtMost(fullFiltered.size)
+            state.copy(
+                bestStreamKey = key,
+                bestReasons = pick?.reasons.orEmpty(),
+                filteredStreams = fullFiltered.subList(0, shown),
+            )
+        }
     }
 
     private fun SavedStateHandle.getOptionalString(key: String): String? {

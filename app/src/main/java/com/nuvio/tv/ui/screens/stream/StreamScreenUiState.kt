@@ -36,10 +36,24 @@ data class StreamScreenUiState(
     val autoPlayStream: Stream? = null,
     val autoPlayPlaybackInfo: StreamPlaybackInfo? = null,
     val error: String? = null,
-    val playbackErrorMessage: String? = null
+    val playbackErrorMessage: String? = null,
+    // NuvioTv-Clean: ratings box and "Best for this TV"
+    val ratings: StreamRatings? = null,
+    val bestStreamKey: String? = null,
+    val bestReasons: List<com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.Reason> = emptyList()
 ) {
     val isEpisode: Boolean get() = season != null && episode != null
 }
+
+/**
+ * NuvioTv-Clean: the ratings shown on the stream screen. [mdbList] only when this
+ * profile has its own MDBList key; otherwise TMDB's score. [usRating]: "PG-13", "R"...
+ */
+data class StreamRatings(
+    val mdbList: com.nuvio.tv.domain.model.MDBListRatings?,
+    val tmdbScore: Double?,
+    val usRating: String?
+)
 
 sealed class StreamScreenEvent {
     data class OnAddonFilterSelected(val addonName: String?) : StreamScreenEvent()

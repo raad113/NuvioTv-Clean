@@ -250,6 +250,19 @@ names the viewer made stay as they are). The welcome is drawn left to right in e
 language (in Arabic the mirrored layout moved the curtains over the sign). Not
 translated yet: Nuvio Clean's settings screen texts, Trakt list names inside folders.
 
+**Stream screen (choosing a copy).** A ratings box under the title: MDBList's ratings
+(IMDb, Rotten Tomatoes, Metacritic, Letterboxd...) only when the profile has its own
+MDBList key in Settings, else TMDB's score; and the US age rating with its age
+("PG-13 · 13+", `CleanStreamAgeRating`; the owner's choice: each user's own key, US
+rating). "Best for this TV" (`CleanStreamBestCopy`, pure Kotlin, tested): the stream that
+is the copy the scenes were marked on (same size, or same release name; server
+`GET /api/copies/:id`, the app sends the file name and size, never a link, with marks
+and confirmations), that this TV can show (`CleanStreamDeviceCaps`: screen size, HDR10,
+Dolby Vision, 4K HEVC/AV1 decoders) and this internet can play (size / running time
+against a 3 MB speed test from the server, `GET /api/speed`, kept 30 min). Too slow
+beats marked. It is moved first in the list with "★ Best for this TV · reasons"; the
+viewer still chooses (the owner's choice).
+
 **About screen.** Shows the owner's contact email and the repository address (github.com/raad113/NuvioTv-Clean), the owner's request.
 
 **Other.** Resume card "Continue / Start over". Arabic option for all Nuvio

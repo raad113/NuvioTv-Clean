@@ -646,7 +646,7 @@ internal fun PlayerRuntimeController.onCleanStreamPromptSkipped(interval: SkipIn
     launchCleanStream("cleanstream") {
         // Our copy's fingerprint lets this skip be lined up on other copies too
         val ref = withTimeoutOrNull(15_000L) { cleanStreamLocalTimeline() }
-        CleanStreamClient.vote(serverUrl, contentKey, segmentId, up = true, ref = ref, placed = placed)
+        CleanStreamClient.vote(serverUrl, contentKey, segmentId, up = true, ref = ref, placed = placed, copy = cleanStreamCopy())
     }
     showCleanStreamNotice("Thanks, you confirmed this scene")
 }
@@ -746,6 +746,7 @@ internal fun PlayerRuntimeController.chooseCleanStreamMark(kind: CleanStreamMark
             comment = kind.comment,
             ref = ref,
             channel = kind.channel,
+            copy = cleanStreamCopy(),
         )
         showCleanStreamNotice(
             important = true,
@@ -760,6 +761,14 @@ internal fun PlayerRuntimeController.chooseCleanStreamMark(kind: CleanStreamMark
         fetchCleanStreamSkips(contentId, currentSeason, currentEpisode)
     }
 }
+
+/** The file being played (name and size, never its link), sent with marks and confirmations. */
+internal fun PlayerRuntimeController.cleanStreamCopy(): com.nuvio.tv.core.cleanstream.CleanStreamCopy? =
+    com.nuvio.tv.core.cleanstream.CleanStreamCopy.of(
+        currentFilename ?: streamFilenameFromUrl(currentStreamUrl),
+        currentStreamDescription,
+        currentVideoSize,
+    )
 
 /** Title and file: the same copy plays again with the same timing. */
 internal fun PlayerRuntimeController.cleanStreamCopyKey(contentKey: String): String =

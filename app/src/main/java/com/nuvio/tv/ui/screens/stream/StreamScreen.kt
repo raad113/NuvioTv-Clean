@@ -457,6 +457,7 @@ fun StreamScreen(
                     runtime = uiState.runtime,
                     genres = uiState.genres,
                     year = uiState.year,
+                    ratings = uiState.ratings,
                     modifier = Modifier
                         .weight(0.4f)
                         .fillMaxHeight()
@@ -520,6 +521,7 @@ fun StreamScreen(
                     },
                     onRetry = { viewModel.onEvent(StreamScreenEvent.OnRetry) },
                     onExpandStreams = { viewModel.expandFilteredStreamsIfNeeded() },
+                    best = uiState.bestStreamKey?.let { it to bestForThisTvText(uiState.bestReasons) },
                     hazeState = streamHazeState,
                     modifier = Modifier
                         .weight(0.6f)
@@ -659,6 +661,7 @@ private fun LeftContentSection(
     runtime: Int?,
     genres: String?,
     year: String?,
+    ratings: StreamRatings? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -755,6 +758,11 @@ private fun LeftContentSection(
                     )
                 }
             }
+            // NuvioTv-Clean: ratings and age rating, before choosing a stream
+            if (ratings != null) {
+                Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+                StreamRatingsBox(ratings)
+            }
         }
     }
 }
@@ -784,6 +792,7 @@ private fun RightStreamSection(
     onRestoreFocusedStreamHandled: () -> Unit,
     onRetry: () -> Unit,
     onExpandStreams: () -> Unit = {},
+    best: Pair<String, String>? = null,
     hazeState: HazeState?,
     modifier: Modifier = Modifier
 ) {
@@ -1002,7 +1011,8 @@ private fun RightStreamSection(
                                 },
                                 onFocusedStreamKeyChanged = { focusedStreamKeyInList = it },
                                 onFocusChanged = { listHasFocus = it },
-                                onExpandStreams = onExpandStreams
+                                onExpandStreams = onExpandStreams,
+                                best = best
                             )
                         }
                     }
@@ -1123,7 +1133,8 @@ private fun StreamsList(
     onUserNavigatedFromFirstResult: () -> Unit = {},
     onFocusedStreamKeyChanged: (String?) -> Unit = {},
     onFocusChanged: (Boolean) -> Unit = {},
-    onExpandStreams: () -> Unit = {}
+    onExpandStreams: () -> Unit = {},
+    best: Pair<String, String>? = null
 ) {
     val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val lastKeyRepeatDispatchRef = remember { java.util.concurrent.atomic.AtomicLong(0L) }
@@ -1321,6 +1332,7 @@ private fun StreamsList(
                     badgePlacement = badgePlacement,
                     reserveBadgeSpace = hasBadgeRules && stream.badges.isEmpty(),
                     label = partySourceLabel.takeIf { isPartySource },
+                    bestText = best?.takeIf { (key, _) -> stream.stableKey(0) == key }?.second,
                     onClick = { onStreamSelected(stream) },
                     focusRequester = when {
                         shouldRestoreFocusedStream && index == focusedStreamIndex.coerceIn(0, (streams.lastIndex).coerceAtLeast(0)) -> restoreFocusRequester
@@ -1373,7 +1385,8 @@ private fun StreamCard(
     onFocusChanged: ((Boolean) -> Unit)? = null,
     onUpKey: (() -> Unit)? = null,
     outlined: Boolean = false,
-    label: String? = null
+    label: String? = null,
+    bestText: String? = null
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -1465,6 +1478,17 @@ private fun StreamCard(
                     Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
                 }
 
+                // NuvioTv-Clean: "Best for this TV" and why
+                if (bestText != null) {
+                    Text(
+                        text = bestText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = androidx.compose.ui.graphics.Color(0xFF7FE0C8),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
+                }
                 Row(
                     modifier = Modifier.align(streamName.contentTextDirection().toAbsoluteAlignment()),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1660,6 +1684,64 @@ internal fun PlayerChoiceDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+
+/** NuvioTv-Clean: "★ Best for this TV · scenes marked on this copy · 4K · HDR". */
+internal fun bestForThisTvText(reasons: List<com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.Reason>): String {
+    val t = com.nuvio.tv.core.cleanstream.CleanText::t
+    val parts = reasons.map { reason ->
+        when (reason) {
+            com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.Reason.MARKED_EXACT -> t("scenes marked on this copy", "المشاهد محددة على هذه النسخة")
+            com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.Reason.MARKED_RELEASE -> t("same release as the marked copy", "نفس إصدار النسخة المحددة")
+            com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.Reason.UHD -> "4K"
+            com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.Reason.FULL_HD -> "1080p"
+            com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.Reason.HDR -> "HDR"
+            com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.Reason.DOLBY_VISION -> "Dolby Vision"
+            com.nuvio.tv.core.cleanstream.CleanStreamBestCopy.Reason.FITS_INTERNET -> t("fits your internet", "يناسب سرعة الإنترنت لديك")
+        }
+    }
+    return (listOf("★ " + t("Best for this TV", "الأفضل لهذا التلفاز")) + parts).joinToString(" · ")
+}
+
+/** NuvioTv-Clean: the ratings box on the stream screen (MDBList, else TMDB, and the age rating). */
+@Composable
+private fun StreamRatingsBox(ratings: StreamRatings) {
+    val t = com.nuvio.tv.core.cleanstream.CleanText::t
+    Column(
+        modifier = Modifier
+            .background(androidx.compose.ui.graphics.Color(0x99101820), RoundedCornerShape(16.dp))
+            .border(1.dp, androidx.compose.ui.graphics.Color(0x33FFFFFF), RoundedCornerShape(16.dp))
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        val mdb = ratings.mdbList
+        if (mdb != null) {
+            com.nuvio.tv.ui.components.MDBListRatingsRow(ratings = mdb, maxItems = 4)
+        } else if (ratings.tmdbScore != null) {
+            Text(
+                text = "TMDB ★ " + String.format(java.util.Locale.US, "%.1f", ratings.tmdbScore) + " / 10",
+                style = MaterialTheme.typography.titleMedium,
+                color = NuvioTheme.colors.TextPrimary
+            )
+        }
+        ratings.usRating?.let { rating ->
+            val age = com.nuvio.tv.core.cleanstream.CleanStreamAgeRating.minimumAge(rating)
+            val color = when {
+                age == null -> NuvioTheme.extendedColors.textSecondary
+                age >= 17 -> androidx.compose.ui.graphics.Color(0xFFFF8A80)
+                age >= 13 -> androidx.compose.ui.graphics.Color(0xFFFFD180)
+                else -> androidx.compose.ui.graphics.Color(0xFF7FE0C8)
+            }
+            Text(
+                text = t("Age rating", "التصنيف العمري") + ": " +
+                    com.nuvio.tv.core.cleanstream.CleanStreamAgeRating.label(rating, t("All ages", "لجميع الأعمار")),
+                style = MaterialTheme.typography.bodyLarge,
+                color = color
+            )
         }
     }
 }
