@@ -534,14 +534,16 @@ object CleanStreamSettings {
         if (profileId == activeProfileId) state.value = state.value.copy(skipWithButton = withButton, askKinds = askKindsFor(p, profileId))
     }
 
+    /**
+     * Who the profile is for (Settings: Family / Adults). It doesn't change what is
+     * skipped: the card's kinds are saved as they are first, since without a saved
+     * choice they follow this setting.
+     */
     fun setSkipWithButton(withButton: Boolean) {
         val p = prefs
-        p?.edit()?.putBoolean(KEY_SKIP_BUTTON_PREFIX + activeProfileId, withButton)
-            ?.remove(KEY_ASK_KINDS_PREFIX + activeProfileId)?.apply()
-        state.value = state.value.copy(
-            skipWithButton = withButton,
-            askKinds = p?.let { askKindsFor(it, activeProfileId) } ?: state.value.askKinds,
-        )
+        p?.edit()?.putStringSet(KEY_ASK_KINDS_PREFIX + activeProfileId, state.value.askKinds)
+            ?.putBoolean(KEY_SKIP_BUTTON_PREFIX + activeProfileId, withButton)?.apply()
+        state.value = state.value.copy(skipWithButton = withButton)
     }
 
     /** This profile: watch unconfirmed scenes and say afterwards whether they were right. */

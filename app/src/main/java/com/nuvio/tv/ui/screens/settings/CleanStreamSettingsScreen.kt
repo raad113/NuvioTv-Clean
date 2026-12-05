@@ -110,22 +110,39 @@ fun CleanStreamSettingsContent(
                                 )
                         )
                     }
+                    item(key = "cleanstream_skip_choices") {
+                        val skipNow = com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.fromSettings(
+                            config.levels.entries.associate { (cat, level) -> cat.key to level.key },
+                            config.askKinds,
+                        )
+                        SettingsActionRow(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("What to skip (this profile)", "ما يُتخطى (هذا الملف)"),
+                            subtitle = com.nuvio.tv.ui.components.filterSummary(skipNow),
+                            value = "›",
+                            onClick = { withParentPin { showSkipChoices = true } },
+                            enabled = config.enabled,
+                            modifier = Modifier
+                        )
+                    }
+                    // NuvioTv-Clean: who the profile is for. It no longer decides what is
+                    // skipped ("What to skip" above does); it turns the children's
+                    // protections on or off
                     item(key = "cleanstream_skip_mode") {
                         SettingsActionRow(
-                            title = com.nuvio.tv.core.cleanstream.CleanText.t("How scenes are handled (this profile)", "طريقة التعامل مع المشاهد (هذا الملف الشخصي)"),
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Who is this profile for?", "لمن هذا الملف؟"),
                             subtitle = if (config.skipWithButton) {
                                 com.nuvio.tv.core.cleanstream.CleanText.t(
-                                    "For adults: a small card shows during each flagged scene. Press Down to use it: Skip, Right or Wrong",
-                                    "للكبار: تظهر بطاقة صغيرة أثناء كل مشهد. اضغط للأسفل لاستخدامها: تخطي، صحيح أو خطأ",
+                                    "Adults: all films show in the Nuvio Clean rows, and a film plays even if the skip list can't be loaded",
+                                    "البالغون: تظهر كل الأفلام في صفوف نوفيو كلين، ويُعرض الفيلم حتى لو تعذر تحميل قائمة التخطي",
                                 )
                             } else {
                                 com.nuvio.tv.core.cleanstream.CleanText.t(
-                                    "For children: every flagged scene is skipped by itself, with no way to go back or report",
-                                    "للأطفال: يتم تخطي كل مشهد تلقائياً، دون إمكانية الرجوع أو الإبلاغ",
+                                    "Family: adult films are left out of the Nuvio Clean rows, the film pauses if the skip list can't be loaded, and changes here need the main profile's PIN",
+                                    "العائلة: تُستبعد أفلام الكبار من صفوف نوفيو كلين، ويتوقف الفيلم إن تعذر تحميل قائمة التخطي، والتغييرات هنا تحتاج رمز الملف الرئيسي",
                                 )
                             },
-                            value = if (config.skipWithButton) com.nuvio.tv.core.cleanstream.CleanText.t("Ask me (adults)", "اسألني (للكبار)")
-                            else com.nuvio.tv.core.cleanstream.CleanText.t("Skip by itself (children)", "تخطٍ تلقائي (للأطفال)"),
+                            value = if (config.skipWithButton) com.nuvio.tv.core.cleanstream.CleanText.t("Adults", "البالغون")
+                            else com.nuvio.tv.core.cleanstream.CleanText.t("Family", "العائلة"),
                             onClick = { withParentPin { CleanStreamSettings.setSkipWithButton(!config.skipWithButton) } },
                             enabled = config.enabled,
                             modifier = Modifier
@@ -281,33 +298,6 @@ fun CleanStreamSettingsContent(
                             enabled = config.enabled,
                             modifier = Modifier
                         )
-                    }
-                    item(key = "cleanstream_skip_choices") {
-                        val skipNow = com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices.fromSettings(
-                            config.levels.entries.associate { (cat, level) -> cat.key to level.key },
-                            config.askKinds,
-                        )
-                        SettingsActionRow(
-                            title = com.nuvio.tv.core.cleanstream.CleanText.t("What to skip (this profile)", "ما يُتخطى (هذا الملف)"),
-                            subtitle = com.nuvio.tv.ui.components.filterSummary(skipNow),
-                            value = "›",
-                            onClick = { withParentPin { showSkipChoices = true } },
-                            enabled = config.enabled,
-                            modifier = Modifier
-                        )
-                    }
-                    CleanStreamCategory.entries.forEach { category ->
-                        item(key = "cleanstream_level_${category.key}") {
-                            val level = config.levels[category] ?: category.defaultLevel
-                            SettingsActionRow(
-                                title = category.label,
-                                subtitle = "This profile. Press to change: Off, Low, Medium, High",
-                                value = level.label,
-                                onClick = { withParentPin { CleanStreamSettings.setLevel(category, level.next()) } },
-                                enabled = config.enabled,
-                                modifier = Modifier
-                            )
-                        }
                     }
                 }
                 SettingsVerticalScrollIndicators(state = listState)
