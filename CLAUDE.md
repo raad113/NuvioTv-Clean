@@ -300,7 +300,9 @@ A "My Library" row (Settings > Nuvio Clean, per profile, on by default (the owne
 added first, up to 30; "See all" opens Library) goes next to it.
 Moving between Home rows: the inherited fast scroll (`DpadFastScrollModifier`) now starts
 only after 4 key repeats (a slightly long press had started it and it landed on a row of its
-own choosing), and the My Library row rebuilds Home only when its titles change.
+own choosing), the My Library row rebuilds Home only when its titles change, and "Coming up" /
+"My Library" are placed only once Home has finished loading (`cleanExtraRowsShown`; their place
+after the Nuvio Clean rows kept moving as those arrived, and the focus slid back).
 
 **What to skip, per profile.** Filter levels are per profile since December 2026
 (`level_<category>_<profile>`, falling back to the old whole-TV `level_<category>`).

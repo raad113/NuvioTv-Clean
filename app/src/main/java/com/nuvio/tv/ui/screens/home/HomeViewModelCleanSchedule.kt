@@ -27,7 +27,10 @@ const val LIBRARY_ROW_ADDON_ID = "nuvioclean.library"
 /** Load the Schedule, and rebuild the rows when it changes or the profile changes. */
 internal fun HomeViewModel.observeCleanSchedule() {
     viewModelScope.launch {
-        profileManager.activeProfileId.collect { cleanSchedule.refresh() }
+        profileManager.activeProfileId.collect {
+            cleanExtraRowsShown = false
+            cleanSchedule.refresh()
+        }
     }
     viewModelScope.launch {
         cleanSchedule.entries.collect { scheduleUpdateCatalogRows() }
@@ -138,6 +141,15 @@ internal fun HomeViewModel.withCleanScheduleRow(rows: List<HomeRow>): List<HomeR
         runCatching { cleanLibraryRow() }.getOrNull(),
     ).map { HomeRow.Catalog(it) }
     if (added.isEmpty()) return rows
+    // Placed once Home's rows have loaded: before that the place after the Nuvio Clean rows
+    // kept moving as they arrived, and the rows around the focus moved with it
+    if (!cleanExtraRowsShown) {
+        if (pendingCatalogLoads > 0) {
+            // Ask again shortly; Home rebuilds as the last rows arrive anyway
+            return rows
+        }
+        cleanExtraRowsShown = true
+    }
     fun isClean(r: HomeRow): Boolean = when (r) {
         is HomeRow.Catalog -> r.row.addonId == CleanStreamFirstRun.ADDON_ID
         is HomeRow.CollectionRow -> r.collection.id.startsWith("cs-") || r.collection.id.startsWith("cleanstream-")

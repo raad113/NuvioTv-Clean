@@ -98,6 +98,9 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
     /** NuvioTv-Clean: the open profile's library, for the optional "My Library" row. */
     @Volatile internal var cleanLibraryEntries: List<com.nuvio.tv.domain.model.LibraryEntry> = emptyList()
+    // NuvioTv-Clean: "Coming up" / "My Library" wait until Home has finished loading, so they
+    // don't move about between the first rows while those arrive (focus "slid back")
+    @Volatile internal var cleanExtraRowsShown = false
 
     companion object {
         internal const val TAG = "HomeViewModel"
