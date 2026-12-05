@@ -22,9 +22,9 @@ Like most web servers, the server may keep short-lived technical logs (IP addres
 
 To mute English swear words and line up scenes at the right moments, Nuvio Clean uses an English subtitle in the background, even when you watch with another language. If your own subtitle add-ons have none, the app asks OpenSubtitles' public Stremio add-on (`opensubtitles-v3.strem.io`) for one. That request contains only the title's IMDb id (and season and episode). The subtitle is never shown and is not stored after playback.
 
-## Crash reports (only if you turn them on)
+## Crash reports (on unless you turn them off)
 
-If you turn on Settings > Nuvio Clean > Send crash reports (it is off by default), the app sends a short report to the skip server when it crashes or when Nuvio Clean catches an error. A report contains the app version, the TV model and Android version, and the technical details of the error. Web addresses are removed before it is sent, so stream links cannot be included. Reports are kept only to fix problems, and only the newest 100 are kept. Turn the setting off at any time to stop sending.
+Unless you turn off Settings > Nuvio Clean > Send crash reports (it is on by default), the app sends a short report to the skip server when it crashes, freezes or is closed by Android, or when Nuvio Clean catches an error. A report contains the app version, the TV model and Android version, and the technical details of the error. Web addresses are removed before it is sent, so stream links cannot be included. Reports are kept only to fix problems, and only the newest 100 are kept. Turn the setting off at any time to stop sending.
 
 ## Trakt and Simkl
 

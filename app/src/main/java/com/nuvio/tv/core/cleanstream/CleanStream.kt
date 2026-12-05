@@ -72,7 +72,7 @@ data class CleanStreamConfig(
     /** This TV's trusted-editor key (created by the server owner on /admin), or empty. */
     val editorKey: String = "",
     /** Send crash and error reports to the CleanStream server (the viewer's choice, off by default). */
-    val sendCrashReports: Boolean = false,
+    val sendCrashReports: Boolean = true, // on by default (the owner's choice, December 2026)
     /** Show the Nuvio Clean rows and collections first on Home (on by default). */
     val cleanRowsFirst: Boolean = true,
     /** Nuvio Clean's player texts in Arabic instead of English. */
@@ -283,7 +283,7 @@ object CleanStreamSettings {
             libraryRow = p.getBoolean(KEY_LIBRARY_ROW_PREFIX + activeProfileId, true),
             askKinds = askKindsFor(p, activeProfileId),
             editorKey = p.getString(KEY_EDITOR, null) ?: "",
-            sendCrashReports = p.getBoolean(KEY_SEND_REPORTS, false),
+            sendCrashReports = p.getBoolean(KEY_SEND_REPORTS, true),
             cleanRowsFirst = p.getBoolean(KEY_CLEAN_ROWS_FIRST, true),
             arabic = p.getBoolean(KEY_ARABIC, false),
             aiHintsEnabled = p.getBoolean(KEY_AI_HINTS, false),
