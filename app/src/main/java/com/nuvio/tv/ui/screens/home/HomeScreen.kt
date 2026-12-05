@@ -539,6 +539,11 @@ fun HomeScreen(
 
     // NuvioTv-Clean: the one-time "Add the recommended add-ons?" question
     com.nuvio.tv.ui.components.CleanStreamStarterAddonsDialog()
+    // NuvioTv-Clean: the Schedule's reminder card, once on the day
+    com.nuvio.tv.ui.components.CleanStreamReminderCard(
+        schedule = viewModel.cleanSchedule,
+        onOpen = { id, type, addonBaseUrl -> onNavigateToDetail(id, type, addonBaseUrl) },
+    )
 }
 
 @Composable

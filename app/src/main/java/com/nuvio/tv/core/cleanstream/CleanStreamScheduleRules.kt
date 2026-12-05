@@ -1,0 +1,152 @@
+package com.nuvio.tv.core.cleanstream
+
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+/**
+ * NuvioTv-Clean: the Schedule (the owner's request, December 2026, after the "Agenda"
+ * of nuvio-native-legacy). When the next episode of each followed show comes out, and
+ * when followed films come out digitally; grouped as a timeline and a month view, with
+ * reminders shown on Home on the day (a TV app gets no notifications while closed).
+ * No Android code: tested by CleanStreamScheduleRulesTest.
+ */
+object CleanStreamScheduleRules {
+
+    enum class Kind { EPISODE, PREMIERE, DIGITAL, RELEASE, CINEMA, NO_DATE, ENDED }
+
+    /** Timeline groups, in the order they are shown. */
+    enum class Group { JUST_OUT, TODAY, TOMORROW, THIS_WEEK, LATER, NO_DATE, ENDED }
+
+    data class Entry(
+        /** The id the rest of the app knows the title by (usually tt1234567). */
+        val id: String,
+        /** "series" or "movie". */
+        val type: String,
+        val title: String,
+        val poster: String? = null,
+        val backdrop: String? = null,
+        /** Picture of the episode itself, when TMDB has one. */
+        val still: String? = null,
+        val network: String? = null,
+        val kind: Kind,
+        /** yyyy-MM-dd of the episode or release; null when not announced. */
+        val date: String? = null,
+        val season: Int? = null,
+        val episode: Int? = null,
+        val episodeName: String? = null,
+        val overview: String? = null,
+        /** TMDB episode_type: "finale", "mid_season", "premiere"... */
+        val episodeType: String? = null,
+        val runtime: Int? = null,
+        val addonBaseUrl: String? = null,
+    ) {
+        val episodeCode: String? get() = if (season != null && episode != null) "S${season}E$episode" else null
+    }
+
+    private fun parse(date: String?): LocalDate? =
+        date?.takeIf { it.length >= 10 }?.let { runCatching { LocalDate.parse(it.substring(0, 10)) }.getOrNull() }
+
+    /** Days from [today] to [date] (0 today, 1 tomorrow, negative past), or null. */
+    fun daysUntil(date: String?, today: LocalDate): Long? = parse(date)?.let { ChronoUnit.DAYS.between(today, it) }
+
+    fun group(entry: Entry, today: LocalDate): Group {
+        if (entry.kind == Kind.ENDED) return Group.ENDED
+        val days = daysUntil(entry.date, today) ?: return Group.NO_DATE
+        return when {
+            days < 0 -> Group.JUST_OUT
+            days == 0L -> Group.TODAY
+            days == 1L -> Group.TOMORROW
+            days <= 7L -> Group.THIS_WEEK
+            else -> Group.LATER
+        }
+    }
+
+    /** Timeline order: by group, then date (recent first among the ones just out), then title. */
+    fun sorted(entries: List<Entry>, today: LocalDate): List<Entry> =
+        entries.sortedWith(
+            compareBy<Entry> { group(it, today).ordinal }
+                .thenBy {
+                    val d = daysUntil(it.date, today) ?: Long.MAX_VALUE
+                    if (d < 0) -d else d
+                }
+                .thenBy { it.title.lowercase() }
+        )
+
+    /**
+     * What a show waits for. [status] is TMDB's ("Returning Series", "Ended", "Canceled"...),
+     * [next]/[last] the dates of the next and last episode. Returns the kind and whether
+     * the next (true) or last (false) episode is the one to show.
+     */
+    fun showKind(status: String?, firstAirDate: String?, next: String?, last: String?, today: LocalDate): Pair<Kind, Boolean> {
+        val s = status?.lowercase().orEmpty()
+        val nextDays = daysUntil(next, today)
+        val lastDays = daysUntil(last, today)
+        val firstDays = daysUntil(firstAirDate, today)
+        return when {
+            firstDays != null && firstDays > 0 -> Kind.PREMIERE to true
+            nextDays != null && nextDays >= 0 -> Kind.EPISODE to true
+            // Aired in the last week: shown as "just out", with that episode
+            lastDays != null && lastDays in -7..-1 -> Kind.EPISODE to false
+            s.startsWith("ended") || s.startsWith("cancel") -> Kind.ENDED to false
+            else -> Kind.NO_DATE to false
+        }
+    }
+
+    /** One release of a film (TMDB release_dates: type 1 premiere, 2-3 cinema, 4 digital, 5 disc, 6 TV). */
+    data class Release(val region: String, val type: Int, val date: String)
+
+    /**
+     * What a followed film waits for: (RELEASE, first date) when not out at all,
+     * (DIGITAL, date) when out in cinemas with a digital date ahead (or out digitally
+     * in the last week), (CINEMA, null) in cinemas without one; null once it is out at
+     * home. The [region]'s own dates come first.
+     */
+    fun movieUpcoming(releases: List<Release>, today: LocalDate, region: String = "US"): Pair<Kind, String?>? {
+        val valid = releases.filter { parse(it.date) != null }
+        if (valid.isEmpty()) return null
+        val regional = valid.filter { it.region.equals(region, true) }
+        val base = regional.ifEmpty { valid }
+        val public = base.filter { it.type != 1 }.ifEmpty { base }
+        val dates = public.mapNotNull { parse(it.date) }
+        if (dates.none { !it.isAfter(today) }) {
+            return Kind.RELEASE to dates.minOrNull()?.toString()
+        }
+        val digital = base.filter { it.type == 4 }.mapNotNull { parse(it.date) }.minOrNull()
+        return when {
+            digital != null && digital.isAfter(today) -> Kind.DIGITAL to digital.toString()
+            digital != null && ChronoUnit.DAYS.between(digital, today) <= 7 -> Kind.DIGITAL to digital.toString()
+            digital != null -> null
+            // Out in cinemas for over 4 months without a digital date: treat as out
+            dates.minOrNull()?.let { ChronoUnit.DAYS.between(it, today) > 120 } == true -> null
+            else -> Kind.CINEMA to null
+        }
+    }
+
+    /** A reminder can be set while the date is still ahead (or today). */
+    fun canRemind(entry: Entry, today: LocalDate): Boolean =
+        entry.kind != Kind.ENDED && (daysUntil(entry.date, today)?.let { it >= 0 } ?: (entry.kind == Kind.NO_DATE || entry.kind == Kind.CINEMA))
+
+    /** The key a shown reminder is remembered by: the title and the date, so a new episode is shown again. */
+    fun noticeKey(entry: Entry): String = "${entry.id}|${entry.date}"
+
+    /**
+     * Reminders whose day has come (today, or up to 3 days ago when the TV was off)
+     * and that were not shown yet.
+     */
+    fun dueReminders(entries: List<Entry>, reminders: Set<String>, shown: Set<String>, today: LocalDate): List<Entry> =
+        entries.filter { e ->
+            e.id in reminders && e.kind != Kind.ENDED &&
+                (daysUntil(e.date, today)?.let { it in -3..0 } ?: false) &&
+                noticeKey(e) !in shown
+        }
+
+    /** The days of [month] as a 6 x 7 grid starting on Sunday; null outside the month. */
+    fun monthGrid(year: Int, month: Int): List<LocalDate?> {
+        val first = LocalDate.of(year, month, 1)
+        val lead = first.dayOfWeek.value % 7 // Sunday 0 ... Saturday 6
+        return (0 until 42).map { i ->
+            val day = i - lead + 1
+            if (day in 1..first.lengthOfMonth()) first.withDayOfMonth(day) else null
+        }
+    }
+}

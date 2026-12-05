@@ -263,6 +263,20 @@ against a 3 MB speed test from the server, `GET /api/speed`, kept 30 min). Too s
 beats marked. It is moved first in the list with "★ Best for this TV · reasons"; the
 viewer still chooses (the owner's choice).
 
+**Schedule (side menu > Schedule, and Home's "Coming up" row).** After the "Agenda" of
+`nuvio-native-legacy` (the owner's request, December 2026). Followed titles = the open
+profile's Library plus shows it watched in the last 4 months (up to 120); dates from TMDB
+in the profile's language: a show's next episode (or the one out in the last week, or
+"not announced" / "ended"), a film's US release, then its digital (at home) date
+(`CleanStreamSchedule`, rules in `CleanStreamScheduleRules`, pure Kotlin, tested). The
+screen (`ui/screens/schedule/`): the focused title large on the left (episode picture,
+episode, when, network, Nuvio Clean shield line), on the right a List (Out this week /
+Today / Tomorrow / This week / Later / Not announced / Ended) or a Month grid. OK: Open
+(goes to that episode) and "Remind me". A TV app gets no notifications while closed, so a
+reminder is a card on Home on the day (or up to 3 days later), once per episode
+(`CleanStreamReminderCard`; reminders per profile on the TV). Home's "Coming up" row
+(up to 14, placed after the Nuvio Clean rows, `HomeViewModelCleanSchedule.kt`).
+
 **About screen.** Shows the owner's contact email and the repository address (github.com/raad113/NuvioTv-Clean), the owner's request.
 
 **Other.** Resume card "Continue / Start over". Arabic option for all Nuvio

@@ -49,6 +49,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
@@ -1068,6 +1069,7 @@ open class MainActivity : ComponentActivity() {
                             add(Screen.Home.route)
                             add(Screen.Search.route)
                             add(Screen.Library.route)
+                            add(Screen.Schedule.route) // NuvioTv-Clean: Schedule
                             add(Screen.Settings.route)
                             if (discoverLocation == DiscoverLocation.IN_SIDEBAR) {
                                 add(Screen.Discover.route)
@@ -1118,6 +1120,14 @@ open class MainActivity : ComponentActivity() {
                                     route = Screen.Library.route,
                                     label = strNavLibrary,
                                     iconRes = R.raw.sidebar_library
+                                )
+                            )
+                            // NuvioTv-Clean: the Schedule
+                            add(
+                                DrawerItem(
+                                    route = Screen.Schedule.route,
+                                    label = com.nuvio.tv.core.cleanstream.CleanText.t("Schedule", "الجدول"),
+                                    icon = Icons.Default.CalendarMonth
                                 )
                             )
                             liveTvMenuItem?.let(::add) // Nuvio RS hook: Live TV menu entry

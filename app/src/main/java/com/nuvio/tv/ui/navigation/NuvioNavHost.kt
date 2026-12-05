@@ -1255,6 +1255,23 @@ private fun PlaybackNavHost(
             com.nuvio.tv.ui.reshaped.livetv.LiveTvScreen(onPlay = { navController.navigate(it) }, showBuiltInHeader = !hideBuiltInHeaders)
         }
 
+        // NuvioTv-Clean: the Schedule (side menu and the Home "Coming up" row)
+        composable(Screen.Schedule.route) {
+            com.nuvio.tv.ui.screens.schedule.CleanStreamScheduleScreen(
+                onOpenTitle = { id, type, addonBaseUrl, season, episode ->
+                    navController.navigate(
+                        Screen.Detail.createRoute(
+                            itemId = id,
+                            itemType = type,
+                            addonBaseUrl = addonBaseUrl,
+                            returnFocusSeason = season,
+                            returnFocusEpisode = episode,
+                        )
+                    )
+                }
+            )
+        }
+
         composable(Screen.Settings.route) {
             SettingsScreen(
                 showBuiltInHeader = !hideBuiltInHeaders,

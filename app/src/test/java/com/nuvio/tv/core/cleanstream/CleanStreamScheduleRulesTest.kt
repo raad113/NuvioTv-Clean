@@ -1,0 +1,82 @@
+package com.nuvio.tv.core.cleanstream
+
+import com.nuvio.tv.core.cleanstream.CleanStreamScheduleRules.Entry
+import com.nuvio.tv.core.cleanstream.CleanStreamScheduleRules.Group
+import com.nuvio.tv.core.cleanstream.CleanStreamScheduleRules.Kind
+import com.nuvio.tv.core.cleanstream.CleanStreamScheduleRules.Release
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class CleanStreamScheduleRulesTest {
+    private val today = LocalDate.of(2026, 12, 5)
+    private fun e(id: String, date: String?, kind: Kind = Kind.EPISODE, title: String = id) =
+        Entry(id = id, type = "series", title = title, kind = kind, date = date)
+
+    @Test fun groupsByHowSoon() {
+        assertEquals(Group.TODAY, CleanStreamScheduleRules.group(e("a", "2026-12-05"), today))
+        assertEquals(Group.TOMORROW, CleanStreamScheduleRules.group(e("a", "2026-12-06"), today))
+        assertEquals(Group.THIS_WEEK, CleanStreamScheduleRules.group(e("a", "2026-12-12"), today))
+        assertEquals(Group.LATER, CleanStreamScheduleRules.group(e("a", "2027-01-20"), today))
+        assertEquals(Group.JUST_OUT, CleanStreamScheduleRules.group(e("a", "2026-12-02"), today))
+        assertEquals(Group.NO_DATE, CleanStreamScheduleRules.group(e("a", null, Kind.NO_DATE), today))
+        assertEquals(Group.ENDED, CleanStreamScheduleRules.group(e("a", null, Kind.ENDED), today))
+    }
+
+    @Test fun timelineOrder() {
+        val list = CleanStreamScheduleRules.sorted(
+            listOf(e("later", "2027-02-01"), e("ended", null, Kind.ENDED), e("out", "2026-12-03"),
+                e("today", "2026-12-05"), e("week", "2026-12-09"), e("week2", "2026-12-07")),
+            today,
+        )
+        assertEquals(listOf("out", "today", "week2", "week", "later", "ended"), list.map { it.id })
+    }
+
+    @Test fun showKinds() {
+        assertEquals(Kind.EPISODE to true, CleanStreamScheduleRules.showKind("Returning Series", "2020-01-01", "2026-12-10", "2026-11-01", today))
+        assertEquals(Kind.EPISODE to false, CleanStreamScheduleRules.showKind("Returning Series", "2020-01-01", null, "2026-12-01", today))
+        assertEquals(Kind.NO_DATE to false, CleanStreamScheduleRules.showKind("Returning Series", "2020-01-01", null, "2026-06-01", today))
+        assertEquals(Kind.ENDED to false, CleanStreamScheduleRules.showKind("Ended", "2020-01-01", null, "2025-06-01", today))
+        assertEquals(Kind.PREMIERE to true, CleanStreamScheduleRules.showKind("In Production", "2027-03-01", "2027-03-01", null, today))
+    }
+
+    @Test fun filmReleases() {
+        // Not out anywhere yet
+        assertEquals(Kind.RELEASE to "2027-01-15",
+            CleanStreamScheduleRules.movieUpcoming(listOf(Release("US", 3, "2027-01-15T00:00:00.000Z")), today))
+        // In cinemas, digital date ahead
+        assertEquals(Kind.DIGITAL to "2026-12-20",
+            CleanStreamScheduleRules.movieUpcoming(listOf(Release("US", 3, "2026-11-01"), Release("US", 4, "2026-12-20")), today))
+        // In cinemas, no digital date yet
+        assertEquals(Kind.CINEMA to null,
+            CleanStreamScheduleRules.movieUpcoming(listOf(Release("US", 3, "2026-11-20")), today))
+        // Out digitally long ago
+        assertNull(CleanStreamScheduleRules.movieUpcoming(listOf(Release("US", 3, "2026-01-01"), Release("US", 4, "2026-03-01")), today))
+        // A festival premiere abroad doesn't count as out
+        assertEquals(Kind.RELEASE to "2026-12-25",
+            CleanStreamScheduleRules.movieUpcoming(listOf(Release("FR", 1, "2026-05-20"), Release("US", 3, "2026-12-25")), today))
+    }
+
+    @Test fun remindersComeOnceOnTheDay() {
+        val show = e("tt1", "2026-12-05")
+        val due = CleanStreamScheduleRules.dueReminders(listOf(show, e("tt2", "2026-12-05")), setOf("tt1"), emptySet(), today)
+        assertEquals(listOf("tt1"), due.map { it.id })
+        val shown = setOf(CleanStreamScheduleRules.noticeKey(show))
+        assertTrue(CleanStreamScheduleRules.dueReminders(listOf(show), setOf("tt1"), shown, today).isEmpty())
+        // A day not here yet
+        assertTrue(CleanStreamScheduleRules.dueReminders(listOf(e("tt1", "2026-12-08")), setOf("tt1"), emptySet(), today).isEmpty())
+        assertTrue(CleanStreamScheduleRules.canRemind(e("tt1", "2026-12-08"), today))
+        assertFalse(CleanStreamScheduleRules.canRemind(e("tt1", "2026-12-01"), today))
+    }
+
+    @Test fun monthGridStartsOnSunday() {
+        val grid = CleanStreamScheduleRules.monthGrid(2026, 12) // 1 Dec 2026 is a Tuesday
+        assertEquals(42, grid.size)
+        assertNull(grid[1])
+        assertEquals(LocalDate.of(2026, 12, 1), grid[2])
+        assertEquals(LocalDate.of(2026, 12, 31), grid[32])
+    }
+}

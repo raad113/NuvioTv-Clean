@@ -1,0 +1,253 @@
+package com.nuvio.tv.core.cleanstream
+
+import android.content.Context
+import android.util.Log
+import com.nuvio.tv.BuildConfig
+import com.nuvio.tv.core.cleanstream.CleanStreamScheduleRules.Entry
+import com.nuvio.tv.core.cleanstream.CleanStreamScheduleRules.Kind
+import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.tmdb.TmdbService
+import com.nuvio.tv.domain.repository.LibraryRepository
+import com.nuvio.tv.domain.repository.WatchProgressRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * NuvioTv-Clean: the Schedule's data (see CleanStreamScheduleRules). The followed titles
+ * are the shows and films in the open profile's library plus the shows it watched in
+ * the last four months; their dates come from TMDB (the next and last episode of a
+ * show, the release dates of a film), in the profile's language. Answers are kept for
+ * 12 hours. Reminders are kept per profile on the TV.
+ */
+@Singleton
+class CleanStreamSchedule @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val libraryRepository: LibraryRepository,
+    private val watchProgressRepository: WatchProgressRepository,
+    private val tmdbService: TmdbService,
+    private val profileManager: ProfileManager,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _entries = MutableStateFlow<List<Entry>>(emptyList())
+    /** The followed titles with their dates, in timeline order. */
+    val entries: StateFlow<List<Entry>> = _entries.asStateFlow()
+    private val _loading = MutableStateFlow(false)
+    val loading: StateFlow<Boolean> = _loading.asStateFlow()
+    private val _reminders = MutableStateFlow<Set<String>>(emptySet())
+    /** Ids with a reminder on, for the open profile. */
+    val reminders: StateFlow<Set<String>> = _reminders.asStateFlow()
+
+    private val prefs by lazy { context.getSharedPreferences("clean_schedule", Context.MODE_PRIVATE) }
+    private val cache = ConcurrentHashMap<String, Pair<Long, Entry?>>()
+    private var refreshJob: Job? = null
+    private var lastRefresh = 0L
+    private var lastProfile = -1
+
+    private val profileId: Int get() = profileManager.activeProfileId.value
+
+    /** Load (or reload when older than 30 minutes, the profile changed, or [force]). */
+    fun refresh(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        val profile = profileId
+        if (profile != lastProfile) {
+            _reminders.value = prefs.getStringSet("reminders_$profile", emptySet()).orEmpty().toSet()
+            _entries.value = emptyList()
+        }
+        if (!force && profile == lastProfile && now - lastRefresh < 30 * 60_000L && _entries.value.isNotEmpty()) return
+        if (refreshJob?.isActive == true && profile == lastProfile) return
+        lastProfile = profile
+        lastRefresh = now
+        refreshJob?.cancel()
+        refreshJob = scope.launch {
+            _loading.value = true
+            try {
+                _entries.value = load()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.w(TAG, "Schedule failed: ${e.message}")
+            } finally {
+                _loading.value = false
+            }
+        }
+    }
+
+    // ---- reminders --------------------------------------------------------
+
+    fun toggleReminder(id: String): Boolean {
+        val now = _reminders.value.toMutableSet()
+        val on = if (id in now) { now.remove(id); false } else { now.add(id); true }
+        _reminders.value = now
+        prefs.edit().putStringSet("reminders_$profileId", now).apply()
+        return on
+    }
+
+    /** Reminders whose day has come and that were not shown yet (see dueReminders). */
+    fun dueReminders(): List<Entry> {
+        val shown = prefs.getStringSet("shown_$profileId", emptySet()).orEmpty()
+        return CleanStreamScheduleRules.dueReminders(_entries.value, _reminders.value, shown, LocalDate.now())
+    }
+
+    /** The Home card showed these: never again for the same date. */
+    fun markShown(entries: List<Entry>) {
+        val key = "shown_$profileId"
+        val shown = prefs.getStringSet(key, emptySet()).orEmpty().toMutableSet()
+        entries.forEach { shown += CleanStreamScheduleRules.noticeKey(it) }
+        // Keep the list short: only the last 200
+        prefs.edit().putStringSet(key, shown.toList().takeLast(200).toSet()).apply()
+    }
+
+    // ---- loading ------------------------------------------------------------
+
+    private data class Followed(val id: String, val type: String, val name: String, val poster: String?, val background: String?, val addonBaseUrl: String?)
+
+    private suspend fun load(): List<Entry> {
+        val library = withTimeoutOrNull(8_000L) { libraryRepository.libraryItems.first() }.orEmpty()
+        val progress = withTimeoutOrNull(8_000L) { watchProgressRepository.allProgress.first() }.orEmpty()
+        val recent = System.currentTimeMillis() - 120L * 24 * 60 * 60 * 1000
+        val followed = LinkedHashMap<String, Followed>()
+        library.forEach { item ->
+            val type = normalType(item.type) ?: return@forEach
+            followed.putIfAbsent(item.id, Followed(item.id, type, item.name, item.poster, item.background, item.addonBaseUrl))
+        }
+        progress.filter { normalType(it.contentType) == "series" && it.lastWatched >= recent }
+            .sortedByDescending { it.lastWatched }
+            .forEach { p -> followed.putIfAbsent(p.contentId, Followed(p.contentId, "series", p.name, p.poster, p.backdrop, p.addonBaseUrl)) }
+        val list = followed.values.take(MAX_TITLES)
+        val language = if (CleanStreamSettings.current.arabic) "ar-SA" else "en-US"
+        val today = LocalDate.now()
+        val gate = Semaphore(4)
+        val found = kotlinx.coroutines.coroutineScope {
+            list.map { f -> async { gate.withPermit { runCatching { entryFor(f, language, today) }.getOrNull() } } }.awaitAll()
+        }.filterNotNull()
+        // Ask the server once for the clean shields of all of them
+        found.map { it.id.substringBefore(':') }.filter { it.matches(Regex("tt\\d+")) }.distinct()
+            .forEach { id -> CleanStreamBadges.request(id, isShow = found.any { e -> e.id.startsWith(id) && e.type == "series" }) }
+        return CleanStreamScheduleRules.sorted(found, today)
+    }
+
+    private fun normalType(type: String?): String? = when (type?.lowercase()) {
+        "series", "tv", "show" -> "series"
+        "movie", "film" -> "movie"
+        else -> null
+    }
+
+    private suspend fun entryFor(f: Followed, language: String, today: LocalDate): Entry? {
+        val cacheKey = "${f.id}|$language"
+        cache[cacheKey]?.let { (at, entry) -> if (System.currentTimeMillis() - at < CACHE_MS) return entry }
+        val tmdbId = tmdbService.ensureTmdbId(f.id, if (f.type == "series") "tv" else "movie")?.toIntOrNull() ?: return null
+        val entry = if (f.type == "series") showEntry(f, tmdbId, language, today) else movieEntry(f, tmdbId, language, today)
+        cache[cacheKey] = System.currentTimeMillis() to entry
+        return entry
+    }
+
+    private fun showEntry(f: Followed, tmdbId: Int, language: String, today: LocalDate): Entry? {
+        val show = tmdb("tv/$tmdbId", language) ?: return null
+        val next = show.optJSONObject("next_episode_to_air")
+        val last = show.optJSONObject("last_episode_to_air")
+        val (kind, useNext) = CleanStreamScheduleRules.showKind(
+            show.optString("status"), show.optString("first_air_date"),
+            next?.optString("air_date"), last?.optString("air_date"), today,
+        )
+        val ep = if (useNext) next else if (kind == Kind.EPISODE) last else null
+        val date = when (kind) {
+            Kind.PREMIERE -> ep?.optString("air_date")?.takeIf { it.isNotBlank() } ?: show.optString("first_air_date")
+            Kind.EPISODE -> ep?.optString("air_date")
+            else -> null
+        }
+        return Entry(
+            id = f.id,
+            type = "series",
+            title = show.optString("name").ifBlank { f.name },
+            poster = image(show.optString("poster_path"), "w342") ?: f.poster,
+            backdrop = image(show.optString("backdrop_path"), "w1280") ?: f.background,
+            still = ep?.let { image(it.optString("still_path"), "w780") },
+            network = show.optJSONArray("networks")?.optJSONObject(0)?.optString("name")?.takeIf { it.isNotBlank() },
+            kind = kind,
+            date = date?.takeIf { it.isNotBlank() },
+            season = ep?.optInt("season_number")?.takeIf { it > 0 },
+            episode = ep?.optInt("episode_number")?.takeIf { it > 0 },
+            episodeName = ep?.optString("name")?.takeIf { it.isNotBlank() },
+            overview = (ep?.optString("overview")?.takeIf { it.isNotBlank() } ?: show.optString("overview")).takeIf { it.isNotBlank() },
+            episodeType = ep?.optString("episode_type")?.takeIf { it.isNotBlank() },
+            runtime = ep?.optInt("runtime")?.takeIf { it > 0 },
+            addonBaseUrl = f.addonBaseUrl,
+        )
+    }
+
+    private fun movieEntry(f: Followed, tmdbId: Int, language: String, today: LocalDate): Entry? {
+        val movie = tmdb("movie/$tmdbId", language, "release_dates") ?: return null
+        val releases = mutableListOf<CleanStreamScheduleRules.Release>()
+        val results = movie.optJSONObject("release_dates")?.optJSONArray("results")
+        for (i in 0 until (results?.length() ?: 0)) {
+            val country = results!!.getJSONObject(i)
+            val region = country.optString("iso_3166_1")
+            val dates = country.optJSONArray("release_dates") ?: continue
+            for (j in 0 until dates.length()) {
+                val r = dates.getJSONObject(j)
+                releases += CleanStreamScheduleRules.Release(region, r.optInt("type"), r.optString("release_date"))
+            }
+        }
+        // Films already out at home are not followed any more
+        val (kind, date) = CleanStreamScheduleRules.movieUpcoming(releases, today) ?: return null
+        return Entry(
+            id = f.id,
+            type = "movie",
+            title = movie.optString("title").ifBlank { f.name },
+            poster = image(movie.optString("poster_path"), "w342") ?: f.poster,
+            backdrop = image(movie.optString("backdrop_path"), "w1280") ?: f.background,
+            kind = kind,
+            date = date,
+            overview = movie.optString("overview").takeIf { it.isNotBlank() },
+            runtime = movie.optInt("runtime").takeIf { it > 0 },
+            addonBaseUrl = f.addonBaseUrl,
+        )
+    }
+
+    private fun image(path: String?, size: String): String? =
+        path?.takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/$size$it" }
+
+    private fun tmdb(path: String, language: String, extra: String? = null): JSONObject? {
+        val url = buildString {
+            append("https://api.themoviedb.org/3/").append(path)
+            append("?api_key=").append(URLEncoder.encode(BuildConfig.TMDB_API_KEY, "UTF-8"))
+            append("&language=").append(language)
+            if (extra != null) append("&append_to_response=").append(extra)
+        }
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 8_000
+        conn.readTimeout = 10_000
+        return try {
+            if (conn.responseCode !in 200..299) null
+            else JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    companion object {
+        private const val TAG = "CleanStreamSchedule"
+        private const val MAX_TITLES = 120
+        private const val CACHE_MS = 12 * 60 * 60 * 1000L
+    }
+}

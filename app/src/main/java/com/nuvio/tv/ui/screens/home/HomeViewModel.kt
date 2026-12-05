@@ -89,6 +89,7 @@ class HomeViewModel @Inject constructor(
     internal val profileManager: com.nuvio.tv.core.profile.ProfileManager,
     internal val tvRecommendationManager: TvRecommendationManager,
     internal val serverCatalog: ServerCatalog,
+    internal val cleanSchedule: com.nuvio.tv.core.cleanstream.CleanStreamSchedule, // NuvioTv-Clean: Schedule
     internal val metaPreviewEnricher: MetaPreviewEnricher = MetaPreviewEnricher(
         tmdbService,
         tmdbMetadataService,
@@ -376,6 +377,7 @@ class HomeViewModel @Inject constructor(
             loadHomeCatalogOrderPreference()
             loadFollowAddonsOrder()
             loadCleanRowsFirstPipeline()
+            observeCleanSchedule() // NuvioTv-Clean: the Schedule's "Coming up" row
             loadDisabledHomeCatalogPreference()
             loadCustomCatalogTitles()
             observeLibraryState()

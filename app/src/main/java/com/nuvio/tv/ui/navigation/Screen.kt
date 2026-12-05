@@ -142,6 +142,8 @@ sealed class Screen(val route: String) {
     data object Search : Screen("search")
     data object Discover : Screen("discover")
     data object Library : Screen("library")
+    /** NuvioTv-Clean: the Schedule (next episodes and release dates). */
+    data object Schedule : Screen("clean_schedule")
     data object Settings : Screen("settings")
     data object Tracking : Screen("trakt")
     data object WatchParty : Screen("watch_party?code={code}") {
