@@ -12,6 +12,8 @@ plugins {
 import com.android.build.gradle.internal.tasks.CompileArtProfileTask
 import com.android.build.gradle.internal.tasks.L8DexDesugarLibTask
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.Properties
 import java.security.MessageDigest
 
@@ -466,12 +468,12 @@ fun ortElfHash(name: ByteArray): Long {
 }
 
 /** Rewrites the version label [old] needed by an ELF library to [new] (same length); returns how many. */
-fun patchOrtJniVersion(file: java.io.File, old: String, new: String): Int {
+fun patchOrtJniVersion(file: File, old: String, new: String): Int {
     require(old.length == new.length)
     val data = file.readBytes()
     if (data.size < 64 || data[0] != 0x7F.toByte() || data[1] != 'E'.code.toByte()) return 0
     val is64 = data[4].toInt() == 2
-    val buf = java.nio.ByteBuffer.wrap(data).order(if (data[5].toInt() == 1) java.nio.ByteOrder.LITTLE_ENDIAN else java.nio.ByteOrder.BIG_ENDIAN)
+    val buf = ByteBuffer.wrap(data).order(if (data[5].toInt() == 1) ByteOrder.LITTLE_ENDIAN else ByteOrder.BIG_ENDIAN)
     fun u16(o: Int) = buf.getShort(o).toInt() and 0xFFFF
     fun u32(o: Int) = buf.getInt(o).toLong() and 0xFFFFFFFFL
     fun word(o: Int) = if (is64) buf.getLong(o) else u32(o)
@@ -518,13 +520,13 @@ fun patchOrtJniVersion(file: java.io.File, old: String, new: String): Int {
 }
 
 /** The ONNX Runtime version label a library defines or needs ("VERS_1.28.2"), from its bytes. */
-fun ortVersionLabel(file: java.io.File): String? =
+fun ortVersionLabel(file: File): String? =
     Regex("VERS_1\\.\\d+\\.\\d+").find(String(file.readBytes(), Charsets.ISO_8859_1))?.value
 
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }.configureEach {
     doLast {
         outputs.files.asFileTree.matching { include("**/libonnxruntime4j_jni.so") }.forEach { jni ->
-            val runtime = java.io.File(jni.parentFile, "libonnxruntime.so")
+            val runtime = File(jni.parentFile, "libonnxruntime.so")
             if (!runtime.exists()) return@forEach
             val have = ortVersionLabel(runtime) ?: return@forEach
             val want = ortVersionLabel(jni) ?: return@forEach
