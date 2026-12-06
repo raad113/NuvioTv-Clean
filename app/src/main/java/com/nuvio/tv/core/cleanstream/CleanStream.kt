@@ -71,7 +71,7 @@ data class CleanStreamConfig(
     val reviewScenes: Boolean = false,
     /** This TV's trusted-editor key (created by the server owner on /admin), or empty. */
     val editorKey: String = "",
-    /** Send crash and error reports to the CleanStream server (the viewer's choice, off by default). */
+    /** Send crash and error reports to the CleanStream server (on by default since December 2026; the viewer can turn it off). */
     val sendCrashReports: Boolean = true, // on by default (the owner's choice, December 2026)
     /** Show the Nuvio Clean rows and collections first on Home (on by default). */
     val cleanRowsFirst: Boolean = true,

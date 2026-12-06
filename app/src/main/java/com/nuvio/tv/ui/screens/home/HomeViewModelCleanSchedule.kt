@@ -27,21 +27,24 @@ const val LIBRARY_ROW_ADDON_ID = "nuvioclean.library"
 /** Load the Schedule, and rebuild the rows when it changes or the profile changes. */
 internal fun HomeViewModel.observeCleanSchedule() {
     viewModelScope.launch {
-        profileManager.activeProfileId.collect {
-            cleanScheduleLoadFinished = false
+        profileManager.activeProfileId.collect { profile ->
             cleanSchedule.refresh()
+            // If the library list is not sent again for this profile (same items), stop
+            // waiting for it after a few seconds, so "My Library" never stays a loading row
+            viewModelScope.launch {
+                kotlinx.coroutines.delay(8_000)
+                if (profileManager.activeProfileId.value == profile && cleanLibraryLoadedFor != profile) {
+                    cleanLibraryLoadedFor = profile
+                    scheduleUpdateCatalogRows()
+                }
+            }
         }
     }
-    // When the Schedule finishes loading, the "Coming up" loading row is replaced (or dropped)
+    // When the Schedule finishes loading, the "Coming up" loading row is replaced (or dropped).
+    // Read from the profile it finished for, not from seeing "loading" go on and off: a quick
+    // (empty) load could switch it on and off before this saw it, and the loading row stayed
     viewModelScope.launch {
-        var was = false
-        cleanSchedule.loading.collect { now ->
-            if (was && !now) {
-                cleanScheduleLoadFinished = true
-                scheduleUpdateCatalogRows()
-            }
-            was = now
-        }
+        cleanSchedule.loadedFor.collect { scheduleUpdateCatalogRows() }
     }
     viewModelScope.launch {
         cleanSchedule.entries.collect { scheduleUpdateCatalogRows() }
@@ -53,8 +56,9 @@ internal fun HomeViewModel.observeCleanSchedule() {
         var shown: List<String>? = null
         libraryRepository.libraryItems.collect { items ->
             cleanLibraryEntries = items
-            if (!cleanLibraryLoaded) {
-                cleanLibraryLoaded = true
+            val profile = profileManager.activeProfileId.value
+            if (cleanLibraryLoadedFor != profile) {
+                cleanLibraryLoadedFor = profile
                 scheduleUpdateCatalogRows()
             }
             val now = items.sortedByDescending { it.listedAt }.take(30).map { it.id + "|" + it.poster }
@@ -73,7 +77,11 @@ internal fun HomeViewModel.observeCleanSchedule() {
 
 /** The Schedule has loaded for this profile (or was already loaded when Home opened). */
 internal fun HomeViewModel.cleanScheduleReady(): Boolean =
-    !cleanSchedule.loading.value && (cleanScheduleLoadFinished || cleanSchedule.entries.value.isNotEmpty())
+    cleanSchedule.loadedFor.value == profileManager.activeProfileId.value
+
+/** The library has been sent for the open profile. */
+internal fun HomeViewModel.cleanLibraryReady(): Boolean =
+    cleanLibraryLoadedFor == profileManager.activeProfileId.value
 
 /** "My Library": newest added first, when the profile turned it on. */
 internal fun HomeViewModel.cleanLibraryRow(): CatalogRow? {

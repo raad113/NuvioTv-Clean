@@ -45,6 +45,7 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
         cleanAiChecks = 0
         cleanAiGrabFails = 0
         cleanAiWarned = false
+        com.nuvio.tv.core.cleanstream.CleanStreamNudeNet.startNewTitle()
         cleanDiag("AI hints: on; checking the picture every 3 s (${if (isUsingMpvEngine()) "mpv player: the picture can't be checked" else "normal player"})")
     }
     if (!_uiState.value.isPlaying) return

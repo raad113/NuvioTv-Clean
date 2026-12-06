@@ -46,7 +46,7 @@ class CleanStreamTouchTaps(context: Context) {
                 if (kotlin.math.abs(event.x - downX) > slop || kotlin.math.abs(event.y - downY) > slop) tapping = false
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> tapping = false
             MotionEvent.ACTION_UP -> {
-                val wasTap = tapping && SystemClock.uptimeMillis() - downAt < LONG_PRESS_MS
+                val wasTap = tapping && SystemClock.uptimeMillis() - downAt < android.view.ViewConfiguration.getLongPressTimeout()
                 tapping = false
                 if (wasTap) return runCatching { press(root, event.x, event.y) }.getOrDefault(false)
             }
@@ -89,7 +89,6 @@ class CleanStreamTouchTaps(context: Context) {
     }
 
     companion object {
-        private const val LONG_PRESS_MS = 500L
 
         fun isTouchDevice(context: Context): Boolean =
             !context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)

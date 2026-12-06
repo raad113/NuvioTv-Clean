@@ -46,11 +46,11 @@ object CrashRecorder {
         }
     }
 
-    /** Record an error Nuvio Clean caught (the app keeps running), and send it if the viewer chose to. */
     /** When each kind of handled error was last recorded: the same one repeating is one report. */
     private val lastHandledAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private const val SAME_ERROR_QUIET_MS = 30 * 60_000L
 
+    /** Record an error Nuvio Clean caught (the app keeps running), and send it if the viewer chose to. */
     fun recordHandled(where: String, error: Throwable) {
         Log.w(TAG, "Nuvio Clean error in $where", error)
         // An error that repeats (e.g. on every playback tick) is reported once in a while only,
@@ -106,9 +106,13 @@ object CrashRecorder {
             append(trace)
         }
         File(dir, "autosync-$kind-$time.txt").writeText(report)
-        // Keep only the newest reports
+        trimReports(dir)
+    }
+
+    /** Keep only the newest reports, by when they were written (names differ in shape). */
+    private fun trimReports(dir: File) {
         dir.listFiles { f -> f.name.startsWith("autosync-crash-") || f.name.startsWith("autosync-error-") }
-            ?.sortedByDescending { it.name.substringAfterLast('-') + it.name }
+            ?.sortedByDescending { it.lastModified() }
             ?.drop(MAX_REPORTS)
             ?.forEach { it.delete() }
     }
@@ -125,7 +129,14 @@ object CrashRecorder {
         val prefs = context.getSharedPreferences(SENT_PREFS, Context.MODE_PRIVATE)
         val last = prefs.getLong(KEY_LAST_EXIT, 0L)
         val exits = am.getHistoricalProcessExitReasons(context.packageName, 0, 10)
+        if (last == 0L) {
+            // First start with this step: only remember where the records end, so old
+            // low-memory closings from before are not all reported at once
+            exits.maxOfOrNull { it.timestamp }?.let { prefs.edit().putLong(KEY_LAST_EXIT, it).apply() }
+            return
+        }
         var newest = last
+        val dir = File(context.cacheDir, "autosync-debug").apply { mkdirs() }
         for (exit in exits) {
             if (exit.timestamp <= last) continue
             newest = maxOf(newest, exit.timestamp)
@@ -162,9 +173,10 @@ object CrashRecorder {
                 appendLine()
                 append(trace)
             }
-            val dir = File(context.cacheDir, "autosync-debug").apply { mkdirs() }
-            File(dir, "autosync-crash-$time-sys.txt").writeText(report)
+            // The process id keeps two closings in the same second apart
+            File(dir, "autosync-crash-sys-$time-${exit.pid}.txt").writeText(report)
         }
+        trimReports(dir)
         if (newest != last) prefs.edit().putLong(KEY_LAST_EXIT, newest).apply()
     }
 }

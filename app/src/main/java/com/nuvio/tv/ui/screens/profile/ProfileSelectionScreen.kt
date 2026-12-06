@@ -2569,8 +2569,9 @@ internal fun ProfilePinOverlay(
                     row = PinWheelRows[pickRow], rowIndex = pickRow, rowCount = PinWheelRows.size,
                     zeroBelow = pickRow == PinWheelRows.lastIndex, compactMode = shouldUseCompactLayout,
                     onDigit = { enterDigit(it) },
-                    onRowUp = { if (!isWorking && pickRow > 0) pickRow -= 1 },
-                    onRowDown = { if (!isWorking && pickRow < PinWheelRows.lastIndex) pickRow += 1 },
+                    // Taps on the hidden dial (all four entered) do nothing; enterDigit checks too
+                    onRowUp = { if (!isWorking && pin.length < ProfilePinLength && pickRow > 0) pickRow -= 1 },
+                    onRowDown = { if (!isWorking && pin.length < ProfilePinLength && pickRow < PinWheelRows.lastIndex) pickRow += 1 },
                 )
             }
 

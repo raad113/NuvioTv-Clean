@@ -70,7 +70,8 @@ with `CleanStream`, or are marked `NuvioTv-Clean:` in comments.
 - `core/cleanstream/CrashRecorder.kt`: crash and error reports (sent only when
   "Send crash reports" is on, which is the default since December 2026; a repeating error is reported once per 30 min).
   Native crashes, freezes and low-memory kills are read at the next start from
-  Android's exit records (`recordSystemExits`, Android 11+; "App closed: ..." reports).
+  Android's exit records (`recordSystemExits`, Android 11+; "App closed: ..." reports; the first
+start only notes where the records end; reports are trimmed to the newest by file time).
 - `ui/screens/player/PlayerRuntimeControllerCleanStream*.kt`: player logic.
   `...CleanStream.kt` (skips, mutes, English subtitle), `...Align.kt` (placing
   scenes on this copy), `...Review.kt` (scene card), `...Resume.kt`,
@@ -222,7 +223,8 @@ merged). Without it the check never ran: "cannot locate symbol OrtGetApiBase" (b
 `ai.onnxruntime.**`: its native code finds those classes by name, and R8 renaming them crashed
 the app at the first check (build 187). Safety step: until the check has worked 3 times on an app
 version, a flag is saved around each model load/run; found still set at the next check = the
-app closed during it, so the AI setting is turned off and an error report is sent. Rules
+app closed during it and Android 11+ recorded a crash or freeze since (not a swipe-away or
+low-memory closing), so the AI setting is turned off and an error report is sent. Rules
 in `CleanStreamAiHintRules` (pure Kotlin, tested): nudity = exposed parts >= 0.5 on
 2 of 3 frames; sex = nudity with 2 faces; kissing = 2 big faces touching on 2 frames.
 Hints (not already in the skip data) go to `POST /api/hints` with `source: "ai"`
@@ -316,7 +318,10 @@ own choosing), the My Library row rebuilds Home only when its titles change.
 Nuvio Clean rows keep their place while Home loads (the owner's idea): Home remembers, per
 profile, the Nuvio Clean rows it showed once loading finished, and at the next start shows a
 grey loading row (the same `PlaceholderCatalog` other rows get) for each one not there yet;
-the real row replaces it in place (`HomeViewModelCleanReservedRows.kt`, Modern layout).
+the real row replaces it in place (`HomeViewModelCleanReservedRows.kt`, Modern layout). Each
+remembered row also keeps the other row it came after, so a viewer's own row order is kept
+(no loading row when its place isn't on screen yet); the list is cleared once no Nuvio Clean
+row shows.
 "Coming up" and "My Library" are kept the same way (shown as soon as they have titles; their
 loading row stays until the Schedule or the library has loaded; the owner asked for all Nuvio
 Clean rows to behave like the others).

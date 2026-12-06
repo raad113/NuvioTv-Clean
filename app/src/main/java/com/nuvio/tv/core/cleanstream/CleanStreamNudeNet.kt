@@ -54,6 +54,8 @@ object CleanStreamNudeNet {
      */
     private const val GUARD_PREFS = "cleanstream_ai_guard"
     private const val KEY_RUNNING = "running"
+    private const val KEY_RUNNING_AT = "running_at"
+    private const val KEY_RUNNING_VERSION = "running_version"
     private const val KEY_OK = "ok_runs_"
     private const val OK_RUNS = 3
 
@@ -66,7 +68,10 @@ object CleanStreamNudeNet {
     private fun <T> guard(context: Context, block: () -> T): T {
         if (!guarded(context)) return block()
         val prefs = guardPrefs(context)
-        prefs.edit().putBoolean(KEY_RUNNING, true).commit()
+        // When and on which version, so a closing for another reason or an older build's
+        // leftover flag isn't taken for a crash
+        prefs.edit().putLong(KEY_RUNNING_AT, System.currentTimeMillis())
+            .putInt(KEY_RUNNING_VERSION, BuildConfig.VERSION_CODE).putBoolean(KEY_RUNNING, true).commit()
         // A Java error clears it too; only a real crash leaves it set
         try {
             return block()
@@ -87,12 +92,38 @@ object CleanStreamNudeNet {
         val prefs = guardPrefs(context)
         if (!prefs.getBoolean(KEY_RUNNING, false)) return false
         prefs.edit().putBoolean(KEY_RUNNING, false).commit()
+        if (prefs.getInt(KEY_RUNNING_VERSION, -1) != BuildConfig.VERSION_CODE) return false
+        if (!crashedSince(context, prefs.getLong(KEY_RUNNING_AT, 0L))) return false
         runCatching { CleanStreamSettings.setAiHintsEnabled(false) }
         CrashRecorder.recordHandled(
             "AI scene check",
             IllegalStateException("The app closed during the picture check; the AI setting was turned off"),
         )
         return true
+    }
+
+    /**
+     * Whether Android recorded a crash or freeze since [since] (Android 11+). Swiping the app
+     * away, a force-stop or a low-memory closing is not a crash. Older Android can't tell, so
+     * there any closing during a check counts.
+     */
+    private fun crashedSince(context: Context, since: Long): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return true
+        return runCatching {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            am.getHistoricalProcessExitReasons(context.packageName, 0, 5).any { exit ->
+                exit.timestamp >= since && exit.reason in setOf(
+                    android.app.ApplicationExitInfo.REASON_CRASH_NATIVE,
+                    android.app.ApplicationExitInfo.REASON_CRASH,
+                    android.app.ApplicationExitInfo.REASON_ANR,
+                )
+            }
+        }.getOrDefault(true)
+    }
+
+    /** A new film starts: failed frames from the last one don't count against it. */
+    fun startNewTitle() {
+        frameFailuresInRow = 0
     }
 
     private fun session(context: Context): OrtSession? {

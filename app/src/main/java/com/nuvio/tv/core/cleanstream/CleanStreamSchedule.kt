@@ -54,6 +54,9 @@ class CleanStreamSchedule @Inject constructor(
     val entries: StateFlow<List<Entry>> = _entries.asStateFlow()
     private val _loading = MutableStateFlow(false)
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
+    private val _loadedFor = MutableStateFlow(-1)
+    /** The profile whose Schedule has finished loading (Home's "Coming up" waits for it). */
+    val loadedFor: StateFlow<Int> = _loadedFor.asStateFlow()
     private val _reminders = MutableStateFlow<Set<String>>(emptySet())
     /** Ids with a reminder on, for the open profile. */
     val reminders: StateFlow<Set<String>> = _reminders.asStateFlow()
@@ -83,9 +86,11 @@ class CleanStreamSchedule @Inject constructor(
             _loading.value = true
             try {
                 _entries.value = load()
+                _loadedFor.value = profile
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.w(TAG, "Schedule failed: ${e.message}")
+                _loadedFor.value = profile
             } finally {
                 _loading.value = false
             }
