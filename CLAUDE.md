@@ -291,6 +291,19 @@ scene card "Kissing · AI" (adults, the owner's choice); "✓ Right" sends it as
 "✗ Wrong" stops it for this playback. AI scenes show on the progress bar and hide scrub pictures.
 A model download that gets a web page or the wrong size is reported ("got a web page ...").
 Safety flag around model load/run as for NudeNet. No picture leaves the TV.
+**Validation mode (editors, December 2026, the owner's approach A).** Settings > Nuvio Clean > Editors,
+"Validation mode (editors)", whole TV, off by default, shown only with an editor key. In effect only on
+adults' profiles (`skipWithButton`; `CleanStreamConfig.cleanValidating()`); children's profiles keep skipping
+and blurring. Nothing is skipped or blurred (skip data confirmed or not, disputed too, AI kissing/sex/nudity);
+word mutes still apply. An amber "Validation mode" tag stays top left (hidden while the controls show) and,
+while a scene plays, names it ("Scene: Nudity · AI", "Kissing · confirmed / marked"); the scene card is hidden
+while it plays (`hidden = validating`) and after it asks ✓ Right · ✗ Wrong · ✕ as usual (answers sent and teach
+the AI). AI scenes found from the screen (not the disk cache) get no card, only no blur. Sync report:
+"Validation mode: ...".
+**AI nudity on adults follows "What to skip".** Skip = blurred as above; Ask (`cleanNudityAsks()`) = no blur,
+the scene card "Nudity · AI · Hide it · Not a scene · ✕" (`hideInstead`): Hide it blurs the rest of that scene
+(`cleanAiHideScenes`), Not a scene keeps it unblurred and teaches the AI; ✓ Right afterwards sends a Nudity mark.
+From the screen, Ask kinds are still blurred (it can't look ahead), with the blur card.
 **Teaching the AI (December 2026, the owner's choices: editors only, new versions used automatically).**
 On TVs with an editor key, while the AI scene filter runs, each picture's embeddings (one per square
 part, one byte per number) are kept (newest 900, `cleanTeachFrames`). Examples go to `POST /api/teach`

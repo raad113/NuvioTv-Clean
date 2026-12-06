@@ -97,7 +97,13 @@ internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) 
     val scenes = cleanAiScenes.filterNot { s -> notScenes.any { (a, b) -> s.startMs < b && a < s.endMs } }
     // Only scenes near the screen, so the pictures are looked at only when it matters
     val near = scenes.filter { positionMs >= it.startMs - 30_000L && positionMs < it.endMs + 30_000L }
-    val blur = if (near.isEmpty()) {
+    val validating = config.cleanValidating()
+    val nudityAsks = config.cleanNudityAsks()
+    // Adults with nudity on "Ask": only the scenes they chose "Hide it" for are blurred
+    val hides = synchronized(cleanAiHideScenes) { cleanAiHideScenes.toList() }
+    val nudityNear = if (nudityAsks) near.filter { s -> hides.any { (a, b) -> s.startMs < b && a < s.endMs } } else near
+    val blur = if (near.isEmpty() || validating) {
+        // Validation mode (editors, adults' profiles): the picture is never blurred
         false
     } else {
         val frames = synchronized(cleanAiSceneFrames) { cleanAiSceneFrames.toList() }
@@ -109,8 +115,8 @@ internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) 
                 .any { (a, b) -> positionMs >= a && positionMs < b }
         } else {
             // From the disk cache: nudity, shot by shot (lifted for cutaways), with the safety margin
-            AiSceneKind.NUDITY !in allowed &&
-                CleanStreamSceneRules.blurSpans(frames, near, setOf(AiSceneKind.NUDITY))
+            AiSceneKind.NUDITY !in allowed && nudityNear.isNotEmpty() &&
+                CleanStreamSceneRules.blurSpans(frames, nudityNear, setOf(AiSceneKind.NUDITY))
                     .any { (a, b) -> positionMs >= a - config.marginMs && positionMs < b + config.marginMs }
         }
     }
@@ -157,9 +163,21 @@ internal fun PlayerRuntimeController.stopCleanStreamAiScenes() {
     cleanAiScreenMode = false
     cleanAiFilterWay = null
     cleanAiNotScenes.clear()
+    cleanAiHideScenes.clear()
     cleanAiBlurStartedAt = null
     if (_uiState.value.cleanAiBlur) _uiState.update { it.copy(cleanAiBlur = false, cleanAiBlurAsk = false) }
 }
+
+/**
+ * Validation mode is in effect: the editor switched it on, the TV has an editor key and the
+ * profile is an adult's (`skipWithButton`). Children's profiles ignore it.
+ */
+internal fun CleanStreamConfig.cleanValidating(): Boolean =
+    validationMode && editorKey.isNotBlank() && skipWithButton
+
+/** Adults' profiles with nudity on "Ask": AI nudity gets the scene card ("Hide it") instead of the blur. */
+internal fun CleanStreamConfig.cleanNudityAsks(): Boolean =
+    skipWithButton && CleanStreamFilterChoices.Kind.NUDITY.name in askKinds
 
 /** The kinds this profile allows ("Allow" in What to skip): no AI action for them. */
 private fun cleanAiAllowedKinds(config: CleanStreamConfig): Set<AiSceneKind> {

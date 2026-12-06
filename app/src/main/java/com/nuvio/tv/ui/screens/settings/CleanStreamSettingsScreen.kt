@@ -352,6 +352,22 @@ fun CleanStreamSettingsContent(
                                 modifier = Modifier
                             )
                         }
+                        // Editors only: see every scene and judge it (nothing skipped or blurred on adults' profiles)
+                        item(key = "cleanstream_validation_mode") {
+                            SettingsToggleRow(
+                                title = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                    "Validation mode (editors)",
+                                    "وضع التحقق (للمحررين)",
+                                ),
+                                subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                    "On adults' profiles nothing is skipped or blurred. A tag names each scene while it plays, and after it a card asks whether it was right. Your answers also teach the AI. Children's profiles still skip",
+                                    "في ملفات الكبار لا يُتخطى ولا يُموَّه شيء. تظهر علامة باسم كل مشهد أثناء عرضه، وبعده تسأل بطاقة هل كان صحيحاً. إجاباتك تعلّم الذكاء الاصطناعي أيضاً. ملفات الأطفال تبقى تتخطى",
+                                ),
+                                checked = config.validationMode,
+                                onToggle = { CleanStreamSettings.setValidationMode(!config.validationMode) },
+                                modifier = Modifier
+                            )
+                        }
                     }
                 }
                 SettingsVerticalScrollIndicators(state = listState)

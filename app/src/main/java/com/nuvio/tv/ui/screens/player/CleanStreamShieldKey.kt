@@ -436,6 +436,39 @@ internal fun CleanStreamMarkingTag(
 }
 
 /**
+ * Validation mode (editors, adults' profiles): a small amber tag that stays in the corner, and,
+ * while a scene plays, what it is ("Scene: Nudity · AI", "Scene: Kissing · marked"). It never
+ * takes the focus.
+ */
+@Composable
+internal fun CleanStreamValidationTag(scene: String?, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(12.dp)
+    val amber = Color(0xFFFFB300)
+    androidx.compose.foundation.layout.Column(
+        modifier = modifier
+            .background(Color(0xB3000000), shape)
+            .border(1.dp, amber.copy(alpha = 0.7f), shape)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Text(
+            text = CleanText.t("Validation mode", "وضع التحقق"),
+            color = amber,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        if (scene != null) {
+            Text(
+                text = CleanText.t("Scene: ", "مشهد: ") + scene,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+/**
  * The scene card, in the bottom-right corner. Its first button ([focusRequester])
  * is selected as soon as it shows; x and Back close it without answering.
  */
@@ -500,6 +533,11 @@ internal fun CleanStreamReviewPanel(
                 !prompt.ask -> {
                     GlassButton(CleanText.t("✓ Right", "✓ صحيح"), { onAnswer(CleanStreamAnswer.CONFIRM) }, first)
                     GlassButton(CleanText.t("✗ Wrong", "✗ خطأ"), { onAnswer(CleanStreamAnswer.WRONG) })
+                }
+                prompt.hideInstead -> {
+                    // AI nudity on an adult's "Ask": the picture stays unless they hide it
+                    GlassButton(CleanText.t("Hide it", "إخفاؤه"), { onAnswer(CleanStreamAnswer.SKIP) }, first)
+                    GlassButton(CleanText.t("Not a scene", "ليس مشهداً"), { onAnswer(CleanStreamAnswer.NOT_A_SCENE) })
                 }
                 else -> {
                     // While it plays the viewer has not seen it yet: only skip it or not

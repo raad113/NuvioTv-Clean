@@ -75,6 +75,7 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry(SettingsCategory.NUVIO_CLEAN, en = "Send crash reports", ar = "إرسال تقارير الأعطال"),
     SettingsSearchEntry(SettingsCategory.NUVIO_CLEAN, en = "Editor key", ar = "مفتاح المحرر"),
     SettingsSearchEntry(SettingsCategory.NUVIO_CLEAN, en = "Find possible scenes with AI (editors)", ar = "البحث عن مشاهد محتملة بالذكاء الاصطناعي (للمحررين)"),
+    SettingsSearchEntry(SettingsCategory.NUVIO_CLEAN, en = "Validation mode (editors)", ar = "وضع التحقق (للمحررين)"),
     SettingsSearchEntry(SettingsCategory.PLAYBACK, titleRes = R.string.settings_stream_connection_fit_title, sectionRes = R.string.reshaped_group_streams, group = "streams"),
     SettingsSearchEntry(SettingsCategory.CONTENT_DISCOVERY, titleRes = R.string.addon_title),
     SettingsSearchEntry(SettingsCategory.CONTENT_DISCOVERY, titleRes = R.string.settings_media_servers),

@@ -228,6 +228,8 @@ data class PlayerUiState(
     val cleanAiBlur: Boolean = false,
     /** NuvioTv-Clean: adults: the card on the blur ("✗ Not a scene · ✕"). */
     val cleanAiBlurAsk: Boolean = false,
+    /** NuvioTv-Clean: validation mode is in effect on this profile (editors, adults' profiles). */
+    val cleanValidation: Boolean = false,
     val cleanAiCardStartMs: Long? = null,
     /** "Was this scene right?" after an unconfirmed scene played (review setting), or null. */
     val cleanReview: CleanStreamReviewPrompt? = null,

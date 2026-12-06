@@ -81,6 +81,12 @@ data class CleanStreamConfig(
     val aiHintsEnabled: Boolean = false,
     /** AI scenes found ahead of playback: nudity blurred, kissing/sex skipped or asked (CleanStreamSceneRules). */
     val aiScenesEnabled: Boolean = false,
+    /**
+     * Editors: validation mode (whole TV, off by default). On adults' profiles nothing is
+     * skipped or blurred and every scene gets the "Was it right?" card after it plays, so the
+     * editor sees each mark and AI scene and judges it. Children's profiles ignore it.
+     */
+    val validationMode: Boolean = false,
     /** The welcome sound with the welcome animation after a correct PIN (on by default). */
     val welcomeSound: Boolean = true,
     /** Which welcome sound: "logo" (default), "chime" or "off" (CleanStreamWelcomeSound). */
@@ -241,6 +247,7 @@ object CleanStreamSettings {
     private const val KEY_REVIEW_PREFIX = "review_scenes_"
     private const val KEY_LIBRARY_ROW_PREFIX = "library_row_"
     private const val KEY_AI_HINTS = "ai_hints_enabled"
+    private const val KEY_VALIDATION = "validation_mode"
     private const val KEY_AI_SCENES = "ai_scenes_enabled"
     private const val KEY_WELCOME_SOUND = "welcome_sound"
     private const val KEY_WELCOME_SOUND_STYLE = "welcome_sound_style"
@@ -291,6 +298,7 @@ object CleanStreamSettings {
             arabic = p.getBoolean(KEY_ARABIC, false),
             aiHintsEnabled = p.getBoolean(KEY_AI_HINTS, false),
             aiScenesEnabled = p.getBoolean(KEY_AI_SCENES, false),
+            validationMode = p.getBoolean(KEY_VALIDATION, false),
             welcomeSound = p.getBoolean(KEY_WELCOME_SOUND, true),
             // The new "logo reveal" sound unless the viewer chose another (December 2026)
             welcomeSoundStyle = p.getString(KEY_WELCOME_SOUND_STYLE, null)
@@ -311,6 +319,11 @@ object CleanStreamSettings {
     fun setAiHintsEnabled(enabled: Boolean) {
         prefs?.edit()?.putBoolean(KEY_AI_HINTS, enabled)?.apply()
         state.value = state.value.copy(aiHintsEnabled = enabled)
+    }
+
+    fun setValidationMode(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_VALIDATION, enabled)?.apply()
+        state.value = state.value.copy(validationMode = enabled)
     }
 
     fun setAiScenesEnabled(enabled: Boolean) {

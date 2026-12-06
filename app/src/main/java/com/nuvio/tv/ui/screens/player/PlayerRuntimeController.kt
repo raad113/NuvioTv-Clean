@@ -682,6 +682,8 @@ class PlayerRuntimeController(
     @Volatile internal var cleanAiScreenMode: Boolean = false
     /** NuvioTv-Clean: AI scenes the viewer said were not nudity (on-screen start/end), not blurred again. */
     internal val cleanAiNotScenes: MutableList<Pair<Long, Long>> = java.util.Collections.synchronizedList(mutableListOf())
+    /** AI nudity scenes an adult chose "Hide it" for on the scene card (on-screen times): blurred. */
+    internal val cleanAiHideScenes: MutableList<Pair<Long, Long>> = java.util.Collections.synchronizedList(mutableListOf())
     internal var cleanAiBlurStartedAt: Long? = null
     /** Which way the AI filter reads this film, for the sync report ("from the disk cache" / "from the screen"). */
     @Volatile internal var cleanAiFilterWay: String? = null

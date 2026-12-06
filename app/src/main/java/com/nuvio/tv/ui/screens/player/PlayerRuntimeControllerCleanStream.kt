@@ -330,6 +330,9 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     checkCleanStreamAiHints(positionMs)
     // AI scenes read ahead of the screen: nudity blurred, kissing/sex skipped or asked
     checkCleanStreamAiScenes(positionMs)
+    // Validation mode (editors, adults' profiles): nothing is skipped, every scene gets the card
+    val validating = config.cleanValidating()
+    if (_uiState.value.cleanValidation != validating) _uiState.update { it.copy(cleanValidation = validating) }
     // The scene card, for the kinds this profile chose "Ask" for in "What to skip"
     if (config.askKinds.isNotEmpty() || config.skipWithButton) trackCleanStreamAsk(positionMs, config.offsetMs)
     // Timing adjustment and safety margin from settings
@@ -342,7 +345,10 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
         skipsByThemselves = true,
         confirmed = cleanSkips,
         pending = cleanPending + cleanAiSceneSkips(),
-    ).filterNot { com.nuvio.tv.core.cleanstream.CleanStreamRules.asks(it, config.askKinds, config.skipWithButton) }
+    ).filterNot {
+        (validating && it.channel != "audio") ||
+            com.nuvio.tv.core.cleanstream.CleanStreamRules.asks(it, config.askKinds, config.skipWithButton)
+    }
     val active: CleanSkip? = com.nuvio.tv.core.cleanstream.CleanStreamRules.activeScene(
         positionMs = positionMs,
         candidates = candidates,

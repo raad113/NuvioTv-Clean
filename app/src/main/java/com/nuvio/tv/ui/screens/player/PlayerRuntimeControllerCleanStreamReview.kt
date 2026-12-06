@@ -41,6 +41,10 @@ data class CleanStreamReviewPrompt(
     val startMs: Long = 0L,
     /** "Don't skip" was pressed: hidden while the scene plays, asked about when it ends. */
     val hidden: Boolean = false,
+    /** Validation mode: no card while it plays (only a tag naming it), "Was it right?" after it. */
+    val validating: Boolean = false,
+    /** AI nudity on an adult's "Ask": "Hide it" (blur the rest) instead of Skip. */
+    val hideInstead: Boolean = false,
 )
 
 /** The viewer's answer on the scene card. */
@@ -64,13 +68,17 @@ internal fun PlayerRuntimeController.trackCleanStreamAsk(positionMs: Long, offse
     // "Skipped · Go back · Wrong" stays for its few seconds whatever plays now
     if (current?.skipped == true) return
     val config = com.nuvio.tv.core.cleanstream.CleanStreamSettings.current
+    // Validation mode (editors, adults): every scene, whatever "What to skip" says, and disputed ones too
+    val validating = config.cleanValidating()
     fun playing(s: CleanSkip) = s.channel != "audio" && s.cardId() !in cleanAskDone && !isCleanSkipDisabled(s) &&
-        com.nuvio.tv.core.cleanstream.CleanStreamRules.asks(s, config.askKinds, config.skipWithButton) &&
-        positionMs >= s.startMs + offsetMs - ASK_LEAD_MS && positionMs < s.endMs + offsetMs
+        (validating || com.nuvio.tv.core.cleanstream.CleanStreamRules.asks(s, config.askKinds, config.skipWithButton)) &&
+        positionMs >= s.startMs + offsetMs - (if (validating) 0L else ASK_LEAD_MS) && positionMs < s.endMs + offsetMs
     val confirmed = cleanSkips.firstOrNull { playing(it) }
     // Viewers said "Not a scene" about a disputed one: it waits for an editor, adults aren't asked
-    // AI scenes found ahead of playback (PlayerRuntimeControllerCleanStreamAiScenes.kt) count as unconfirmed
-    val pending = if (confirmed == null) (cleanPending + cleanAiSceneSkips()).firstOrNull { !it.disputed && playing(it) } else null
+    // AI scenes found ahead of playback (PlayerRuntimeControllerCleanStreamAiScenes.kt) count as unconfirmed;
+    // AI nudity gets the card too in validation mode and on adults' "Ask" (instead of the blur)
+    val aiScenes = cleanAiSceneSkips(withNudity = validating || config.cleanNudityAsks())
+    val pending = if (confirmed == null) (cleanPending + aiScenes).firstOrNull { (validating || !it.disputed) && playing(it) } else null
     val active = confirmed ?: pending
     when {
         active != null -> {
@@ -84,6 +92,9 @@ internal fun PlayerRuntimeController.trackCleanStreamAsk(positionMs: Long, offse
                         endMs = active.endMs + offsetMs,
                         startMs = active.startMs + offsetMs,
                         confirmed = confirmed != null,
+                        hidden = validating,
+                        validating = validating,
+                        hideInstead = active.ai && active.category == "nudity",
                     ))
                 }
             }
@@ -130,9 +141,20 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
     cleanReviewJob?.cancel()
     _uiState.update { it.copy(cleanReview = null) }
     cleanAskDone += prompt.segmentId
+    // "Hide it" on AI nudity (adults' "Ask"): blur the rest of the scene, no jump
+    if (answer == CleanStreamAnswer.SKIP && prompt.hideInstead) {
+        cleanAiHideScenes += prompt.startMs to prompt.endMs
+        cleanDiag("AI filter: viewer chose to hide ${formatDiagTime(prompt.startMs)}-${formatDiagTime(prompt.endMs)}")
+        return
+    }
+    // "Not a scene" about AI nudity: it is not blurred again in this playback
+    if (answer == CleanStreamAnswer.NOT_A_SCENE && prompt.hideInstead) {
+        cleanAiNotScenes += prompt.startMs to prompt.endMs
+        if (_uiState.value.cleanAiBlur) _uiState.update { it.copy(cleanAiBlur = false, cleanAiBlurAsk = false) }
+    }
     // Editors' answers also teach the AI (embeddings only; PlayerRuntimeControllerCleanStreamTeach)
     if (answer == CleanStreamAnswer.CONFIRM || answer == CleanStreamAnswer.NOT_A_SCENE) {
-        val scene = (cleanSkips + cleanPending + cleanAiSceneSkips()).firstOrNull { it.cardId() == prompt.segmentId }
+        val scene = (cleanSkips + cleanPending + cleanAiSceneSkips(withNudity = true)).firstOrNull { it.cardId() == prompt.segmentId }
         teachCleanStreamFromCard(scene, right = answer == CleanStreamAnswer.CONFIRM)
     }
     // "Right" about a scene that is already confirmed: nothing to send
@@ -196,12 +218,16 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
     val right = answer == CleanStreamAnswer.CONFIRM
     val contentKey = cleanContentKey ?: return
     val serverUrl = CleanStreamSettings.current.serverUrl
-    val all = cleanSkips + cleanPending + cleanAiSceneSkips()
+    val all = cleanSkips + cleanPending + cleanAiSceneSkips(withNudity = true)
     val scene = all.firstOrNull { it.cardId() == prompt.segmentId }
     // "Right" about a scene the AI found: send it as this viewer's mark, so it reaches
     // everyone once a second viewer or an editor agrees (like a scene marked with OK)
     if (right && scene != null && scene.ai) {
-        val kind = if (scene.severity == "low") CleanStreamMarkKind.KISSING else CleanStreamMarkKind.SEX
+        val kind = when {
+            scene.category == "nudity" -> CleanStreamMarkKind.NUDITY
+            scene.severity == "low" -> CleanStreamMarkKind.KISSING
+            else -> CleanStreamMarkKind.SEX
+        }
         launchCleanStream("cleanstream ai scene mark") {
             val ref = withTimeoutOrNull(15_000L) { cleanStreamLocalTimeline() }
             CleanStreamClient.contribute(

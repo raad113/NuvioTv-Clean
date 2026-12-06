@@ -1827,6 +1827,25 @@ fun PlayerScreen(
             }
         }
 
+        // NuvioTv-Clean: validation mode (editors): a corner tag, with the scene playing now
+        if (uiState.cleanValidation && !uiState.showControls) {
+            val review = uiState.cleanReview
+            val sceneNow = review?.takeIf { it.validating && it.ask }?.let {
+                it.label + if (it.label.endsWith("· AI")) "" else if (it.confirmed) {
+                    com.nuvio.tv.core.cleanstream.CleanText.t(" · confirmed", " · مؤكد")
+                } else {
+                    com.nuvio.tv.core.cleanstream.CleanText.t(" · marked", " · محدد")
+                }
+            }
+            CleanStreamValidationTag(
+                scene = sceneNow,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 32.dp, start = 40.dp)
+                    .zIndex(5f)
+            )
+        }
+
         // NuvioTv-Clean: red tag while a scene is being marked, until its end is marked
         CleanStreamMarkingTag(
             startMs = uiState.cleanStreamMarkStartMs,
