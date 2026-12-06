@@ -25,6 +25,7 @@ object CleanStreamAiHintRules {
     /** Frames further apart than this are never part of the same hint (a seek, a skip). */
     private const val MAX_GAP_MS = 9_000L
 
+    val EXPOSED_LABELS: Set<String> get() = EXPOSED
     private val EXPOSED = setOf(
         "FEMALE_BREAST_EXPOSED", "FEMALE_GENITALIA_EXPOSED", "MALE_GENITALIA_EXPOSED",
         "BUTTOCKS_EXPOSED", "ANUS_EXPOSED",

@@ -232,7 +232,11 @@ app closed during it and Android 11+ recorded a crash or freeze since (not a swi
 low-memory closing), so the AI setting is turned off and an error report is sent. Rules
 in `CleanStreamAiHintRules` (pure Kotlin, tested): nudity = exposed parts >= 0.5 on
 2 of 3 frames; sex = nudity with 2 faces; kissing = 2 big faces touching on 2 frames.
-Hints (not already in the skip data) go to `POST /api/hints` with `source: "ai"`
+Wide films are checked in square parts (frame copied 320 px high; left, right and middle for
+2.39:1, boxes merged; padding the whole frame made people too small), and after a frame with any
+exposed part the next check comes in 1 s instead of 3 s. The report's "AI hints:" lines also say
+what was seen (frames with faces, dark copies, best exposed score) (December 2026, after Troy's
+6:45 scene went unnoticed). Hints (not already in the skip data) go to `POST /api/hints` with `source: "ai"`
 and show on the admin page as "nudity? / sex scene? / kissing? · AI". Nothing is
 skipped because of them; no picture leaves the TV. Sync report: "AI hints:" lines.
 While watching, a possible scene (2 of the last 3 checks) shows a card "AI: possible

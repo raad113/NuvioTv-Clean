@@ -636,6 +636,15 @@ class PlayerRuntimeController(
     internal var cleanAiLastSentSignature: String? = null
     @Volatile internal var cleanAiChecks: Int = 0
     @Volatile internal var cleanAiGrabFails: Int = 0
+    // NuvioTv-Clean: what the AI saw, for the sync report (so "nothing found" can be told
+    // apart from "couldn't see"): best exposed-part score, frames with faces, dark frames
+    @Volatile internal var cleanAiBestExposed: Float = 0f
+    @Volatile internal var cleanAiBestExposedLabel: String? = null
+    @Volatile internal var cleanAiBestExposedAtMs: Long = 0L
+    @Volatile internal var cleanAiFaceFrames: Int = 0
+    @Volatile internal var cleanAiDarkFrames: Int = 0
+    /** A closer look: the next check comes sooner after a frame that looked suspicious. */
+    @Volatile internal var cleanAiNextStepMs: Long = 3_000L
     // Subtitles tried after AutoSync failures for this video (PlayerRuntimeControllerSubtitleBestMatch.kt)
     internal var cleanSubTriesStream: String? = null
     internal val cleanSubTried: MutableSet<String> = mutableSetOf()

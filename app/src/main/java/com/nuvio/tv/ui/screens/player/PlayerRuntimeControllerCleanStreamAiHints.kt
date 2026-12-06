@@ -45,12 +45,17 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
         cleanAiChecks = 0
         cleanAiGrabFails = 0
         cleanAiWarned = false
+        cleanAiBestExposed = 0f
+        cleanAiBestExposedLabel = null
+        cleanAiFaceFrames = 0
+        cleanAiDarkFrames = 0
+        cleanAiNextStepMs = CleanStreamAiHintRules.FRAME_STEP_MS
         com.nuvio.tv.core.cleanstream.CleanStreamNudeNet.startNewTitle()
         cleanDiag("AI hints: on; checking the picture every 3 s (${if (isUsingMpvEngine()) "mpv player: the picture can't be checked" else "normal player"})")
     }
     if (!_uiState.value.isPlaying) return
     val now = SystemClock.elapsedRealtime()
-    if (now - cleanAiLastFrameAt >= CleanStreamAiHintRules.FRAME_STEP_MS && !cleanAiBusy) {
+    if (now - cleanAiLastFrameAt >= cleanAiNextStepMs && !cleanAiBusy) {
         cleanAiLastFrameAt = now
         cleanAiBusy = true
         launchCleanStream("cleanstream ai frame") {
@@ -69,7 +74,10 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
                     }
                 }
                 if (bitmap != null) {
-                    val boxes = withContext(Dispatchers.Default) { CleanStreamNudeNet.detect(context, bitmap) }
+                    // A nearly black copy (some HDR / Dolby Vision players give one) can't show anything
+                    val dark = withContext(Dispatchers.Default) { isCleanStreamFrameDark(bitmap) }
+                    if (dark) cleanAiDarkFrames++
+                    val boxes = withContext(Dispatchers.Default) { CleanStreamNudeNet.detectTiled(context, bitmap) }
                     bitmap.recycle()
                     val nudeNet = com.nuvio.tv.core.cleanstream.CleanStreamNudeNet
                     if (boxes == null) {
@@ -82,6 +90,7 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
                     } else if (cleanAiKey == key) {
                         cleanAiFrames += AiFrame(positionMs, boxes)
                         cleanAiChecks++
+                        noteCleanStreamAiFrame(positionMs, boxes)
                         maybeShowCleanStreamAiCard(positionMs)
                     }
                 }
@@ -109,7 +118,9 @@ private fun PlayerRuntimeController.sendCleanStreamAiHints(key: String) {
             // The editor said "Not a scene" on the card
             .filterNot { h -> dismissed.any { it.first <= h.endMs && h.startMs <= it.second } }
         val count = hints.groupingBy { it.kind }.eachCount()
-        cleanDiag("AI hints: $cleanAiChecks checks, ${count["nudity"] ?: 0} nudity, ${count["sex"] ?: 0} sex, ${count["kissing"] ?: 0} kissing")
+        cleanDiag("AI hints: $cleanAiChecks checks, ${count["nudity"] ?: 0} nudity, ${count["sex"] ?: 0} sex, ${count["kissing"] ?: 0} kissing" +
+            " · seen: faces in $cleanAiFaceFrames, dark $cleanAiDarkFrames, best exposed " +
+            (cleanAiBestExposedLabel?.let { "%.2f %s at %s".format(java.util.Locale.US, cleanAiBestExposed, it.lowercase(), formatDiagTime(cleanAiBestExposedAtMs)) } ?: "none"))
         val signature = hints.joinToString { "${it.kind}${it.startMs}-${it.endMs}" }
         if (hints.isEmpty() || signature == cleanAiLastSentSignature) return@launchCleanStream
         val ref = cleanLocalRef ?: withTimeoutOrNull(30_000L) { cleanStreamLocalTimeline() } ?: run {
@@ -218,15 +229,61 @@ private fun PlayerRuntimeController.closeCleanStreamAiCard(quiet: Boolean) {
 
 enum class CleanStreamAiAnswer { MARK, NOT_A_SCENE, CLOSE }
 
-/** The frame on screen, about 320 px wide; null when it can't be copied (mpv, no surface). */
+/** Notes what one frame showed (for the report) and chooses when the next check comes. */
+private fun PlayerRuntimeController.noteCleanStreamAiFrame(positionMs: Long, boxes: List<com.nuvio.tv.core.cleanstream.AiBox>) {
+    if (boxes.any { it.label.startsWith("FACE_") && it.score >= 0.5f }) cleanAiFaceFrames++
+    val exposed = boxes.filter { it.label in CleanStreamAiHintRules.EXPOSED_LABELS }.maxByOrNull { it.score }
+    if (exposed != null && exposed.score > cleanAiBestExposed) {
+        cleanAiBestExposed = exposed.score
+        cleanAiBestExposedLabel = exposed.label
+        cleanAiBestExposedAtMs = positionMs
+    }
+    // Something that may be nudity (even a weak score): look again in 1 s instead of 3 s,
+    // so a short scene still gets the 2 frames the rules need
+    cleanAiNextStepMs = if (exposed != null) 1_000L else CleanStreamAiHintRules.FRAME_STEP_MS
+}
+
+/** True when the copied frame is almost black (average brightness under 6 of 255). */
+private fun isCleanStreamFrameDark(bitmap: Bitmap): Boolean {
+    val w = bitmap.width
+    val h = bitmap.height
+    if (w <= 0 || h <= 0) return true
+    var sum = 0L
+    var n = 0
+    val stepX = maxOf(1, w / 32)
+    val stepY = maxOf(1, h / 18)
+    var y = 0
+    while (y < h) {
+        var x = 0
+        while (x < w) {
+            val p = bitmap.getPixel(x, y)
+            sum += ((p shr 16) and 0xFF) + ((p shr 8) and 0xFF) + (p and 0xFF)
+            n += 3
+            x += stepX
+        }
+        y += stepY
+    }
+    return n == 0 || sum / n < 6
+}
+
+/** The frame on screen, 320 px high (wide films are checked in square parts); null when it can't be copied (mpv, no surface). */
 private suspend fun PlayerRuntimeController.grabCleanStreamFrame(): Bitmap? = withContext(Dispatchers.Main) {
     val playerView = exoPlayerView ?: return@withContext null
     if (isUsingMpvEngine()) return@withContext null
     val surface = findCleanStreamVideoSurface(playerView) ?: return@withContext null
     val width = surface.width.takeIf { it > 0 } ?: return@withContext null
     val height = surface.height.takeIf { it > 0 } ?: return@withContext null
-    val outW = FRAME_WIDTH
-    val outH = (FRAME_WIDTH.toFloat() * height / width).toInt().coerceAtLeast(1)
+    // NuvioTv-Clean: 320 px on the short side, so each square part of a wide film reaches the
+    // model at full size (a 2.39:1 film copied 320 px wide was only 134 px high: people were tiny)
+    val outH: Int
+    val outW: Int
+    if (width >= height) {
+        outH = FRAME_WIDTH
+        outW = (FRAME_WIDTH.toFloat() * width / height).toInt().coerceAtLeast(1)
+    } else {
+        outW = FRAME_WIDTH
+        outH = (FRAME_WIDTH.toFloat() * height / width).toInt().coerceAtLeast(1)
+    }
     when (surface) {
         is TextureView -> runCatching { surface.getBitmap(outW, outH) }.getOrNull()
         is SurfaceView -> {

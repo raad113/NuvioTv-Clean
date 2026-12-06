@@ -190,6 +190,48 @@ object CleanStreamNudeNet {
         }.onSuccess { frameFailuresInRow = 0; countGoodRun(context) }.getOrNull()
     }
 
+    /**
+     * NuvioTv-Clean: a wide frame (a 2.39:1 film) is checked in square parts (left, right and,
+     * when very wide, the middle), each at the model's full size, then the boxes are put back
+     * on the whole frame and boxes found twice where parts overlap are merged. Padding the
+     * whole wide frame to one square made people too small to be seen.
+     */
+    fun detectTiled(context: Context, bitmap: Bitmap): List<AiBox>? {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w <= h * 1.2f) return detect(context, bitmap)
+        val lefts = buildList {
+            add(0)
+            if (w > h * 2) add((w - h) / 2)
+            add(w - h)
+        }.distinct()
+        val all = ArrayList<AiBox>()
+        for (left in lefts) {
+            val part = Bitmap.createBitmap(bitmap, left, 0, h, h)
+            val boxes = try { detect(context, part) } finally { if (part !== bitmap) part.recycle() }
+            boxes ?: return null
+            boxes.mapTo(all) { b ->
+                b.copy(x = (left + b.x * h) / w, w = b.w * h / w)
+            }
+        }
+        // Merge boxes found in two parts (same label, overlapping)
+        val kept = ArrayList<AiBox>()
+        for (b in all.sortedByDescending { it.score }) {
+            if (kept.none { it.label == b.label && boxIou(it, b) > NMS_IOU }) kept += b
+        }
+        return kept
+    }
+
+    private fun boxIou(a: AiBox, b: AiBox): Float {
+        val x1 = maxOf(a.x, b.x)
+        val y1 = maxOf(a.y, b.y)
+        val x2 = minOf(a.x + a.w, b.x + b.w)
+        val y2 = minOf(a.y + a.h, b.y + b.h)
+        val inter = maxOf(0f, x2 - x1) * maxOf(0f, y2 - y1)
+        val union = a.w * a.h + b.w * b.h - inter
+        return if (union <= 0f) 0f else inter / union
+    }
+
     private class Raw(val label: Int, val score: Float, val x: Float, val y: Float, val w: Float, val h: Float)
 
     private fun decode(out: Array<FloatArray>, side: Int, frameW: Int, frameH: Int): List<AiBox> {
