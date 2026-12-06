@@ -339,7 +339,7 @@ private fun PlayerRuntimeController.noteCleanStreamAiFrame(positionMs: Long, box
  * below 180 of 255, every pixel is multiplied so they reach about 180 (at most 6 times).
  * Returns the same bitmap when it is bright enough, or a new one.
  */
-private fun brightenCleanStreamFrame(bitmap: Bitmap): Bitmap {
+internal fun brightenCleanStreamFrame(bitmap: Bitmap): Bitmap {
     val w = bitmap.width
     val h = bitmap.height
     if (w <= 0 || h <= 0) return bitmap
@@ -399,7 +399,7 @@ private fun cleanStreamFrameColour(bitmap: Bitmap): IntArray {
 }
 
 /** The frame on screen, 320 px high (wide films are checked in square parts); null when it can't be copied (mpv, no surface). */
-private suspend fun PlayerRuntimeController.grabCleanStreamFrame(shortSide: Int = FRAME_WIDTH): Bitmap? = withContext(Dispatchers.Main) {
+internal suspend fun PlayerRuntimeController.grabCleanStreamFrame(shortSide: Int = FRAME_WIDTH): Bitmap? = withContext(Dispatchers.Main) {
     val playerView = exoPlayerView ?: return@withContext null
     if (isUsingMpvEngine()) return@withContext null
     val surface = findCleanStreamVideoSurface(playerView) ?: return@withContext null

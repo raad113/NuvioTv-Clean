@@ -664,6 +664,20 @@ class PlayerRuntimeController(
     internal var cleanAiCardQuietUntilMs: Long = 0L
     internal val cleanAiDismissed: MutableList<Pair<Long, Long>> = java.util.Collections.synchronizedList(mutableListOf())
     @Volatile internal var cleanAiWarned: Boolean = false
+    // AI scenes found ahead of playback (PlayerRuntimeControllerCleanStreamAiScenes.kt)
+    internal var cleanAiScanStream: String? = null
+    internal var cleanAiScanJob: kotlinx.coroutines.Job? = null
+    @Volatile internal var cleanAiScanPositionMs: Long = 0L
+    @Volatile internal var cleanAiScenes: List<com.nuvio.tv.core.cleanstream.AiScene> = emptyList()
+    internal val cleanAiSceneFrames: MutableList<com.nuvio.tv.core.cleanstream.AiSceneFrame> = java.util.Collections.synchronizedList(mutableListOf())
+    @Volatile internal var cleanAiScanBufferedMs: Long = 0L
+    @Volatile internal var cleanAiScanPlaying: Boolean = false
+    /** From the screen (fallback): flagged kinds are blurred, nothing is skipped. */
+    @Volatile internal var cleanAiScreenMode: Boolean = false
+    /** Which way the AI filter reads this film, for the sync report ("from the disk cache" / "from the screen"). */
+    @Volatile internal var cleanAiFilterWay: String? = null
+    @Volatile internal var cleanAiAvgReadMs: Long = 0L
+    @Volatile internal var cleanAiSceneBrightened: Int = 0
     // Until when an important Nuvio Clean message must not be replaced by a minor one
     internal var cleanImportantNoticeUntil: Long = 0L
     internal var cleanSubtitleMutes: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()

@@ -1,0 +1,407 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package com.nuvio.tv.ui.screens.player
+
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.PixelCopy
+import android.view.SurfaceView
+import android.view.TextureView
+import android.view.View
+import android.view.ViewGroup
+import com.nuvio.tv.core.cleanstream.AiScene
+import com.nuvio.tv.core.cleanstream.AiSceneFrame
+import com.nuvio.tv.core.cleanstream.AiSceneKind
+import com.nuvio.tv.core.cleanstream.CleanSkip
+import com.nuvio.tv.core.cleanstream.CleanStreamConfig
+import com.nuvio.tv.core.cleanstream.CleanStreamFilterChoices
+import com.nuvio.tv.core.cleanstream.CleanStreamSceneModel
+import com.nuvio.tv.core.cleanstream.CleanStreamSceneRules
+import com.nuvio.tv.core.cleanstream.CleanStreamSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
+
+/*
+ * NuvioTv-Clean: the AI scene filter (the owner's rules, December 2026).
+ *
+ * From the disk cache (normal way): the player's disk cache is on while the switch is on
+ * (PlayerRuntimeControllerInitialization). CleanStreamCacheFrameReader reads one picture
+ * every 2 s of film from what the player has ALREADY downloaded (never past the player's
+ * buffered position, never from the network; no second connection), usually 30-60 s ahead
+ * of the screen. The scene model (CleanStreamSceneModel) scores each picture (dark ones are
+ * brightened first, as for NudeNet) and CleanStreamSceneRules turns the scores into scenes,
+ * known before they are on screen:
+ *  - nudity: the whole picture is blurred while it plays (CleanStreamAiBlurOverlay);
+ *  - kissing and sex: given to the player as unconfirmed scenes, so a profile set to Skip
+ *    skips them by itself and a profile set to Ask gets the scene card ("· AI").
+ *
+ * From the screen (fallback): when the cache can't be used (HLS/DASH, live TV, not enough
+ * free space, cache reads failing), the picture on screen is copied once a second
+ * (PixelCopy, ExoPlayer only) and scored. That can't look ahead, so the end of a scene isn't
+ * known and nothing can be skipped: every flagged kind the profile doesn't allow is blurred
+ * until the picture is clean again.
+ *
+ * Kinds the profile allows get nothing. No picture leaves the TV.
+ */
+
+private const val FRAME_HEIGHT = 224
+
+/** Pictures are read only this far behind what the player has downloaded (safety for the reader's own small buffer). */
+private const val BUFFER_EDGE_MS = 5_000L
+
+/** Reading this slowly can't keep ahead of the film: use the screen instead. */
+private const val TOO_SLOW_MS = 4_000L
+
+/** Cache misses in a row (at moments the player should have downloaded) before using the screen instead. */
+private const val MISSES_BEFORE_SCREEN = 15
+
+/** From the screen: one check a second while playing. */
+private const val SCREEN_STEP_MS = 1_000L
+
+/** Called on each progress tick (only while Nuvio Clean is on). */
+internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) {
+    cleanAiScanPositionMs = positionMs
+    cleanAiScanBufferedMs = _playbackTimeline.value.bufferedPosition
+    cleanAiScanPlaying = _uiState.value.isPlaying
+    val config = CleanStreamSettings.current
+    if (!config.aiScenesEnabled) {
+        stopCleanStreamAiScenes()
+        return
+    }
+    val stream = currentStreamUrl
+    if (cleanAiScanStream != stream) {
+        stopCleanStreamAiScenes()
+        cleanAiScanStream = stream
+        startCleanStreamAiScan()
+    }
+    val allowed = cleanAiAllowedKinds(config)
+    val scenes = cleanAiScenes
+    val blur = if (cleanAiScreenMode) {
+        // From the screen: every flagged kind not allowed is blurred while it lasts
+        scenes.any { it.kind !in allowed && positionMs >= it.startMs && positionMs < it.endMs }
+    } else {
+        AiSceneKind.NUDITY !in allowed && CleanStreamSceneRules.blurAt(positionMs, scenes, config.marginMs)
+    }
+    if (_uiState.value.cleanAiBlur != blur) {
+        _uiState.update { it.copy(cleanAiBlur = blur) }
+        if (blur) cleanDiag("AI filter: blurred from ${formatDiagTime(positionMs)}")
+    }
+}
+
+/** Stops the AI filter and forgets this film's AI scenes (setting off, new stream, Nuvio Clean off). */
+internal fun PlayerRuntimeController.stopCleanStreamAiScenes() {
+    cleanAiScanJob?.cancel()
+    cleanAiScanJob = null
+    cleanAiScanStream = null
+    cleanAiScenes = emptyList()
+    cleanAiSceneFrames.clear()
+    cleanAiScreenMode = false
+    cleanAiFilterWay = null
+    if (_uiState.value.cleanAiBlur) _uiState.update { it.copy(cleanAiBlur = false) }
+}
+
+/** The kinds this profile allows ("Allow" in What to skip): no AI action for them. */
+private fun cleanAiAllowedKinds(config: CleanStreamConfig): Set<AiSceneKind> {
+    val modes = CleanStreamFilterChoices.fromSettings(
+        config.levels.entries.associate { (cat, level) -> cat.key to level.key },
+        config.askKinds,
+    )
+    return buildSet {
+        if (modes[CleanStreamFilterChoices.Kind.KISSING] == CleanStreamFilterChoices.Mode.ALLOW) add(AiSceneKind.KISSING)
+        if (modes[CleanStreamFilterChoices.Kind.SEX] == CleanStreamFilterChoices.Mode.ALLOW) add(AiSceneKind.SEX)
+        if (modes[CleanStreamFilterChoices.Kind.NUDITY] == CleanStreamFilterChoices.Mode.ALLOW) add(AiSceneKind.NUDITY)
+    }
+}
+
+/**
+ * The AI's kissing and sex scenes as unconfirmed skips, for the skip logic, the scene card
+ * and the progress bar (from the disk cache only: from the screen they are blurred instead).
+ * Kinds the profile allows and scenes already in the skip data are left out. With
+ * [withNudity], nudity scenes are included too (for hiding scrub pictures and the bar).
+ */
+internal fun PlayerRuntimeController.cleanAiSceneSkips(withNudity: Boolean = false): List<CleanSkip> {
+    val scenes = cleanAiScenes
+    if (scenes.isEmpty() || cleanAiScreenMode) return emptyList()
+    val config = CleanStreamSettings.current
+    if (!config.aiScenesEnabled) return emptyList()
+    val known = (cleanSkips + cleanPending).filter { it.channel != "audio" }
+        .map { (it.startMs + config.offsetMs) to (it.endMs + config.offsetMs) }
+    val allowed = cleanAiAllowedKinds(config)
+    val skips = CleanStreamSceneRules.asSkips(scenes, allowed, known, config.offsetMs)
+    if (!withNudity || AiSceneKind.NUDITY in allowed) return skips
+    return skips + scenes.filter { it.kind == AiSceneKind.NUDITY }.map {
+        CleanSkip(
+            startMs = it.startMs - config.offsetMs,
+            endMs = it.endMs - config.offsetMs,
+            channel = "video",
+            label = "Nudity (AI)",
+            category = "nudity",
+            severity = "high",
+            ai = true,
+        )
+    }
+}
+
+private fun PlayerRuntimeController.startCleanStreamAiScan() {
+    cleanAiScanJob = launchCleanStream("cleanstream ai scenes") {
+        val appContext = context.applicationContext
+        val downloaded = withContext(Dispatchers.IO) { CleanStreamSceneModel.ensureDownloaded(appContext) }
+        if (!downloaded) {
+            cleanAiFilterWay = "not running: the scene model could not be downloaded"
+            cleanDiag("AI filter: the scene model could not be downloaded (${CleanStreamSceneModel.lastError})")
+            return@launchCleanStream
+        }
+        // Give the player a moment to start, so its cache is in use (or known not to be)
+        delay(3_000L)
+        val hasDuration = waitForCleanStreamDuration()
+        val source = mediaSourceFactory.cacheOnlySource()
+        val why = when {
+            source == null -> "this playback doesn't use the disk cache (HLS/DASH, live TV, not enough free space, or it was switched on during this film)"
+            !hasDuration -> "no running time (live stream)"
+            else -> null
+        }
+        if (why == null && source != null) {
+            val reader = CleanStreamCacheFrameReader(appContext, source)
+            try {
+                if (reader.open()) {
+                    cleanAiFilterWay = "from the disk cache"
+                    cleanDiag("AI filter: from the disk cache (up to what the player has downloaded)")
+                    val reason = runCleanStreamAiCacheScan(reader)
+                    if (reason == null) return@launchCleanStream
+                    cleanDiag("AI filter: the disk cache stopped working ($reason); using the screen instead")
+                } else {
+                    cleanDiag("AI filter: the cache reader couldn't open the film (${reader.lastError}); using the screen instead")
+                }
+            } catch (error: Throwable) {
+                // Any reader trouble (also a LinkageError from the player library) means: use the screen
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                cleanDiag("AI filter: cache reader error (${error.javaClass.simpleName}: ${error.message?.take(120)}); using the screen instead")
+                com.nuvio.tv.core.cleanstream.CrashRecorder.recordHandled("AI filter (cache reader)", RuntimeException(error))
+            } finally {
+                withContext(NonCancellable) { reader.release() }
+            }
+        } else {
+            cleanDiag("AI filter: $why; using the screen instead")
+        }
+        // Fallback: the picture on screen
+        synchronized(cleanAiSceneFrames) { cleanAiSceneFrames.clear() }
+        cleanAiScenes = emptyList()
+        cleanAiScreenMode = true
+        cleanAiFilterWay = "from the screen"
+        runCleanStreamAiScreenScan()
+    }
+}
+
+/** Scores one picture (dark ones brightened first, as build 212 does for NudeNet). */
+private fun PlayerRuntimeController.scoreCleanStreamAiPicture(bitmap: Bitmap): Map<AiSceneKind, Float>? {
+    val bright = brightenCleanStreamFrame(bitmap)
+    if (bright !== bitmap) cleanAiSceneBrightened++
+    return try {
+        CleanStreamSceneModel.score(context.applicationContext, bright)
+    } finally {
+        if (bright !== bitmap) bright.recycle()
+    }
+}
+
+/** Adds a scored picture and works out the scenes again. */
+private fun PlayerRuntimeController.addCleanStreamAiPicture(positionMs: Long, scores: Map<AiSceneKind, Float>) {
+    val frames = synchronized(cleanAiSceneFrames) {
+        if (cleanAiSceneFrames.none { it.positionMs == positionMs }) cleanAiSceneFrames += AiSceneFrame(positionMs, scores)
+        cleanAiSceneFrames.toList()
+    }
+    val before = cleanAiScenes.size
+    val scenes = CleanStreamSceneRules.scenes(frames)
+    cleanAiScenes = scenes
+    if (scenes.size != before) {
+        scenes.maxByOrNull { it.startMs }?.let { s ->
+            cleanDiag("AI filter: ${s.kind.id} ${formatDiagTime(s.startMs)}-${formatDiagTime(s.endMs)} (score %.2f, %d found)"
+                .format(java.util.Locale.US, s.peak, scenes.size))
+        }
+    }
+}
+
+/**
+ * Reads ahead from the disk cache until the film ends or the job stops. Returns null when it
+ * ended normally, or why the cache can't be used any more (then the screen takes over).
+ */
+private suspend fun PlayerRuntimeController.runCleanStreamAiCacheScan(reader: CleanStreamCacheFrameReader): String? {
+    var cursor = cleanAiScanPositionMs
+    var lastKeyFrameMs = -1L
+    val exact = ArrayDeque<Long>()
+    var failuresInRow = 0
+    var missesInRow = 0
+    var reads = 0
+    var readMsTotal = 0L
+    while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+        val position = cleanAiScanPositionMs
+        val resumed = CleanStreamSceneRules.resumeFrom(cursor, position)
+        if (resumed != cursor) {
+            // A seek: start again from where playback is now
+            cursor = resumed
+            lastKeyFrameMs = -1L
+            exact.clear()
+        }
+        val duration = currentPlaybackDurationMs()
+        if (duration > 0 && cursor >= duration - 1_000L && exact.isEmpty()) {
+            delay(2_000L)
+            continue
+        }
+        val request = exact.firstOrNull() ?: cursor
+        // Only what the player has already downloaded; never ask for more (no network)
+        val downloadedTo = cleanAiScanBufferedMs - BUFFER_EDGE_MS
+        if (request > downloadedTo || CleanStreamSceneRules.aheadEnough(request, position)) {
+            delay(1_000L)
+            continue
+        }
+        val exactAt = exact.removeFirstOrNull()
+        val started = SystemClock.elapsedRealtime()
+        when (val result = reader.frameAt(request, exact = exactAt != null, height = FRAME_HEIGHT)) {
+            is CleanStreamCacheFrameReader.Result.NotCached -> {
+                // Not in the cache (yet): wait, never fetch
+                missesInRow++
+                if (missesInRow >= MISSES_BEFORE_SCREEN) return "$missesInRow reads in a row were not in the cache"
+                delay(2_000L)
+            }
+            is CleanStreamCacheFrameReader.Result.Failed -> {
+                failuresInRow++
+                if (failuresInRow >= 5) return result.reason
+                if (exactAt == null) cursor += CleanStreamSceneRules.STEP_MS
+            }
+            is CleanStreamCacheFrameReader.Result.Frame -> {
+                missesInRow = 0
+                val scores = withContext(Dispatchers.Default) { scoreCleanStreamAiPicture(result.bitmap) }
+                result.bitmap.recycle()
+                val readMs = SystemClock.elapsedRealtime() - started
+                reads++
+                readMsTotal += readMs
+                val avgReadMs = readMsTotal / reads
+                cleanAiAvgReadMs = avgReadMs
+                if (scores == null) {
+                    failuresInRow++
+                    if (CleanStreamSceneModel.loadFailed || failuresInRow >= 5) {
+                        cleanAiFilterWay = "stopped: the scene model can't run on this device"
+                        cleanDiag("AI filter: the scene model can't run on this device; stopped (${CleanStreamSceneModel.lastError})")
+                        return null
+                    }
+                } else {
+                    failuresInRow = 0
+                    addCleanStreamAiPicture(result.positionMs, scores)
+                }
+                if (reads == 5 && avgReadMs > TOO_SLOW_MS) return "too slow on this TV ($avgReadMs ms a picture)"
+                if (exactAt == null) {
+                    val t = result.positionMs
+                    // Key frames far apart: read the pictures in between too, if reading keeps up
+                    if (lastKeyFrameMs >= 0) exact.addAll(CleanStreamSceneRules.gapFill(lastKeyFrameMs, t, avgReadMs))
+                    lastKeyFrameMs = maxOf(lastKeyFrameMs, t)
+                    cursor = maxOf(t, request) + CleanStreamSceneRules.STEP_MS
+                }
+            }
+        }
+    }
+    return null
+}
+
+/** Fallback: the picture on screen, once a second while playing (ExoPlayer only). */
+private suspend fun PlayerRuntimeController.runCleanStreamAiScreenScan() {
+    var copyFails = 0
+    var warned = false
+    while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+        delay(SCREEN_STEP_MS)
+        if (!cleanAiScanPlaying) continue
+        val position = cleanAiScanPositionMs
+        val bitmap = grabCleanStreamFrame(FRAME_HEIGHT)
+        if (bitmap == null) {
+            copyFails++
+            if (copyFails >= 5 && !warned) {
+                warned = true
+                cleanAiFilterWay = "from the screen, but the picture can't be copied (${if (isUsingMpvEngine()) "mpv player" else "no picture"})"
+                cleanDiag("AI filter: the picture on screen can't be copied with this player; nothing is checked")
+            }
+            continue
+        }
+        copyFails = 0
+        val scores = withContext(Dispatchers.Default) { scoreCleanStreamAiPicture(bitmap) }
+        bitmap.recycle()
+        if (scores == null) {
+            if (CleanStreamSceneModel.loadFailed) {
+                cleanAiFilterWay = "stopped: the scene model can't run on this device"
+                cleanDiag("AI filter: the scene model can't run on this device; stopped (${CleanStreamSceneModel.lastError})")
+                return
+            }
+            continue
+        }
+        addCleanStreamAiPicture(position, scores)
+    }
+}
+
+
+/** Waits up to 30 s for the player to know the running time; false for live streams. */
+private suspend fun PlayerRuntimeController.waitForCleanStreamDuration(): Boolean {
+    repeat(30) {
+        if (currentPlaybackDurationMs() > 0L) return true
+        delay(1_000L)
+    }
+    return false
+}
+
+/* ------------------------------------------------------------------ */
+/* The blur: a tiny live copy of the picture, stretched and blurred    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The picture on screen copied very small (32 px wide), for the blur overlay. Stretched to
+ * the whole screen it shows only soft colours: movement stays visible, nothing else. Null
+ * when it can't be copied (then the overlay stays a plain dark cover).
+ */
+internal suspend fun PlayerRuntimeController.grabCleanStreamBlurFrame(): Bitmap? = withContext(Dispatchers.Main) {
+    val root: View = (if (isUsingMpvEngine()) mpvView else exoPlayerView) ?: return@withContext null
+    val surface = findCleanBlurSurface(root) ?: return@withContext null
+    val w = surface.width.takeIf { it > 0 } ?: return@withContext null
+    val h = surface.height.takeIf { it > 0 } ?: return@withContext null
+    val outW = 32
+    val outH = (outW.toFloat() * h / w).toInt().coerceIn(1, 32)
+    when (surface) {
+        is TextureView -> runCatching { surface.getBitmap(outW, outH) }.getOrNull()
+        is SurfaceView -> {
+            if (!surface.holder.surface.isValid) return@withContext null
+            val bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+            val ok = withTimeoutOrNull(500L) {
+                suspendCancellableCoroutine { cont ->
+                    runCatching {
+                        PixelCopy.request(surface, bitmap, { result ->
+                            if (cont.isActive) cont.resume(result == PixelCopy.SUCCESS)
+                        }, Handler(Looper.getMainLooper()))
+                    }.onFailure { if (cont.isActive) cont.resume(false) }
+                }
+            } == true
+            if (ok) bitmap else { bitmap.recycle(); null }
+        }
+        else -> null
+    }
+}
+
+private fun findCleanBlurSurface(view: View): View? = when (view) {
+    is SurfaceView, is TextureView -> view
+    is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { findCleanBlurSurface(view.getChildAt(it)) }
+    else -> null
+}
+
+
+/** For the sync report: which way the AI filter used for this film, and what it found. */
+internal fun PlayerRuntimeController.cleanAiScenesSummary(): String {
+    if (cleanAiScanStream == null) return "AI filter: off"
+    val scenes: List<AiScene> = cleanAiScenes
+    val byKind = scenes.groupingBy { it.kind.id }.eachCount()
+    return "AI filter: ${cleanAiFilterWay ?: "starting"}; ${cleanAiSceneFrames.size} pictures checked" +
+        (if (cleanAiAvgReadMs > 0) " ($cleanAiAvgReadMs ms each)" else "") +
+        ", brightened $cleanAiSceneBrightened; ${byKind["kissing"] ?: 0} kissing, ${byKind["nudity"] ?: 0} nudity, ${byKind["sex"] ?: 0} sex"
+}

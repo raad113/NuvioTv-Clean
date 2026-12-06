@@ -69,7 +69,8 @@ internal fun PlayerRuntimeController.trackCleanStreamAsk(positionMs: Long, offse
         positionMs >= s.startMs + offsetMs - ASK_LEAD_MS && positionMs < s.endMs + offsetMs
     val confirmed = cleanSkips.firstOrNull { playing(it) }
     // Viewers said "Not a scene" about a disputed one: it waits for an editor, adults aren't asked
-    val pending = if (confirmed == null) cleanPending.firstOrNull { !it.disputed && playing(it) } else null
+    // AI scenes found ahead of playback (PlayerRuntimeControllerCleanStreamAiScenes.kt) count as unconfirmed
+    val pending = if (confirmed == null) (cleanPending + cleanAiSceneSkips()).firstOrNull { !it.disputed && playing(it) } else null
     val active = confirmed ?: pending
     when {
         active != null -> {
@@ -78,7 +79,7 @@ internal fun PlayerRuntimeController.trackCleanStreamAsk(positionMs: Long, offse
                 _uiState.update {
                     it.copy(cleanReview = CleanStreamReviewPrompt(
                         segmentId = id,
-                        label = CleanText.kind(active.category, active.label),
+                        label = CleanText.kind(active.category, active.label) + if (active.ai) " · AI" else "",
                         ask = true,
                         endMs = active.endMs + offsetMs,
                         startMs = active.startMs + offsetMs,
@@ -155,7 +156,7 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
     // Skip (and Right, while the scene plays): jump to the end of the scene
     if (prompt.ask && (answer == CleanStreamAnswer.SKIP || answer == CleanStreamAnswer.CONFIRM) && !isPartyControlLocked) {
         val config = CleanStreamSettings.current
-        val scenes = (cleanSkips + cleanPending).filter { it.channel != "audio" }
+        val scenes = (cleanSkips + cleanPending + cleanAiSceneSkips()).filter { it.channel != "audio" }
         val scene = scenes.firstOrNull { it.cardId() == prompt.segmentId }
         // Past the scene with the safety margin, as on children's profiles, and past any
         // scene that starts where it ends (the card can't ask about it while it shows "Skipped")
@@ -190,8 +191,28 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
     val right = answer == CleanStreamAnswer.CONFIRM
     val contentKey = cleanContentKey ?: return
     val serverUrl = CleanStreamSettings.current.serverUrl
-    val all = cleanSkips + cleanPending
+    val all = cleanSkips + cleanPending + cleanAiSceneSkips()
     val scene = all.firstOrNull { it.cardId() == prompt.segmentId }
+    // "Right" about a scene the AI found: send it as this viewer's mark, so it reaches
+    // everyone once a second viewer or an editor agrees (like a scene marked with OK)
+    if (right && scene != null && scene.ai) {
+        val kind = if (scene.severity == "low") CleanStreamMarkKind.KISSING else CleanStreamMarkKind.SEX
+        launchCleanStream("cleanstream ai scene mark") {
+            val ref = withTimeoutOrNull(15_000L) { cleanStreamLocalTimeline() }
+            CleanStreamClient.contribute(
+                serverUrl = CleanStreamSettings.current.serverUrl,
+                contentId = contentKey,
+                startMs = scene.startMs,
+                endMs = scene.endMs,
+                category = kind.category,
+                severity = kind.severity,
+                comment = kind.comment.replace("marked on TV", "found by AI, confirmed on TV"),
+                ref = ref,
+                channel = kind.channel,
+                copy = cleanStreamCopy(),
+            )
+        }
+    }
     val ids = scene?.ids.orEmpty()
     // Where it played on this copy, sent with this copy's fingerprint
     val offset = CleanStreamSettings.current.offsetMs

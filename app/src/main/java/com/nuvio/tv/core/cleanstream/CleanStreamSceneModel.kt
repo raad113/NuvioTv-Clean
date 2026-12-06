@@ -1,0 +1,283 @@
+package com.nuvio.tv.core.cleanstream
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import android.content.Context
+import android.graphics.Bitmap
+import android.util.Log
+import com.nuvio.tv.BuildConfig
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.FloatBuffer
+import java.security.MessageDigest
+
+/**
+ * NuvioTv-Clean: the scene model for AI scenes found ahead of playback (CleanStreamSceneRules).
+ *
+ * TinyCLIP ViT-40M/32 (MIT licence, Microsoft) turns a picture into an embedding of 512
+ * numbers; the "head" (scene_head.json) turns that into scores for safe, kissing, nudity
+ * and sex. The files (about 39 MB) are not in the APK: they are downloaded once from this
+ * repository's "scene-model-1" release, checked against their SHA-256 and kept on the
+ * device. They are made with tools/make_scene_model.py.
+ *
+ * Input: RGB, 224 x 224, CLIP-normalised, NCHW. A wide picture (wider than 1.9:1) is
+ * scored in three square parts (left, middle, right) and each kind keeps its best score,
+ * so people at the sides of a 2.39:1 film are seen too.
+ */
+object CleanStreamSceneModel {
+    private const val TAG = "CleanStreamSceneModel"
+    private const val SIZE = 224
+    private val MEAN = floatArrayOf(0.48145466f, 0.4578275f, 0.40821073f)
+    private val STD = floatArrayOf(0.26862954f, 0.26130258f, 0.27577711f)
+
+    private const val BASE_URL = "https://github.com/raad113/nuviotv-clean/releases/download/scene-model-1/"
+    private const val ENCODER = "scene_encoder.onnx"
+    private const val HEAD = "scene_head.json"
+    private val SHA256 = mapOf(
+        ENCODER to "a491b82849217173ef6e730448f72a79b8d5d84592e06653d739df69393b3cf9",
+        HEAD to "7691fbae32dc7db5bb2bfa26acc21fd01fce5dcac8dbb7bf58c75c544db35438",
+    )
+    /** Exact sizes: a different size (a sign-in or error page) is reported, not saved. */
+    private val SIZES = mapOf(ENCODER to 40_202_217L, HEAD to 130_179L)
+
+    @Volatile private var session: OrtSession? = null
+    @Volatile private var head: AiSceneHead? = null
+    @Volatile private var failed = false
+
+    /** Why the model last failed (download, load or a picture), for the sync report. */
+    @Volatile var lastError: String? = null
+        private set
+
+    val loadFailed: Boolean get() = failed
+
+    private fun dir(context: Context) = File(context.applicationContext.filesDir, "scenes")
+
+    /** True when both files are on the device and match their SHA-256. */
+    fun isDownloaded(context: Context): Boolean =
+        SHA256.all { (name, sha) -> File(dir(context), name).let { it.isFile && sha256(it) == sha } }
+
+    /**
+     * Downloads the files when they are missing (once; about 39 MB). Runs on a background
+     * thread. Returns false when they could not be fetched or did not match.
+     */
+    fun ensureDownloaded(context: Context): Boolean {
+        val d = dir(context).apply { mkdirs() }
+        for ((name, sha) in SHA256) {
+            val target = File(d, name)
+            if (target.isFile && sha256(target) == sha) continue
+            val part = File(d, "$name.part")
+            val ok = runCatching {
+                val conn = URL(BASE_URL + name).openConnection() as HttpURLConnection
+                conn.connectTimeout = 20_000
+                conn.readTimeout = 60_000
+                conn.instanceFollowRedirects = true
+                try {
+                    if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
+                    // GitHub can answer with a web page (sign-in, error) instead of the file,
+                    // as NudeNet's own link did in build 211: say so in the report
+                    val type = conn.contentType.orEmpty()
+                    if (type.startsWith("text/")) error("got a web page ($type) instead of the file")
+                    conn.inputStream.use { input -> part.outputStream().use { input.copyTo(it, 64 * 1024) } }
+                } finally {
+                    conn.disconnect()
+                }
+                val expected = SIZES.getValue(name)
+                if (part.length() != expected) {
+                    val looksLikePage = runCatching {
+                        part.inputStream().use { input ->
+                            val start = ByteArray(256)
+                            val n = input.read(start).coerceAtLeast(0)
+                            String(start, 0, n).trimStart().startsWith("<")
+                        }
+                    }.getOrDefault(false)
+                    error(
+                        if (looksLikePage) "got a web page (${part.length()} bytes) instead of the file"
+                        else "got ${part.length()} bytes instead of $expected"
+                    )
+                }
+                if (sha256(part) != sha) error("the downloaded file does not match its SHA-256")
+                if (!part.renameTo(target)) error("could not save the file")
+            }.onFailure {
+                part.delete()
+                lastError = "download $name: ${it.javaClass.simpleName}: ${it.message?.take(160)}"
+                Log.w(TAG, "Scene model download failed: ${it.message}")
+            }.isSuccess
+            if (!ok) return false
+        }
+        return true
+    }
+
+    private fun sha256(file: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /*
+     * Safety step, as for NudeNet: until the model has worked 3 times on this app version,
+     * a flag is written around each load or run. Found still set at the next start (and
+     * Android recorded a crash or freeze since) = the app closed during it, so the setting
+     * is turned off and a report is sent instead of crashing again.
+     */
+    private const val GUARD_PREFS = "cleanstream_scene_guard"
+    private const val KEY_RUNNING = "running"
+    private const val KEY_RUNNING_AT = "running_at"
+    private const val KEY_RUNNING_VERSION = "running_version"
+    private const val KEY_OK = "ok_runs_"
+    private const val OK_RUNS = 3
+
+    private fun guardPrefs(context: Context) =
+        context.applicationContext.getSharedPreferences(GUARD_PREFS, Context.MODE_PRIVATE)
+
+    private fun guarded(context: Context) = guardPrefs(context).getInt(KEY_OK + BuildConfig.VERSION_CODE, 0) < OK_RUNS
+
+    private fun <T> guard(context: Context, block: () -> T): T {
+        if (!guarded(context)) return block()
+        val prefs = guardPrefs(context)
+        prefs.edit().putLong(KEY_RUNNING_AT, System.currentTimeMillis())
+            .putInt(KEY_RUNNING_VERSION, BuildConfig.VERSION_CODE).putBoolean(KEY_RUNNING, true).commit()
+        try {
+            return block()
+        } finally {
+            prefs.edit().putBoolean(KEY_RUNNING, false).commit()
+        }
+    }
+
+    private fun countGoodRun(context: Context) {
+        if (!guarded(context)) return
+        val prefs = guardPrefs(context)
+        val key = KEY_OK + BuildConfig.VERSION_CODE
+        prefs.edit().putInt(key, prefs.getInt(key, 0) + 1).apply()
+    }
+
+    private fun closedDuringLastRun(context: Context): Boolean {
+        val prefs = guardPrefs(context)
+        if (!prefs.getBoolean(KEY_RUNNING, false)) return false
+        prefs.edit().putBoolean(KEY_RUNNING, false).commit()
+        if (prefs.getInt(KEY_RUNNING_VERSION, -1) != BuildConfig.VERSION_CODE) return false
+        val since = prefs.getLong(KEY_RUNNING_AT, 0L)
+        val crashed = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) true else runCatching {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            am.getHistoricalProcessExitReasons(context.packageName, 0, 5).any { exit ->
+                exit.timestamp >= since && exit.reason in setOf(
+                    android.app.ApplicationExitInfo.REASON_CRASH_NATIVE,
+                    android.app.ApplicationExitInfo.REASON_CRASH,
+                    android.app.ApplicationExitInfo.REASON_ANR,
+                )
+            }
+        }.getOrDefault(true)
+        if (!crashed) return false
+        runCatching { CleanStreamSettings.setAiScenesEnabled(false) }
+        CrashRecorder.recordHandled(
+            "AI scenes",
+            IllegalStateException("The app closed during the scene model; the AI scenes setting was turned off"),
+        )
+        return true
+    }
+
+    /** Loads the model and head (after [ensureDownloaded]); null when it can't run here. */
+    private fun ready(context: Context): Pair<OrtSession, AiSceneHead>? {
+        if (failed) return null
+        val s = session
+        val h = head
+        if (s != null && h != null) return s to h
+        return synchronized(this) {
+            if (session == null && closedDuringLastRun(context)) {
+                failed = true
+                lastError = "the app closed during the last scene check; setting turned off"
+                return@synchronized null
+            }
+            runCatching {
+                val d = dir(context)
+                val loadedHead = head ?: parseHead(File(d, HEAD).readText()).also { head = it }
+                val loadedSession = session ?: guard(context) {
+                    val options = OrtSession.SessionOptions().apply {
+                        // Two threads: leave the other cores to the player
+                        setIntraOpNumThreads(2)
+                    }
+                    OrtEnvironment.getEnvironment().createSession(File(d, ENCODER).absolutePath, options)
+                }.also { session = it }
+                loadedSession to loadedHead
+            }.onFailure {
+                failed = true
+                lastError = "model load: ${it.javaClass.simpleName}: ${it.message?.take(200)}"
+                Log.w(TAG, "Scene model could not be loaded: ${it.message}")
+                CrashRecorder.recordHandled("AI scenes (model load)", it)
+            }.getOrNull()
+        }
+    }
+
+    private fun parseHead(text: String): AiSceneHead {
+        val json = org.json.JSONObject(text)
+        val classes = json.getJSONArray("classes").let { a -> List(a.length()) { a.getString(it) } }
+        val rowsJson = json.getJSONArray("rows")
+        val rows = ArrayList<FloatArray>(rowsJson.length())
+        val rowClass = IntArray(rowsJson.length())
+        val rowBias = FloatArray(rowsJson.length())
+        for (r in 0 until rowsJson.length()) {
+            val row = rowsJson.getJSONObject(r)
+            val w = row.getJSONArray("w")
+            rows += FloatArray(w.length()) { w.getDouble(it).toFloat() }
+            rowClass[r] = row.getInt("c")
+            rowBias[r] = row.optDouble("b", 0.0).toFloat()
+        }
+        return AiSceneHead(classes, json.optDouble("scale", 100.0).toFloat(), rows, rowClass, rowBias)
+    }
+
+    /** Scores per kind for [bitmap] (any size); null when the model can't run. */
+    fun score(context: Context, bitmap: Bitmap): Map<AiSceneKind, Float>? {
+        val (s, h) = ready(context) ?: return null
+        return runCatching {
+            val w = bitmap.width
+            val ht = bitmap.height
+            val side = minOf(w, ht)
+            val lefts = if (w > ht * 1.9f) listOf(0, (w - side) / 2, w - side) else listOf((w - side) / 2)
+            val tops = (ht - side) / 2
+            val best = HashMap<AiSceneKind, Float>()
+            for (left in lefts) {
+                val part = Bitmap.createBitmap(bitmap, left, tops, side, side)
+                val scaled = Bitmap.createScaledBitmap(part, SIZE, SIZE, true)
+                if (part !== bitmap && part !== scaled) part.recycle()
+                val embedding = try { embed(context, s, scaled) } finally { if (scaled !== bitmap) scaled.recycle() }
+                CleanStreamSceneRules.kindScores(CleanStreamSceneRules.score(h, embedding)).forEach { (k, v) ->
+                    if (v > (best[k] ?: 0f)) best[k] = v
+                }
+            }
+            best.toMap()
+        }.onFailure {
+            lastError = "picture: ${it.javaClass.simpleName}: ${it.message?.take(200)}"
+            Log.w(TAG, "Scene model failed on a picture: ${it.message}")
+            CrashRecorder.recordHandled("AI scenes (picture)", it)
+        }.onSuccess { countGoodRun(context) }.getOrNull()
+    }
+
+    private fun embed(context: Context, session: OrtSession, scaled: Bitmap): FloatArray {
+        val pixels = IntArray(SIZE * SIZE)
+        scaled.getPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
+        val plane = SIZE * SIZE
+        val input = FloatBuffer.allocate(3 * plane)
+        for (i in 0 until plane) {
+            val p = pixels[i]
+            input.put(i, (((p shr 16) and 0xFF) / 255f - MEAN[0]) / STD[0])
+            input.put(plane + i, (((p shr 8) and 0xFF) / 255f - MEAN[1]) / STD[1])
+            input.put(2 * plane + i, ((p and 0xFF) / 255f - MEAN[2]) / STD[2])
+        }
+        val env = OrtEnvironment.getEnvironment()
+        val inputName = session.inputNames.first()
+        return OnnxTensor.createTensor(env, input, longArrayOf(1, 3, SIZE.toLong(), SIZE.toLong())).use { tensor ->
+            guard(context) { session.run(mapOf(inputName to tensor)) }.use { result ->
+                @Suppress("UNCHECKED_CAST")
+                (result[0].value as Array<FloatArray>)[0]
+            }
+        }
+    }
+}

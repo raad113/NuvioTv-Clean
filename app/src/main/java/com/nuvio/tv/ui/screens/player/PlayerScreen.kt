@@ -1291,6 +1291,14 @@ fun PlayerScreen(
                     }
                 }
 
+                // NuvioTv-Clean: an AI nudity scene plays: blur the whole picture (sound plays on)
+                if (uiState.cleanAiBlur) {
+                    CleanStreamAiBlurOverlay(
+                        controller = viewModel.controller,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
                 if (postPlayRecommendationState.canReturnToPlayer) {
                     PostPlayRecommendationPlayerWindow(
                         focusRequester = postPlayRecommendationPlayerWindowFocusRequester,

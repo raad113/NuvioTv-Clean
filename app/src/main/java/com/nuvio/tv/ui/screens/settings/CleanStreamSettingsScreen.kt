@@ -181,6 +181,27 @@ fun CleanStreamSettingsContent(
                             modifier = Modifier
                         )
                     }
+                    // AI scenes read ahead of playback (whole TV): nudity blurred, kissing/sex skipped or asked
+                    item(key = "cleanstream_ai_scenes") {
+                        SettingsToggleRow(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                "Find scenes with AI (test)",
+                                "إيجاد المشاهد بالذكاء الاصطناعي (تجريبي)",
+                            ),
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                "For films nobody has marked yet. The TV looks a minute ahead in the film: nudity is blurred, kissing and sex scenes follow What to skip (skipped, or the scene card asks). Downloads a 39 MB model once. No pictures leave the TV",
+                                "للأفلام التي لم يحدد أحد مشاهدها بعد. ينظر التلفاز دقيقة إلى الأمام في الفيلم: يُموَّه العُري، ومشاهد القبلات والجنس تتبع «ما يُتخطى» (تُتخطى أو تسأل بطاقة المشهد). يُنزَّل نموذج بحجم 39 ميغابايت مرة واحدة. لا تغادر أي صورة التلفاز",
+                            ),
+                            checked = config.aiScenesEnabled,
+                            // Turning it off weakens protection: a children's profile needs the parent PIN
+                            onToggle = {
+                                if (config.aiScenesEnabled) withParentPin { CleanStreamSettings.setAiScenesEnabled(false) }
+                                else CleanStreamSettings.setAiScenesEnabled(true)
+                            },
+                            enabled = config.enabled,
+                            modifier = Modifier
+                        )
+                    }
                     item(key = "cleanstream_subtitle_words") {
                         val count = config.customMuteWords.split(',', '،').count { it.isNotBlank() }
                         SettingsActionRow(

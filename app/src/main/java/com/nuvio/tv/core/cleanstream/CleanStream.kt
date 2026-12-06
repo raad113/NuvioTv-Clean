@@ -79,6 +79,8 @@ data class CleanStreamConfig(
     val arabic: Boolean = false,
     /** Editors: check the picture with NudeNet while watching and send possible scenes as hints (off by default). */
     val aiHintsEnabled: Boolean = false,
+    /** AI scenes found ahead of playback: nudity blurred, kissing/sex skipped or asked (CleanStreamSceneRules). */
+    val aiScenesEnabled: Boolean = false,
     /** The welcome sound with the welcome animation after a correct PIN (on by default). */
     val welcomeSound: Boolean = true,
     /** Which welcome sound: "logo" (default), "chime" or "off" (CleanStreamWelcomeSound). */
@@ -239,6 +241,7 @@ object CleanStreamSettings {
     private const val KEY_REVIEW_PREFIX = "review_scenes_"
     private const val KEY_LIBRARY_ROW_PREFIX = "library_row_"
     private const val KEY_AI_HINTS = "ai_hints_enabled"
+    private const val KEY_AI_SCENES = "ai_scenes_enabled"
     private const val KEY_WELCOME_SOUND = "welcome_sound"
     private const val KEY_WELCOME_SOUND_STYLE = "welcome_sound_style"
 
@@ -287,6 +290,7 @@ object CleanStreamSettings {
             cleanRowsFirst = p.getBoolean(KEY_CLEAN_ROWS_FIRST, true),
             arabic = p.getBoolean(KEY_ARABIC, false),
             aiHintsEnabled = p.getBoolean(KEY_AI_HINTS, false),
+            aiScenesEnabled = p.getBoolean(KEY_AI_SCENES, false),
             welcomeSound = p.getBoolean(KEY_WELCOME_SOUND, true),
             // The new "logo reveal" sound unless the viewer chose another (December 2026)
             welcomeSoundStyle = p.getString(KEY_WELCOME_SOUND_STYLE, null)
@@ -307,6 +311,11 @@ object CleanStreamSettings {
     fun setAiHintsEnabled(enabled: Boolean) {
         prefs?.edit()?.putBoolean(KEY_AI_HINTS, enabled)?.apply()
         state.value = state.value.copy(aiHintsEnabled = enabled)
+    }
+
+    fun setAiScenesEnabled(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_AI_SCENES, enabled)?.apply()
+        state.value = state.value.copy(aiScenesEnabled = enabled)
     }
 
     fun setArabic(arabic: Boolean) {
