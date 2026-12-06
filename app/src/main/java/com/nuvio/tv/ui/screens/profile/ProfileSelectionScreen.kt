@@ -276,6 +276,7 @@ fun ProfileSelectionScreen(
                 onComplete = onProfileSelected,
                 onFailure = {
                     welcomeProfile = null
+                    pinOverlayState = null
                     onProfileSelectionFailed()
                     profileActionMessage = context.getString(R.string.account_error_generic_retry)
                 }
@@ -481,8 +482,10 @@ fun ProfileSelectionScreen(
                                     result.onSuccess { verify ->
                                         if (verify.unlocked) {
                                             pinOverlayError = null
-                                            pinOverlayState = null
-                                            // NuvioTv-Clean: a short welcome, then into the app
+                                            // NuvioTv-Clean: a short welcome, then into the app. The PIN
+                                            // screen stays under it until the welcome ends: closing it here
+                                            // showed the profile cards for a moment while the curtains
+                                            // were still drawing shut (December 2026)
                                             welcomeProfile = activePinOverlay.profile
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
@@ -575,7 +578,10 @@ fun ProfileSelectionScreen(
                 profile = profile,
                 avatarImageUrl = profile.avatarId?.let { avatarImageUrlsById[it] },
                 onEnter = { selectProfile(profile.id) },
-                onFinished = { welcomeProfile = null },
+                onFinished = {
+                    welcomeProfile = null
+                    pinOverlayState = null
+                },
             )
         }
 
@@ -2276,6 +2282,9 @@ internal fun ProfilePinOverlay(
     val focusRequester = remember(state) { FocusRequester() }
     val isSingleEntryMode = state !is ProfilePinOverlayState.Set
     var pin by remember(state) { mutableStateOf("") }
+    // NuvioTv-Clean: the PIN just sent; its boxes stay filled while it is checked (they had
+    // emptied and the dial come back for a moment before the welcome or the error)
+    var sentLength by remember(state) { mutableStateOf(0) }
     // NuvioTv-Clean: Google TV style entry (the owner's design). A round wheel under the
     // boxes shows one row of numbers: 1 2 3, 4 5 6 or 7 8 9, with 0 under the last row.
     // Up/Down change the row; Left enters the row's left number, OK the middle one,
@@ -2303,6 +2312,8 @@ internal fun ProfilePinOverlay(
         ),
         label = "pinCursorAlpha"
     )
+    // What the boxes show: the PIN being typed, or the one just sent while nothing new is typed
+    val shownPin = if (pin.isEmpty() && sentLength > 0) "0".repeat(sentLength) else pin
     val resolvedErrorMessage = if (isSingleEntryMode) errorMessage else internalErrorMessage ?: errorMessage
     val isErrorState = !resolvedErrorMessage.isNullOrEmpty()
     val mismatchMessage = stringResource(R.string.profile_pin_overlay_mismatch)
@@ -2376,6 +2387,7 @@ internal fun ProfilePinOverlay(
 
     fun enterDigit(digit: Char) {
         if (isWorking || pin.length >= ProfilePinLength) return
+        sentLength = 0
         pin += digit
         if (!errorMessage.isNullOrEmpty()) onClearError()
         if (!isSingleEntryMode) internalErrorMessage = null
@@ -2384,6 +2396,7 @@ internal fun ProfilePinOverlay(
     LaunchedEffect(errorMessage) {
         if (!errorMessage.isNullOrEmpty()) {
             pin = ""
+            sentLength = 0
             playErrorAnimation()
         }
     }
@@ -2394,6 +2407,7 @@ internal fun ProfilePinOverlay(
         // same input after isWorking flips back to false at the end of the RPC.
         if (isSingleEntryMode) {
             val submitted = pin
+            sentLength = submitted.length
             pin = ""
             onSubmit(submitted)
         } else {
@@ -2404,6 +2418,7 @@ internal fun ProfilePinOverlay(
                 entryStage = ProfilePinEntryStage.Confirm
             } else if (draftPin == pin) {
                 val submitted = pin
+                sentLength = submitted.length
                 pin = ""
                 onSubmit(submitted)
             } else {
@@ -2549,7 +2564,7 @@ internal fun ProfilePinOverlay(
             Spacer(modifier = Modifier.height(boxesGap))
 
             ProfilePinBoxes(
-                value = pin,
+                value = shownPin,
                 isWorking = isWorking,
                 isErrorState = isErrorState,
                 isInputFocused = isInputFocused,
@@ -2564,14 +2579,14 @@ internal fun ProfilePinOverlay(
             // NuvioTv-Clean: the number wheel. Once all four are entered it is only made invisible,
             // so it keeps its space and nothing on the screen jumps
             Spacer(modifier = Modifier.height(supportGap))
-            Box(modifier = Modifier.graphicsLayer { alpha = if (pin.length < ProfilePinLength) 1f else 0f }) {
+            Box(modifier = Modifier.graphicsLayer { alpha = if (shownPin.length < ProfilePinLength) 1f else 0f }) {
                 ProfilePinWheel(
                     row = PinWheelRows[pickRow], rowIndex = pickRow, rowCount = PinWheelRows.size,
                     zeroBelow = pickRow == PinWheelRows.lastIndex, compactMode = shouldUseCompactLayout,
                     onDigit = { enterDigit(it) },
                     // Taps on the hidden dial (all four entered) do nothing; enterDigit checks too
-                    onRowUp = { if (!isWorking && pin.length < ProfilePinLength && pickRow > 0) pickRow -= 1 },
-                    onRowDown = { if (!isWorking && pin.length < ProfilePinLength && pickRow < PinWheelRows.lastIndex) pickRow += 1 },
+                    onRowUp = { if (!isWorking && shownPin.length < ProfilePinLength && pickRow > 0) pickRow -= 1 },
+                    onRowDown = { if (!isWorking && shownPin.length < ProfilePinLength && pickRow < PinWheelRows.lastIndex) pickRow += 1 },
                 )
             }
 

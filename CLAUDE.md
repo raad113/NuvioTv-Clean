@@ -177,7 +177,10 @@ TMDB "Family" row mixed with new PG/PG-13 "Action (PG-13)" and "Drama (PG-13)" r
 OK the middle one, ► the right one; ▼ on the 7 8 9 row enters 0. The wheel stays on its row after a number is entered; only ▲/▼ move it. Nothing shows which one was entered.
 After a correct PIN, or straight away when a profile without a PIN is chosen, a short welcome plays (`ProfileWelcomeOverlay`, "curtain call" in teal, the owner's pick B1: teal velvet curtains close and sweep open on the picture and "Welcome, name" in mint between blinking marquee bulbs. As the curtains open, the picture and the name fly in from the sides, spinning and blurred, and snap into place at 1.7 s (the motion of the white "logo reveal" tried in build 156; the owner kept the curtains and the dark teal stage), then "Nuvio Clean" and "Made with ♥ by Raad" (Arabic "صُنع بـ ♥ بواسطة رعد") fade in under the name and a light flare sweeps; the sign stays about 3.5 s so it can be read, then it zooms in, the pelmet lifts and Home opens at 6.1 s (about 7 s in all; made longer at the owner's request). Sound (Shimmer timed to it, `tools/make_logo_welcome_sound.py`): Settings > Nuvio Clean > "Welcome sound" (pressing the row changes it and plays it): Shimmer (default), Chime or Off, `CleanStreamWelcomeSound`. Saudi-style and real-oud sounds were tried and dropped; Mohammed Abdu and stock-video sounds were declined for copyright). Back deletes one (with none entered it closes). The boxes are plain white lines that change at once (no theme-coloured ring, no
 cross-fade), the blinking cursor is read only when drawing, and the dial keeps its space when
-hidden after the 4th number: the dial and boxes had flickered on each press (December 2026). No on-screen keyboard on a
+hidden after the 4th number: the dial and boxes had flickered on each press (December 2026). After
+the 4th number the boxes stay filled while the PIN is checked, and the PIN screen stays under the
+welcome until it ends (closing it at once showed the profile cards for a moment as the curtains
+closed). No on-screen keyboard on a
 TV: the overlay takes the remote's keys itself and the hidden text field is
 focused only after a tap (touch screens). Number keys still work.
 
