@@ -123,11 +123,13 @@ object CleanStreamNudeNet {
 
     /** A new film starts: failed frames from the last one don't count against it. */
     /**
-     * One thread, the caller's (a low-priority thread of its own): by default ONNX Runtime
-     * used every core at once, which the owner felt as a lagging film (build 218, 4K Dolby Vision).
+     * Two threads, started from the checks' low-priority thread (threads inherit its priority):
+     * by default ONNX Runtime used every core at once, which the owner felt as a lagging film
+     * (build 218, 4K Dolby Vision); with one thread a check took about 4 s (build 220), too slow
+     * for short scenes.
      */
     private fun quietOptions() = OrtSession.SessionOptions().apply {
-        setIntraOpNumThreads(1)
+        setIntraOpNumThreads(2)
         setInterOpNumThreads(1)
     }
 
