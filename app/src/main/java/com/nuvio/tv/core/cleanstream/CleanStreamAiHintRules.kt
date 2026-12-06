@@ -21,8 +21,11 @@ object CleanStreamAiHintRules {
     private const val MIN_SCORE = 0.5f
     /** Exposed parts count from 0.40 (the owner's choice, December 2026: Troy's scene reached only 0.44). */
     private const val NUDITY_SCORE = 0.4f
-    /** One frame this sure is enough on its own (a short scene may give only one). */
-    private const val STRONG_NUDITY_SCORE = 0.6f
+    /**
+     * One frame this sure is enough on its own (a short scene may give only one). The owner
+     * lowered it from 0.60 to 0.50 (December 2026): Troy's 6:19 scene gave one frame at 0.57.
+     */
+    private const val STRONG_NUDITY_SCORE = 0.5f
     // Kissing: two big, sure faces that touch or overlap at the same height. Build 214 showed
     // many wrong "possible kissing" cards: two people side by side in a conversation passed the
     // old rule (faces 6 % of the width, up to 2 % apart), so it was tightened (December 2026).
@@ -52,7 +55,7 @@ object CleanStreamAiHintRules {
         return AiFrameKind.NONE
     }
 
-    /** True when one frame alone is enough: an exposed part at 0.60 or more. */
+    /** True when one frame alone is enough: an exposed part at 0.50 or more. */
     fun strong(frame: AiFrame): Boolean = frame.boxes.any { it.label in EXPOSED && it.score >= STRONG_NUDITY_SCORE }
 
     private fun close(a: AiBox, b: AiBox): Boolean {

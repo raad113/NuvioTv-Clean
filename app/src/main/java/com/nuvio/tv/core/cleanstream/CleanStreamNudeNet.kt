@@ -259,17 +259,25 @@ object CleanStreamNudeNet {
     @Volatile private var bigOnDisk = false
 
     /** For the sync report: "ready", "downloading 40%", "download failed: ...", ... */
-    @Volatile var bigState: String = "not downloaded yet"
+    /**
+     * The big model's second look is switched off (the owner's choice, December 2026): on a
+     * Google TV Streamer one look took 16-24 s, kept the processor busy and found nothing in
+     * Troy. The code stays; set this to true to bring it back.
+     */
+    const val BIG_MODEL_ENABLED = false
+
+    @Volatile var bigState: String = if (BIG_MODEL_ENABLED) "not downloaded yet" else "off"
         private set
 
     private fun bigFile(context: Context) = java.io.File(context.applicationContext.filesDir, "nudenet/640m.onnx")
 
     /** True when the big model's file is on the TV and it hasn't failed. */
     fun bigAvailable(context: Context): Boolean =
-        !bigFailed && (bigSession != null || bigFile(context).length() >= BIG_MIN_BYTES)
+        BIG_MODEL_ENABLED && !bigFailed && (bigSession != null || bigFile(context).length() >= BIG_MIN_BYTES)
 
     /** Starts the one-time download in the background when needed; safe to call often. */
     fun ensureBigModel(context: Context) {
+        if (!BIG_MODEL_ENABLED) return
         if (bigOnDisk || bigFailed || bigSession != null || bigDownloading) return
         val file = bigFile(context)
         if (file.length() >= BIG_MIN_BYTES) { bigOnDisk = true; if (bigState.startsWith("not")) bigState = "on the TV"; return }

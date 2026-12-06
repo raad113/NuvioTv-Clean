@@ -231,13 +231,13 @@ version, a flag is saved around each model load/run; found still set at the next
 app closed during it and Android 11+ recorded a crash or freeze since (not a swipe-away or
 low-memory closing), so the AI setting is turned off and an error report is sent. Rules
 in `CleanStreamAiHintRules` (pure Kotlin, tested): nudity = exposed parts >= 0.4 on
-2 of 3 frames, or one frame >= 0.6 (the owner lowered it from 0.5 in December 2026; Troy reached 0.44); sex = nudity with 2 faces; kissing = 2 big, sure faces (each at least 10 % of the width, score 0.6) touching or overlapping at the same height on 3 checks in a row (build 214 showed many wrong kissing cards from two people side by side; the card's "AI card:" report line now says what was seen). Frames almost black (brightest parts under 30) are not brightened, others at most 4 times (brightened noise looked like skin).
+2 of 3 frames, or one frame >= 0.5 (the owner's choices, December 2026: 0.5 -> 0.4 after Troy reached 0.44; single frame 0.6 -> 0.5 after Troy's 6:19 scene gave one frame at 0.57); sex = nudity with 2 faces; kissing = 2 big, sure faces (each at least 10 % of the width, score 0.6) touching or overlapping at the same height on 3 checks in a row (build 214 showed many wrong kissing cards from two people side by side; the card's "AI card:" report line now says what was seen). Frames almost black (brightest parts under 30) are not brightened, others at most 4 times (brightened noise looked like skin).
 Wide films are checked in square parts (frame copied 320 px high; left, right and middle for
 2.39:1, boxes merged; padding the whole frame made people too small), and after a frame with any
 exposed part the next check comes in 1 s instead of 3 s. The report's "AI hints:" lines also say
 what was seen (frames with faces, dark copies, best exposed score) (December 2026, after Troy's
 6:45 scene went unnoticed). A second look by the big model (NudeNet 640m, about 100 MB, the owner's
-choice): downloaded once (first from this repository's pre-release `ai-model-nudenet-640m`, made by the "Mirror AI model" workflow; NudeNet's own link gave the TV only 45 KB in build 211) into the app's files when the AI setting is
+choice; **switched off since build 218**, `BIG_MODEL_ENABLED = false` in `CleanStreamNudeNet`, the owner's choice: 16-24 s a look on a Google TV Streamer and it found nothing in Troy; no download while off): downloaded once (first from this repository's pre-release `ai-model-nudenet-640m`, made by the "Mirror AI model" workflow; NudeNet's own link gave the TV only 45 KB in build 211) into the app's files when the AI setting is
 on (not in the APK; `ensureBigModel`), loaded from the file, and run only when the small model sees
 any exposed part: the frame is copied again 640 px high and the square around that part is checked;
 it runs on the side (one look at a time; 16-20 s a look on a Google TV Streamer, so the 3 s / 1 s checks go on) and its exposed parts are only added to that frame, which can then bring the card (build 216 waited for it and let its "nothing" replace the small model's finding: Troy's scene was missed). Report: "big model ..." with looks, ms

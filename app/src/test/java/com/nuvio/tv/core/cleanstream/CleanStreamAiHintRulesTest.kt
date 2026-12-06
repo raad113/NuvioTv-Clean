@@ -56,7 +56,7 @@ class CleanStreamAiHintRulesTest {
         assertEquals("nudity", two[0].kind)
         assertEquals(0L, two[0].startMs)
         assertEquals(9_000L, two[0].endMs) // last qualifying frame + 3 s
-        val weak = box("FEMALE_BREAST_EXPOSED", score = 0.5f)
+        val weak = box("FEMALE_BREAST_EXPOSED", score = 0.45f)
         assertTrue(CleanStreamAiHintRules.hints(listOf(frame(0, weak), frame(3), frame(6))).isEmpty())
     }
 
@@ -67,6 +67,11 @@ class CleanStreamAiHintRulesTest {
         assertEquals(AiFrameKind.NUDITY, CleanStreamAiHintRules.classify(frame(0, troy)))
         assertEquals(1, CleanStreamAiHintRules.hints(listOf(frame(0, troy), frame(1, troy))).size)
         assertTrue(CleanStreamAiHintRules.hints(listOf(frame(0, troy), frame(3), frame(6))).isEmpty())
+    }
+
+    @Test fun troysSingleFrameCounts() {
+        val troy = box("FEMALE_GENITALIA_EXPOSED", score = 0.57f)
+        assertEquals(1, CleanStreamAiHintRules.hints(listOf(frame(0), frame(3, troy), frame(6))).size)
     }
 
     @Test fun oneStrongFrameIsEnough() {
