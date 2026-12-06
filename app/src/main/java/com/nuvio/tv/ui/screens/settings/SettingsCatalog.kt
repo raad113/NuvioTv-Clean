@@ -9,6 +9,7 @@ internal enum class SettingsRailGroup {
 }
 
 internal enum class SettingsCategory(val group: SettingsRailGroup) {
+    SEARCH(SettingsRailGroup.YOU), // NuvioTv-Clean: settings search, first in the menu
     ACCOUNT(SettingsRailGroup.YOU),
     PROFILES(SettingsRailGroup.YOU),
     WATCH_PARTY(SettingsRailGroup.YOU),

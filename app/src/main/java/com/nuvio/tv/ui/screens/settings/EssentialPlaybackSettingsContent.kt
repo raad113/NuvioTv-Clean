@@ -42,6 +42,7 @@ fun EssentialPlaybackSettingsContent(
     val settings = playerSettings
 
     val listState = rememberLazyListState()
+    SettingsSearchAutoScroll(listState) // NuvioTv-Clean: settings search
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(

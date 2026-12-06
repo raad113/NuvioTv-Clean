@@ -757,6 +757,7 @@ internal fun SettingsToggleRow(
             if (enabled) onToggle()
         },
         modifier = modifier
+            .then(settingsSearchFocus(title)) // NuvioTv-Clean: settings search
             .fillMaxWidth()
             .heightIn(min = 62.dp)
             .focusProperties { canFocus = enabled }
@@ -839,7 +840,9 @@ internal fun SettingsActionRow(
     leadingIcon: ImageVector? = null,
     @RawRes leadingRawIconRes: Int? = null,
     leadingArtworkSize: Dp = NuvioTheme.spacing.xl,
-    valueColor: Color = NuvioTheme.colors.TextSecondary
+    valueColor: Color = NuvioTheme.colors.TextSecondary,
+    // NuvioTv-Clean: false for the settings search's own result rows
+    searchable: Boolean = true
 ) {
     val contentAlpha = if (enabled) 1f else 0.4f
     var isFocused by remember { mutableStateOf(false) }
@@ -847,6 +850,7 @@ internal fun SettingsActionRow(
     Card(
         onClick = { if (enabled) onClick() },
         modifier = modifier
+            .then(if (searchable) settingsSearchFocus(title) else Modifier) // NuvioTv-Clean: settings search
             .padding(top = NuvioTheme.spacing.xxs, bottom = NuvioTheme.spacing.xxs)
             .fillMaxWidth()
             .focusProperties { canFocus = enabled }

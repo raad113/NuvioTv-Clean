@@ -494,6 +494,7 @@ internal fun TrackingSettingsOverview(
     onMdbListLibraryListsClick: () -> Unit = {}
 ) {
     val listState = rememberLazyListState()
+    SettingsSearchAutoScroll(listState) // NuvioTv-Clean: settings search
     val traktPresentation = traktConnectionPresentation(traktState)
     val simklPresentation = simklConnectionPresentation(simklState)
     val mdbListPresentation = mdbListConnectionPresentation(mdbListState)

@@ -410,6 +410,19 @@ its groups sit where people look for them (`reshapedGroups`, `ReshapedGroupIds` 
 `NuvioReshapedSettingsContent.kt`): subtitles, scrub pictures, formats and streams in Playback; Home
 and Live TV in Layout; sync in Tracking; diagnostics in Advanced.
 
+**Settings search (the owner's request, December 2026).** "Search" is the first item of the Settings
+menu (Settings still opens on the first real page). Typing lists matching settings at once, each with
+its page and section ("Playback › Subtitles"); the start of the title ranks first, then the start of
+any word, then text inside a word; accents, Arabic letter forms and "ال" are ignored
+(`SettingsSearchMatch.kt`, tested). Choosing one opens the page, opens its collapsible section or
+Reshaped group (`SettingsSearchOpenSection`), scrolls lazy pages down until the row appears
+(`SettingsSearchAutoScroll`) and moves focus to it (`settingsSearchFocus`, hooked into
+`SettingsToggleRow`, `SettingsActionRow`, sliders and colour rows by title). Rows on the Debrid, TMDB,
+MDBList and Anime-Skip pages move to that page's row on Integrations. The list of rows is
+`SettingsSearchIndex.kt`, made by `tools/make_settings_search_index.py` from the settings source:
+**run it again after adding or renaming a setting** (rows whose title is worked out at run time, like
+server names, are left out).
+
 **Cast and crew pages.** Moving along the filmography, the film takes over the top of the page
 (background picture, logo or name, year, age rating, rating, genres, running time, the person's
 part, story; `CastDetailFilmHero.kt`, the owner's pick). The person shows first when the page opens;

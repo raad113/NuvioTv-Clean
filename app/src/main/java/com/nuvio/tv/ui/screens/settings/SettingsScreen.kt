@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
@@ -155,6 +156,7 @@ private sealed interface ExperienceModeLoadState {
 
 @Composable
 private fun settingsSectionSpec(category: SettingsCategory): SettingsSectionSpec = when (category) {
+    SettingsCategory.SEARCH -> SettingsSectionSpec(category, com.nuvio.tv.core.cleanstream.CleanText.t("Search", "بحث"), Icons.Default.Search, destination = SettingsSectionDestination.Inline) // NuvioTv-Clean
     SettingsCategory.ACCOUNT -> SettingsSectionSpec(category, stringResource(R.string.settings_account), Icons.Default.Person, destination = SettingsSectionDestination.Inline)
     SettingsCategory.PROFILES -> SettingsSectionSpec(category, stringResource(R.string.settings_profiles), Icons.Default.People, destination = SettingsSectionDestination.Inline)
     SettingsCategory.WATCH_PARTY -> SettingsSectionSpec(category, stringResource(R.string.party_title), Icons.Rounded.Groups, destination = SettingsSectionDestination.Inline)
@@ -221,7 +223,8 @@ fun SettingsScreen(
     val isHorizonStyle = NuvioTheme.settingsUiStyle == SettingsUiStyle.HORIZON
     var selectedCategory by rememberSaveable {
         mutableStateOf(
-            visibleSections.firstOrNull()?.category ?: SettingsCategory.APPEARANCE
+            // NuvioTv-Clean: Settings opens on the first real page, not on Search
+            visibleSections.firstOrNull { it.category != SettingsCategory.SEARCH }?.category ?: SettingsCategory.APPEARANCE
         )
     }
     val railFocusRequesters = remember(visibleSections) {
@@ -229,6 +232,7 @@ fun SettingsScreen(
     }
     val contentFocusRequesters = remember {
         mapOf(
+            SettingsCategory.SEARCH to FocusRequester(), // NuvioTv-Clean
             SettingsCategory.APPEARANCE to FocusRequester(),
             SettingsCategory.EXPERIENCE to FocusRequester(),
             SettingsCategory.PROFILES to FocusRequester(),
@@ -373,7 +377,7 @@ fun SettingsScreen(
 
     LaunchedEffect(visibleSections) {
         if (visibleSections.none { it.category == selectedCategory }) {
-            selectedCategory = visibleSections.firstOrNull()?.category ?: SettingsCategory.APPEARANCE
+            selectedCategory = visibleSections.firstOrNull { it.category != SettingsCategory.SEARCH }?.category ?: SettingsCategory.APPEARANCE
         }
     }
 
@@ -448,6 +452,22 @@ fun SettingsScreen(
                     pendingContentFocusCategory = section.category
                     pendingContentFocusRequestId += 1L
                 }
+            }
+
+            // NuvioTv-Clean: a settings search result: open its page and move to its row
+            val openSearchHit: (SettingsSearchHit) -> Unit = { hit ->
+                if (hit.category == SettingsCategory.INTEGRATION) {
+                    integrationSection = IntegrationSettingsSection.Hub
+                    integrationHubReturnSection = IntegrationSettingsSection.Hub
+                }
+                SettingsSearchJump.start(
+                    target = hit.via ?: hit.title,
+                    section = if (hit.via != null) null else hit.section
+                )
+                allowDetailAutofocus = true
+                selectedCategory = hit.category
+                pendingContentFocusCategory = hit.category
+                pendingContentFocusRequestId += 1L
             }
 
             var focusedTabCategory by remember { mutableStateOf<SettingsCategory?>(null) }
@@ -803,6 +823,8 @@ fun SettingsScreen(
                 ) {
                     SettingsDetailPane(
                         selectedCategory = selectedCategory,
+                        visibleCategories = visibleCategories,
+                        onOpenSearchHit = openSearchHit,
                         isEssentialMode = isEssentialMode,
                         allowDetailAutofocus = allowDetailAutofocus,
                         contentFocusRequesters = contentFocusRequesters,
@@ -838,6 +860,8 @@ fun SettingsScreen(
 @Composable
 private fun SettingsDetailPane(
     selectedCategory: SettingsCategory,
+    visibleCategories: List<SettingsCategory>,
+    onOpenSearchHit: (SettingsSearchHit) -> Unit,
     isEssentialMode: Boolean,
     allowDetailAutofocus: Boolean,
     contentFocusRequesters: Map<SettingsCategory, FocusRequester>,
@@ -859,6 +883,14 @@ private fun SettingsDetailPane(
     onNavigateToWatchParty: () -> Unit
 ) {
     when (selectedCategory) {
+        // NuvioTv-Clean: settings search
+        SettingsCategory.SEARCH -> SettingsSearchContent(
+            visibleCategories = visibleCategories,
+            isEssentialMode = isEssentialMode,
+            categoryTitle = { settingsSectionSpec(it).title },
+            onOpen = onOpenSearchHit,
+            initialFocusRequester = if (allowDetailAutofocus) contentFocusRequesters[SettingsCategory.SEARCH] else null
+        )
         SettingsCategory.EXPERIENCE -> EssentialAdvancedSettingsContent(
             experienceModeViewModel = experienceModeViewModel,
             initialFocusRequester = if (allowDetailAutofocus) {
@@ -1121,6 +1153,7 @@ private fun IntegrationSettingsContent(
                         .weight(1f)
                 ) {
                     val integrationHubState = rememberLazyListState()
+                    SettingsSearchAutoScroll(integrationHubState) // NuvioTv-Clean: settings search
                     Box(modifier = Modifier.fillMaxSize()) {
                         LazyColumn(
                             state = integrationHubState,

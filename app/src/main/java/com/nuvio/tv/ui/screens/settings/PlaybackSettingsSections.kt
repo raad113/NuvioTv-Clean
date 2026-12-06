@@ -39,6 +39,7 @@ internal fun PlaybackSettingsSections(
     val sections = visiblePlaybackSections(playerSettings)
     var expandedSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val listState = rememberLazyListState()
+    SettingsSearchAutoScroll(listState) // NuvioTv-Clean: settings search
     // NuvioTv-Clean: subtitles, scrub pictures, formats and streams (were under "Nuvio Reshaped")
     val reshaped = rememberReshapedGroups()
 

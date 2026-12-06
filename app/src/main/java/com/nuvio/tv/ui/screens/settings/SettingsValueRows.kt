@@ -167,6 +167,7 @@ private fun SliderSettingsItemLayout(
     Card(
         onClick = { },
         modifier = modifier
+            .then(settingsSearchFocus(title)) // NuvioTv-Clean: settings search
             .fillMaxWidth()
             .onFocusChanged { state ->
                 val nowFocused = state.isFocused
@@ -351,6 +352,7 @@ internal fun ColorSettingsItem(
     Card(
         onClick = { if (enabled) onClick() },
         modifier = Modifier
+            .then(settingsSearchFocus(title)) // NuvioTv-Clean: settings search
             .fillMaxWidth()
             .onFocusChanged { state ->
                 val nowFocused = state.isFocused

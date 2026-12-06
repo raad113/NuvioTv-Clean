@@ -55,6 +55,8 @@ internal fun SettingsCollapsibleSection(
     onFocused: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
+    // NuvioTv-Clean: the settings search opens the section its row is in
+    SettingsSearchOpenSection(title, expanded, onToggle)
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)

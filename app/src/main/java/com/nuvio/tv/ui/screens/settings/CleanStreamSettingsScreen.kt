@@ -89,6 +89,7 @@ fun CleanStreamSettingsContent(
 
         SettingsGroupCard(modifier = Modifier.fillMaxWidth().weight(1f)) {
             val listState = rememberLazyListState()
+            SettingsSearchAutoScroll(listState) // NuvioTv-Clean: settings search
             Box(modifier = Modifier.fillMaxSize()) {
                 LazyColumn(
                     state = listState,

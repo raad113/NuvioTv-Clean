@@ -49,7 +49,10 @@ internal fun NuvioReshapedSettingsContent(
     initialFocusRequester: FocusRequester?,
 ) {
     val host = rememberReshapedGroups()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    SettingsSearchAutoScroll(listState) // NuvioTv-Clean: settings search
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
     ) {
@@ -108,8 +111,11 @@ internal fun LazyListScope.reshapedGroups(
     ) {
         val open = id in host.openGroups
         item(key = "reshaped_group_$id") {
+            val groupTitle = stringResource(title)
+            // NuvioTv-Clean: the settings search opens the group its row is in
+            SettingsSearchOpenSection(groupTitle, open) { host.toggle(id) }
             SettingsActionRow(
-                title = stringResource(title),
+                title = groupTitle,
                 subtitle = stringResource(description),
                 value = stringResource(if (open) R.string.layout_open else R.string.layout_closed),
                 onClick = { host.toggle(id) },

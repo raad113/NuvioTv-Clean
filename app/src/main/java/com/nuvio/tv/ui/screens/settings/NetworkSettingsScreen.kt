@@ -404,6 +404,7 @@ fun AdvancedSettingsContent(
     }
 
     val networkListState = rememberLazyListState()
+    SettingsSearchAutoScroll(networkListState) // NuvioTv-Clean: settings search
     // NuvioTv-Clean: Reshaped's diagnostics (were under "Nuvio Reshaped")
     val reshaped = rememberReshapedGroups()
     var showExperienceModeConfirmation by remember { mutableStateOf(false) }

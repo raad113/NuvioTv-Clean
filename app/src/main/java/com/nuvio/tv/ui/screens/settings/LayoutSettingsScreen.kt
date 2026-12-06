@@ -91,6 +91,7 @@ fun LayoutSettingsContent(
         ) {
             SettingsGroupCard(modifier = Modifier.fillMaxSize()) {
                 val listState = rememberLazyListState()
+                SettingsSearchAutoScroll(listState) // NuvioTv-Clean: settings search
                 // NuvioTv-Clean: Home options and Live TV (were under "Nuvio Reshaped")
                 val reshaped = rememberReshapedGroups()
                 Box(modifier = Modifier.fillMaxSize()) {
