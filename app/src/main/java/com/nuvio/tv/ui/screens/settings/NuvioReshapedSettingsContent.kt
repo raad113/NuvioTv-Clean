@@ -41,16 +41,14 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 /**
  * The Nuvio Reshaped settings category: everything the fork adds on top of NuvioTV, in one place,
  * split into groups that open in place like Nuvio's Playback page. A closed group composes nothing.
+ * NuvioTv-Clean: shown only in Essential mode now; otherwise each group sits in the section people
+ * look for it in (the owner's choice, December 2026), see [reshapedGroups].
  */
 @Composable
 internal fun NuvioReshapedSettingsContent(
     initialFocusRequester: FocusRequester?,
-    viewModel: PlaybackSettingsViewModel = hiltViewModel(),
 ) {
-    val playerSettings by viewModel.playerSettings.collectAsStateWithLifecycle(initialValue = PlayerSettings())
-    val builtInPlayer = playerSettings.playerPreference != PlayerPreference.EXTERNAL
-    var openGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
-
+    val host = rememberReshapedGroups()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md),
@@ -61,67 +59,108 @@ internal fun NuvioReshapedSettingsContent(
                 subtitle = stringResource(R.string.settings_nuvio_reshaped_description),
             )
         }
+        reshapedGroups(host, ReshapedGroupIds.ALL, firstFocus = initialFocusRequester)
+    }
+}
 
-        fun group(
-            id: String,
-            @StringRes title: Int,
-            @StringRes description: Int,
-            icon: ImageVector,
-            focusRequester: FocusRequester? = null,
-            rows: LazyListScope.() -> Unit,
-        ) {
-            val open = id in openGroups
-            item(key = "reshaped_group_$id") {
-                SettingsActionRow(
-                    title = stringResource(title),
-                    subtitle = stringResource(description),
-                    value = stringResource(if (open) R.string.layout_open else R.string.layout_closed),
-                    onClick = { openGroups = if (open) openGroups - id else openGroups + id },
-                    leadingIcon = icon,
-                    trailingIcon = if (open) Icons.Default.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    modifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
-                )
+/** NuvioTv-Clean: which Reshaped groups go in which settings section. */
+internal object ReshapedGroupIds {
+    val PLAYBACK = listOf("subtitles", "seek_previews", "formats", "streams")
+    val LAYOUT = listOf("home", "live_tv")
+    val TRACKING = listOf("sync")
+    val ADVANCED = listOf("diagnostics")
+    val ALL = PLAYBACK + LAYOUT + TRACKING + ADVANCED
+}
+
+/** NuvioTv-Clean: what a section needs to show Reshaped groups: player settings and open groups. */
+internal class ReshapedGroupsHost(
+    val playerSettings: PlayerSettings,
+    val openGroups: List<String>,
+    val toggle: (String) -> Unit,
+) {
+    val builtInPlayer: Boolean get() = playerSettings.playerPreference != PlayerPreference.EXTERNAL
+}
+
+@Composable
+internal fun rememberReshapedGroups(viewModel: PlaybackSettingsViewModel = hiltViewModel()): ReshapedGroupsHost {
+    val playerSettings by viewModel.playerSettings.collectAsStateWithLifecycle(initialValue = PlayerSettings())
+    var openGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    return ReshapedGroupsHost(playerSettings, openGroups) { id ->
+        openGroups = if (id in openGroups) openGroups - id else openGroups + id
+    }
+}
+
+/** The Reshaped groups [ids], each a row that opens in place, added to a section's list. */
+internal fun LazyListScope.reshapedGroups(
+    host: ReshapedGroupsHost,
+    ids: List<String>,
+    firstFocus: FocusRequester? = null,
+) {
+    val playerSettings = host.playerSettings
+    val builtInPlayer = host.builtInPlayer
+    fun group(
+        id: String,
+        @StringRes title: Int,
+        @StringRes description: Int,
+        icon: ImageVector,
+        focusRequester: FocusRequester? = null,
+        rows: LazyListScope.() -> Unit,
+    ) {
+        val open = id in host.openGroups
+        item(key = "reshaped_group_$id") {
+            SettingsActionRow(
+                title = stringResource(title),
+                subtitle = stringResource(description),
+                value = stringResource(if (open) R.string.layout_open else R.string.layout_closed),
+                onClick = { host.toggle(id) },
+                leadingIcon = icon,
+                trailingIcon = if (open) Icons.Default.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                modifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
+            )
+        }
+        if (open) IndentedRows(this).rows()
+    }
+    ids.forEachIndexed { index, id ->
+        val focus = if (index == 0) firstFocus else null
+        when (id) {
+            "subtitles" -> group("subtitles", R.string.reshaped_group_subtitles, R.string.reshaped_group_subtitles_description,
+                Icons.Default.Subtitles, focusRequester = focus) {
+                autoSyncSettingsItems(enabled = builtInPlayer)
+                subtitleFontSettingsItems()
+                autoSyncBubbleSettingsItems(enabled = builtInPlayer) // Nuvio RS hook: AutoSync bubble
             }
-            if (open) IndentedRows(this).rows()
-        }
-
-        group("subtitles", R.string.reshaped_group_subtitles, R.string.reshaped_group_subtitles_description,
-            Icons.Default.Subtitles, focusRequester = initialFocusRequester) {
-            autoSyncSettingsItems(enabled = builtInPlayer)
-            subtitleFontSettingsItems()
-            autoSyncBubbleSettingsItems(enabled = builtInPlayer) // Nuvio RS hook: AutoSync bubble
-        }
-        group("seek_previews", R.string.reshaped_group_seek_previews, R.string.reshaped_group_seek_previews_description,
-            Icons.Default.Slideshow) {
-            seekPreviewSettingsItems()
-            seekrKeySettingsItems()
-        }
-        group("formats", R.string.reshaped_formats_header, R.string.reshaped_group_formats_description,
-            Icons.Default.SurroundSound) {
-            reshapedFormatsSettingsItems(playerSettings) // Nuvio RS: Arc sound and picture formats
-        }
-        group("streams", R.string.reshaped_group_streams, R.string.reshaped_group_streams_description,
-            Icons.Default.Speed) {
-            connectionSpeedSettingsItems()
-            autoSourceRecoverySettingsItems(playerSettings)
-        }
-        group("home", R.string.reshaped_group_home, R.string.reshaped_group_home_description,
-            Icons.Default.Home) {
-            netflixUiSettingsItems()
-            pillNavSettingsItems()
-        }
-        group("live_tv", R.string.settings_live_tv_title, R.string.reshaped_group_live_tv_description,
-            Icons.Default.LiveTv) {
-            liveTvSettingsItems()
-        }
-        group("sync", R.string.reshaped_sync_sign_in_title, R.string.reshaped_group_sync_description,
-            Icons.Default.CloudSync) {
-            reshapedSyncSettingsItems()
-        }
-        group("diagnostics", R.string.reshaped_group_diagnostics, R.string.reshaped_group_diagnostics_description,
-            Icons.Default.BugReport) {
-            autoSyncDiagnosticsSettingsItems(enabled = builtInPlayer)
-            audioSyncDiagnosticsSettingsItems(enabled = builtInPlayer)
+            "seek_previews" -> group("seek_previews", R.string.reshaped_group_seek_previews, R.string.reshaped_group_seek_previews_description,
+                Icons.Default.Slideshow, focusRequester = focus) {
+                seekPreviewSettingsItems()
+                seekrKeySettingsItems()
+            }
+            "formats" -> group("formats", R.string.reshaped_formats_header, R.string.reshaped_group_formats_description,
+                Icons.Default.SurroundSound, focusRequester = focus) {
+                reshapedFormatsSettingsItems(playerSettings) // Nuvio RS: Arc sound and picture formats
+            }
+            "streams" -> group("streams", R.string.reshaped_group_streams, R.string.reshaped_group_streams_description,
+                Icons.Default.Speed, focusRequester = focus) {
+                connectionSpeedSettingsItems()
+                autoSourceRecoverySettingsItems(playerSettings)
+            }
+            "home" -> group("home", R.string.reshaped_group_home, R.string.reshaped_group_home_description,
+                Icons.Default.Home, focusRequester = focus) {
+                netflixUiSettingsItems()
+                pillNavSettingsItems()
+            }
+            "live_tv" -> group("live_tv", R.string.settings_live_tv_title, R.string.reshaped_group_live_tv_description,
+                Icons.Default.LiveTv, focusRequester = focus) {
+                liveTvSettingsItems()
+            }
+            "sync" -> group("sync", R.string.reshaped_sync_sign_in_title, R.string.reshaped_group_sync_description,
+                Icons.Default.CloudSync, focusRequester = focus) {
+                reshapedSyncSettingsItems()
+            }
+            "diagnostics" -> group("diagnostics", R.string.reshaped_group_diagnostics, R.string.reshaped_group_diagnostics_description,
+                Icons.Default.BugReport, focusRequester = focus) {
+                autoSyncDiagnosticsSettingsItems(enabled = builtInPlayer)
+                audioSyncDiagnosticsSettingsItems(enabled = builtInPlayer)
+            }
         }
     }
 }

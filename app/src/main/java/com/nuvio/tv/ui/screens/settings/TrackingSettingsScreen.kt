@@ -504,6 +504,8 @@ internal fun TrackingSettingsOverview(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // NuvioTv-Clean: Reshaped's sync sign-in (was under "Nuvio Reshaped")
+        val reshaped = rememberReshapedGroups()
         SettingsDetailHeader(
             title = stringResource(R.string.settings_tracking_title),
             subtitle = stringResource(R.string.settings_tracking_description)
@@ -669,6 +671,7 @@ internal fun TrackingSettingsOverview(
                         }
                     }
                 }
+                reshapedGroups(reshaped, ReshapedGroupIds.TRACKING)
             }
             SettingsVerticalScrollIndicators(state = listState)
         }

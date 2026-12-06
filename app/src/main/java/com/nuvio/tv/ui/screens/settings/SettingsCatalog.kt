@@ -38,6 +38,9 @@ internal fun visibleSettingsCategories(
         SettingsCategory.WATCH_PARTY -> isWatchPartyAvailable
         SettingsCategory.DEBUG -> isDebugBuild && !isEssentialMode
         SettingsCategory.EXPERIENCE -> false
+        // NuvioTv-Clean: its groups now sit in Playback, Layout, Tracking and Advanced; Essential
+        // mode has simpler Playback and Advanced pages without them, so it keeps this section
+        SettingsCategory.NUVIO_RESHAPED -> isEssentialMode
         else -> true
     }
 }

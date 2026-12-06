@@ -91,6 +91,8 @@ fun LayoutSettingsContent(
         ) {
             SettingsGroupCard(modifier = Modifier.fillMaxSize()) {
                 val listState = rememberLazyListState()
+                // NuvioTv-Clean: Home options and Live TV (were under "Nuvio Reshaped")
+                val reshaped = rememberReshapedGroups()
                 Box(modifier = Modifier.fillMaxSize()) {
                     LazyColumn(
                         state = listState,
@@ -125,6 +127,7 @@ fun LayoutSettingsContent(
                                 )
                             }
                         }
+                        if (!essentialMode) reshapedGroups(reshaped, ReshapedGroupIds.LAYOUT)
                     }
                     SettingsVerticalScrollIndicators(state = listState)
                 }

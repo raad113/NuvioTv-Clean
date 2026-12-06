@@ -84,7 +84,7 @@ fun CleanStreamSettingsContent(
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SettingsDetailHeader(
             title = "Nuvio Clean",
-            subtitle = "Skip or mute unwanted scenes using CleanStream community data"
+            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t("Skip or mute unwanted scenes using CleanStream community data", "تخطي المشاهد غير المرغوبة وكتم الألفاظ ببيانات مجتمع كلين ستريم")
         )
 
         SettingsGroupCard(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -98,8 +98,8 @@ fun CleanStreamSettingsContent(
                 ) {
                     item(key = "cleanstream_enabled") {
                         SettingsToggleRow(
-                            title = "Scene skipping",
-                            subtitle = "Skip flagged scenes and mute flagged language while playing",
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Scene skipping", "تخطي المشاهد"),
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t("Skip flagged scenes and mute flagged language while playing", "تخطي المشاهد المحددة وكتم الألفاظ أثناء التشغيل"),
                             checked = config.enabled,
                             onToggle = { withParentPin { CleanStreamSettings.setEnabled(!config.enabled) } },
                             modifier = Modifier
@@ -109,6 +109,9 @@ fun CleanStreamSettingsContent(
                                     else Modifier
                                 )
                         )
+                    }
+                    item(key = "cleanstream_head_skip") {
+                        SettingsSectionLabel(text = com.nuvio.tv.core.cleanstream.CleanText.t("What to skip · this profile", "ما يُتخطى · هذا الملف"))
                     }
                     // NuvioTv-Clean: what this profile skips, one row per kind: Skip (by
                     // itself), Ask (the scene card) or Off; strong language Mute or Off
@@ -168,6 +171,50 @@ fun CleanStreamSettingsContent(
                             modifier = Modifier
                         )
                     }
+                    item(key = "cleanstream_subtitle_mute") {
+                        SettingsToggleRow(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Mute bad language using subtitles", "كتم الألفاظ السيئة باستخدام الترجمة"),
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t("Mutes the sound while subtitle lines with strong English or Arabic swear words are spoken. Uses subtitles from your subtitle add-ons", "يكتم الصوت أثناء الجمل التي فيها شتائم قوية بالإنجليزية أو العربية. يستخدم الترجمات من إضافات الترجمة"),
+                            checked = config.subtitleMuteEnabled,
+                            onToggle = { withParentPin { CleanStreamSettings.setSubtitleMuteEnabled(!config.subtitleMuteEnabled) } },
+                            enabled = config.enabled,
+                            modifier = Modifier
+                        )
+                    }
+                    item(key = "cleanstream_subtitle_words") {
+                        val count = config.customMuteWords.split(',', '،').count { it.isNotBlank() }
+                        SettingsActionRow(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Extra words to mute", "كلمات إضافية للكتم"),
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t("Your own words, separated by commas", "كلماتك الخاصة، تفصل بينها فواصل"),
+                            value = if (count == 0) com.nuvio.tv.core.cleanstream.CleanText.t("None", "لا شيء") else com.nuvio.tv.core.cleanstream.CleanText.t("$count word${if (count == 1) "" else "s"}", "$count كلمة"),
+                            onClick = { showWordsDialog = true },
+                            enabled = config.enabled && config.subtitleMuteEnabled,
+                            modifier = Modifier
+                        )
+                    }
+                    item(key = "cleanstream_margin") {
+                        SettingsActionRow(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Safety margin", "هامش الأمان"),
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t("Also skip this much before and after each scene, in case your copy is timed a little differently", "يُتخطى أيضاً هذا القدر قبل كل مشهد وبعده، في حال اختلف توقيت نسختك قليلاً"),
+                            value = CleanStreamTiming.label(config.marginMs).removePrefix("+"),
+                            onClick = { CleanStreamSettings.setMargin(CleanStreamTiming.nextAfter(CleanStreamTiming.MARGINS_MS, config.marginMs)) },
+                            enabled = config.enabled,
+                            modifier = Modifier
+                        )
+                    }
+                    item(key = "cleanstream_offset") {
+                        SettingsActionRow(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Timing adjustment", "ضبط التوقيت"),
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t("If skips happen too early, choose a + value; if too late, a - value. Set it back to 0 s for other titles", "إذا جاء التخطي مبكراً اختر قيمة +، وإذا تأخر اختر قيمة -. أعدها إلى 0 ث للعناوين الأخرى"),
+                            value = CleanStreamTiming.label(config.offsetMs),
+                            onClick = { CleanStreamSettings.setOffset(CleanStreamTiming.nextAfter(CleanStreamTiming.OFFSETS_MS, config.offsetMs)) },
+                            enabled = config.enabled,
+                            modifier = Modifier
+                        )
+                    }
+                    item(key = "cleanstream_head_look") {
+                        SettingsSectionLabel(text = com.nuvio.tv.core.cleanstream.CleanText.t("Language, sound and Home", "اللغة والصوت والرئيسية"))
+                    }
                     item(key = "cleanstream_language") {
                         SettingsActionRow(
                             title = "App language / لغة التطبيق",
@@ -199,13 +246,13 @@ fun CleanStreamSettingsContent(
                     }
                     item(key = "cleanstream_rows_first") {
                         SettingsActionRow(
-                            title = "Nuvio Clean rows first on Home",
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Nuvio Clean rows first on Home", "صفوف نوفيو كلين أولاً في الرئيسية"),
                             subtitle = if (config.cleanRowsFirst) {
-                                "The Nuvio Clean rows and collections come first on Home, until you arrange the rows yourself in Catalog reorder. New Nuvio Clean rows go next to the others"
+                                com.nuvio.tv.core.cleanstream.CleanText.t("The Nuvio Clean rows and collections come first on Home, until you arrange the rows yourself in Catalog reorder. New Nuvio Clean rows go next to the others", "تأتي صفوف ومجموعات نوفيو كلين أولاً في الرئيسية، حتى ترتّب الصفوف بنفسك. توضع صفوف نوفيو كلين الجديدة بجانب الأخرى")
                             } else {
-                                "Home uses your own row order. Turn on to put the Nuvio Clean rows and collections first"
+                                com.nuvio.tv.core.cleanstream.CleanText.t("Home uses your own row order. Turn on to put the Nuvio Clean rows and collections first", "تستخدم الرئيسية ترتيبك للصفوف. فعّله لوضع صفوف نوفيو كلين أولاً")
                             },
-                            value = if (config.cleanRowsFirst) "On" else "Off",
+                            value = if (config.cleanRowsFirst) com.nuvio.tv.core.cleanstream.CleanText.t("On", "مفعّل") else com.nuvio.tv.core.cleanstream.CleanText.t("Off", "متوقف"),
                             onClick = { CleanStreamSettings.setCleanRowsFirst(!config.cleanRowsFirst) },
                             modifier = Modifier
                         )
@@ -222,12 +269,45 @@ fun CleanStreamSettingsContent(
                             modifier = Modifier
                         )
                     }
+                    item(key = "cleanstream_head_help") {
+                        SettingsSectionLabel(text = com.nuvio.tv.core.cleanstream.CleanText.t("Helping out", "المساعدة في التحسين"))
+                    }
+                    item(key = "cleanstream_quick_severity") {
+                        val labels = mapOf("low" to com.nuvio.tv.core.cleanstream.CleanText.t("Mild (kissing)", "خفيف (قبلات)"), "medium" to com.nuvio.tv.core.cleanstream.CleanText.t("Moderate", "متوسط"), "high" to com.nuvio.tv.core.cleanstream.CleanText.t("Strong (explicit)", "قوي (صريح)"))
+                        SettingsActionRow(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Shield button marks scenes as", "زر الدرع يحدد المشاهد كـ"),
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t("In the player, press the shield button when a kissing or sexual scene starts and again when it ends to share it", "في المشغل اضغط زر الدرع عند بداية مشهد قبلة أو مشهد جنسي ثم عند نهايته لمشاركته"),
+                            value = labels[config.quickSeverity] ?: com.nuvio.tv.core.cleanstream.CleanText.t("Moderate", "متوسط"),
+                            onClick = {
+                                val order = listOf("low", "medium", "high")
+                                val next = order[(order.indexOf(config.quickSeverity).coerceAtLeast(0) + 1) % order.size]
+                                CleanStreamSettings.setQuickSeverity(next)
+                            },
+                            enabled = config.enabled,
+                            modifier = Modifier
+                        )
+                    }
+                    item(key = "cleanstream_crash_reports") {
+                        SettingsToggleRow(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Send crash reports", "إرسال تقارير الأعطال"),
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t("If the app crashes or Nuvio Clean hits an error, send a short report (app version, TV model, technical details) to the CleanStream server so it can be fixed. Web addresses are removed first", "إذا توقف التطبيق أو حدث خطأ، يُرسل تقرير قصير (نسخة التطبيق، طراز التلفاز، تفاصيل تقنية) إلى خادم كلين ستريم لإصلاحه. تُحذف عناوين الويب أولاً"),
+                            checked = config.sendCrashReports,
+                            onToggle = {
+                                CleanStreamSettings.setSendCrashReports(!config.sendCrashReports)
+                                if (!config.sendCrashReports) com.nuvio.tv.core.cleanstream.CrashRecorder.sendPendingInBackground()
+                            },
+                            modifier = Modifier
+                        )
+                    }
+                    item(key = "cleanstream_head_editors") {
+                        SettingsSectionLabel(text = com.nuvio.tv.core.cleanstream.CleanText.t("Editors", "المحررون"))
+                    }
                     // The server row is hidden: users don't need to see or change the server address
                     item(key = "cleanstream_editor_key") {
                         SettingsActionRow(
-                            title = "Editor key",
-                            subtitle = "For trusted editors only. With the key from the server owner, your marks, confirmations, reports and timing fixes apply for everyone straight away",
-                            value = if (config.editorKey.isBlank()) "Not set" else "Editor ✓",
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Editor key", "مفتاح المحرر"),
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t("For trusted editors only. With the key from the server owner, your marks, confirmations, reports and timing fixes apply for everyone straight away", "للمحررين الموثوقين فقط. بالمفتاح من صاحب الخادم تُطبَّق علاماتك وتأكيداتك وتصحيحاتك على الجميع مباشرة"),
+                            value = if (config.editorKey.isBlank()) com.nuvio.tv.core.cleanstream.CleanText.t("Not set", "غير مُدخل") else com.nuvio.tv.core.cleanstream.CleanText.t("Editor ✓", "محرر ✓"),
                             onClick = { showEditorDialog = true },
                             enabled = config.enabled,
                             modifier = Modifier
@@ -250,74 +330,6 @@ fun CleanStreamSettingsContent(
                                 modifier = Modifier
                             )
                         }
-                    }
-                    item(key = "cleanstream_crash_reports") {
-                        SettingsToggleRow(
-                            title = "Send crash reports",
-                            subtitle = "If the app crashes or Nuvio Clean hits an error, send a short report (app version, TV model, technical details) to the CleanStream server so it can be fixed. Web addresses are removed first",
-                            checked = config.sendCrashReports,
-                            onToggle = {
-                                CleanStreamSettings.setSendCrashReports(!config.sendCrashReports)
-                                if (!config.sendCrashReports) com.nuvio.tv.core.cleanstream.CrashRecorder.sendPendingInBackground()
-                            },
-                            modifier = Modifier
-                        )
-                    }
-                    item(key = "cleanstream_subtitle_mute") {
-                        SettingsToggleRow(
-                            title = "Mute bad language using subtitles (this profile)",
-                            subtitle = "Mutes the sound while subtitle lines with strong English or Arabic swear words are spoken. Uses subtitles from your subtitle add-ons",
-                            checked = config.subtitleMuteEnabled,
-                            onToggle = { withParentPin { CleanStreamSettings.setSubtitleMuteEnabled(!config.subtitleMuteEnabled) } },
-                            enabled = config.enabled,
-                            modifier = Modifier
-                        )
-                    }
-                    item(key = "cleanstream_subtitle_words") {
-                        val count = config.customMuteWords.split(',', '،').count { it.isNotBlank() }
-                        SettingsActionRow(
-                            title = "Extra words to mute (this profile)",
-                            subtitle = "Your own words, separated by commas",
-                            value = if (count == 0) "None" else "$count word${if (count == 1) "" else "s"}",
-                            onClick = { showWordsDialog = true },
-                            enabled = config.enabled && config.subtitleMuteEnabled,
-                            modifier = Modifier
-                        )
-                    }
-                    item(key = "cleanstream_quick_severity") {
-                        val labels = mapOf("low" to "Mild (kissing)", "medium" to "Moderate", "high" to "Strong (explicit)")
-                        SettingsActionRow(
-                            title = "Shield button marks scenes as",
-                            subtitle = "In the player, press the shield button when a kissing or sexual scene starts and again when it ends to share it",
-                            value = labels[config.quickSeverity] ?: "Moderate",
-                            onClick = {
-                                val order = listOf("low", "medium", "high")
-                                val next = order[(order.indexOf(config.quickSeverity).coerceAtLeast(0) + 1) % order.size]
-                                CleanStreamSettings.setQuickSeverity(next)
-                            },
-                            enabled = config.enabled,
-                            modifier = Modifier
-                        )
-                    }
-                    item(key = "cleanstream_margin") {
-                        SettingsActionRow(
-                            title = "Safety margin",
-                            subtitle = "Also skip this much before and after each scene, in case your copy is timed a little differently",
-                            value = CleanStreamTiming.label(config.marginMs).removePrefix("+"),
-                            onClick = { CleanStreamSettings.setMargin(CleanStreamTiming.nextAfter(CleanStreamTiming.MARGINS_MS, config.marginMs)) },
-                            enabled = config.enabled,
-                            modifier = Modifier
-                        )
-                    }
-                    item(key = "cleanstream_offset") {
-                        SettingsActionRow(
-                            title = "Timing adjustment",
-                            subtitle = "If skips happen too early, choose a + value; if too late, a - value. Set it back to 0 s for other titles",
-                            value = CleanStreamTiming.label(config.offsetMs),
-                            onClick = { CleanStreamSettings.setOffset(CleanStreamTiming.nextAfter(CleanStreamTiming.OFFSETS_MS, config.offsetMs)) },
-                            enabled = config.enabled,
-                            modifier = Modifier
-                        )
                     }
                 }
                 SettingsVerticalScrollIndicators(state = listState)

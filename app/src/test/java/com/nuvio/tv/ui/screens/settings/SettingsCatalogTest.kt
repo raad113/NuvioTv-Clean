@@ -24,7 +24,6 @@ class SettingsCatalogTest {
                 SettingsCategory.NUVIO_CLEAN,
                 SettingsCategory.CONTENT_DISCOVERY,
                 SettingsCategory.PLAYBACK,
-                SettingsCategory.NUVIO_RESHAPED,
                 SettingsCategory.INTEGRATION,
                 SettingsCategory.TRACKING,
                 SettingsCategory.ADVANCED,
@@ -55,11 +54,10 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `reshaped settings remain reachable for every profile mode and build`() {
-        allCombinations().forEach { categories ->
-            assertTrue(SettingsCategory.NUVIO_RESHAPED in categories)
-            assertEquals(SettingsRailGroup.WATCH, SettingsCategory.NUVIO_RESHAPED.group)
-        }
+    fun `reshaped section only in essential mode, its groups live in other sections otherwise`() {
+        assertTrue(SettingsCategory.NUVIO_RESHAPED in visibleSettingsCategories(true, isEssentialMode = true, isDebugBuild = false))
+        assertFalse(SettingsCategory.NUVIO_RESHAPED in visibleSettingsCategories(true, isEssentialMode = false, isDebugBuild = false))
+        assertEquals(ReshapedGroupIds.ALL.toSet().size, ReshapedGroupIds.ALL.size)
     }
 
     @Test

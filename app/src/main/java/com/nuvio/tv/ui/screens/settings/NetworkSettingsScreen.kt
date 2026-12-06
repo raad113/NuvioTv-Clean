@@ -404,6 +404,8 @@ fun AdvancedSettingsContent(
     }
 
     val networkListState = rememberLazyListState()
+    // NuvioTv-Clean: Reshaped's diagnostics (were under "Nuvio Reshaped")
+    val reshaped = rememberReshapedGroups()
     var showExperienceModeConfirmation by remember { mutableStateOf(false) }
     var showSentryDialog by remember { mutableStateOf(false) }
     Box(modifier = Modifier.fillMaxSize()) {
@@ -836,6 +838,7 @@ fun AdvancedSettingsContent(
                 dvCurrentlyEnabled = dvPlayerSettings.dv7HandlingMode != Dv7HandlingMode.OFF
             )
         }
+        reshapedGroups(reshaped, ReshapedGroupIds.ADVANCED)
     }
         SettingsVerticalScrollIndicators(state = networkListState)
     }

@@ -39,6 +39,8 @@ internal fun PlaybackSettingsSections(
     val sections = visiblePlaybackSections(playerSettings)
     var expandedSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val listState = rememberLazyListState()
+    // NuvioTv-Clean: subtitles, scrub pictures, formats and streams (were under "Nuvio Reshaped")
+    val reshaped = rememberReshapedGroups()
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -76,6 +78,7 @@ internal fun PlaybackSettingsSections(
                     )
                 }
             }
+            reshapedGroups(reshaped, ReshapedGroupIds.PLAYBACK)
         }
         SettingsVerticalScrollIndicators(state = listState)
     }

@@ -358,6 +358,20 @@ rows, subtitle muting) ask for the main profile's PIN first, on the same
 dial (`CleanStreamParentPinGate`); only when the main profile has a PIN. "Later" asks again
 at the next app start (the owner's choice).
 
+**Settings layout (the owner's choice, December 2026).** Settings > Nuvio Clean is grouped under
+headings: What to skip · this profile / Language, sound and Home / Helping out / Editors, and is in
+English and Arabic. The inherited "Nuvio Reshaped" section is shown only in Essential mode; otherwise
+its groups sit where people look for them (`reshapedGroups`, `ReshapedGroupIds` in
+`NuvioReshapedSettingsContent.kt`): subtitles, scrub pictures, formats and streams in Playback; Home
+and Live TV in Layout; sync in Tracking; diagnostics in Advanced.
+
+**Cast and crew pages.** Moving along the filmography, the film takes over the top of the page
+(background picture, logo or name, year, age rating, rating, genres, running time, the person's
+part, story; `CastDetailFilmHero.kt`, the owner's pick). The person shows first when the page opens;
+leaving the row or Back brings them back. Only acting, directing and writing credits, newest first,
+titles without a poster last; talk-show guest spots and "Herself" parts are left out. Actor folders in
+shared collections whose list is gone show the person's films from TMDB (`loadPersonFallback`).
+
 **About screen.** Shows the owner's contact email and the repository address (github.com/raad113/NuvioTv-Clean), the owner's request.
 
 **Other.** Resume card "Continue / Start over". Arabic option for all Nuvio
