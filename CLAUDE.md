@@ -111,7 +111,9 @@ start only notes where the records end; reports are trimmed to the newest by fil
   `cleanRowsPlaced`; once the viewer arranges rows in Catalog
   reorder, their order wins and new Nuvio Clean rows go next to the others,
   `cleanRowsArranged`), edited films first in "Recently
-  added". Poster shield and release tags: `ui/components/CleanStreamPosterBadges.kt`.
+  added". Poster shield and release tags: `ui/components/CleanStreamPosterBadges.kt`. Each poster
+  follows only its own tag (`derivedStateOf`): reading the whole tag map redrew every poster
+  on screen whenever tags arrived for others, a stutter while scrolling (December 2026).
 
 ## How it behaves (agreed with the owner)
 

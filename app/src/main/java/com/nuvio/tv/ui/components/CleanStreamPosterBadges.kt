@@ -102,9 +102,17 @@ private fun rememberCleanBadge(item: MetaPreview): CleanStreamBadges.Badge? {
     if (serverHost.isNotBlank() && item.poster?.contains(serverHost) == true) return null
     val key = badgeKeyFor(item) ?: return null
     LaunchedEffect(key) { CleanStreamBadges.request(key, isShow = item.type != ContentType.MOVIE) }
-    val badges by CleanStreamBadges.badges.collectAsState()
-    return badges[key]
+    // Only this poster's tag is followed: reading the whole map redrew every poster on
+    // screen each time tags arrived for others, which happens all the time while scrolling
+    val badges = CleanStreamBadges.badges.collectAsState()
+    val badge by androidx.compose.runtime.remember(key) {
+        androidx.compose.runtime.derivedStateOf { badges.value[key] }
+    }
+    return badge
 }
+
+private val ImdbIdPattern = Regex("tt\\d+")
+private val TmdbIdPattern = Regex("^tmdb:(\\d+)")
 
 /**
  * The id the server knows the title by: its IMDb id, or for catalogs that
@@ -113,9 +121,9 @@ private fun rememberCleanBadge(item: MetaPreview): CleanStreamBadges.Badge? {
 internal fun badgeKeyFor(item: MetaPreview): String? {
     listOfNotNull(item.imdbId, item.id)
         .map { it.substringBefore(':') }
-        .firstOrNull { it.matches(Regex("tt\\d+")) }
+        .firstOrNull { it.matches(ImdbIdPattern) }
         ?.let { return it }
-    val tmdb = Regex("^tmdb:(\\d+)").find(item.id)?.groupValues?.get(1) ?: return null
+    val tmdb = TmdbIdPattern.find(item.id)?.groupValues?.get(1) ?: return null
     val kind = if (item.type == ContentType.MOVIE) "movie" else "tv"
     return "tmdb:$kind:$tmdb"
 }

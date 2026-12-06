@@ -357,7 +357,8 @@ private fun Curtain(modifier: Modifier) {
 /** A row of marquee bulbs blinking in turn. */
 @Composable
 private fun MarqueeBulbs(offset: Boolean) {
-    val blink by rememberInfiniteTransition(label = "marquee").animateFloat(
+    // Read only while drawing (graphicsLayer), so the bulbs don't rebuild every frame
+    val blinkState = rememberInfiniteTransition(label = "marquee").animateFloat(
         initialValue = 0.25f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(420), RepeatMode.Reverse),
@@ -365,11 +366,14 @@ private fun MarqueeBulbs(offset: Boolean) {
     )
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         repeat(10) { index ->
-            val on = if ((index % 2 == 0) != offset) blink else 1.25f - blink
+            val first = (index % 2 == 0) != offset
             Box(
                 modifier = Modifier
                     .size(12.dp)
-                    .alpha(on.coerceIn(0.2f, 1f))
+                    .graphicsLayer {
+                        val blink = blinkState.value
+                        alpha = (if (first) blink else 1.25f - blink).coerceIn(0.2f, 1f)
+                    }
                     .shadow(10.dp, CircleShape, ambientColor = Mint, spotColor = Mint)
                     .background(Mint, CircleShape),
             )
