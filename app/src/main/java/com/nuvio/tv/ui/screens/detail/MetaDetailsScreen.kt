@@ -2504,8 +2504,10 @@ private fun MetaDetailsContent(
                         hideMetaInfoImdb = !showStandardOverallRatings,
                         tmdbRating = tmdbRating.takeIf { showStandardOverallRatings },
                         showFullReleaseDate = showFullReleaseDate,
-                        // NuvioTv-Clean: also shown when only a YouTube link was found (opens in YouTube)
-                        trailerAvailable = trailerButtonEnabled && (!trailerUrl.isNullOrBlank() || trailerFallbackAvailable),
+                        // NuvioTv-Clean: also shown when the Trailers row below has one, or only a
+                        // YouTube link was found (the button then plays the row's first trailer)
+                        trailerAvailable = trailerButtonEnabled && (!trailerUrl.isNullOrBlank() || trailerFallbackAvailable ||
+                            meta.trailers.any { !it.ytId.isNullOrBlank() }),
                         onTrailerClick = onTrailerButtonClick,
                         showRandomEpisodeButton = showRandomEpisodeButton,
                         onRandomEpisodeClick = {

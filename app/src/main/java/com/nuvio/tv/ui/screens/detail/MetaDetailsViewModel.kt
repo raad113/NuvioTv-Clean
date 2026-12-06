@@ -2990,7 +2990,14 @@ class MetaDetailsViewModel @Inject constructor(
     private fun handleTrailerButtonClick() {
         val state = _uiState.value
         if (state.trailerUrl.isNullOrBlank()) {
-            state.trailerFallbackUrl?.takeIf { it.isNotBlank() }?.let(::openExternalTrailer)
+            // NuvioTv-Clean: no trailer found for the button itself: play the first one of
+            // the Trailers row (the same as choosing it there), else open YouTube
+            val rowTrailer = state.meta?.trailers?.firstOrNull { !it.ytId.isNullOrBlank() }
+            if (rowTrailer != null) {
+                handleSharedTrailerSelected(rowTrailer)
+            } else {
+                state.trailerFallbackUrl?.takeIf { it.isNotBlank() }?.let(::openExternalTrailer)
+            }
             return
         }
         if (!AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
