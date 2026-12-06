@@ -1295,7 +1295,7 @@ class TmdbMetadataService(
             personCache[cacheKey]?.let { return@withContext it }
 
             try {
-                val (person, credits) = coroutineScope {
+                val (person, firstCredits) = coroutineScope {
                     val personDeferred = async {
                         tmdbApi.getPersonDetails(personId, TMDB_API_KEY, normalizedLanguage).body()
                     }
@@ -1306,6 +1306,12 @@ class TmdbMetadataService(
                 }
 
                 if (person == null) return@withContext null
+                // NuvioTv-Clean: a person page showed no films when the credits request
+                // failed once; try again, then in English
+                val credits = firstCredits
+                    ?: runCatching { tmdbApi.getPersonCombinedCredits(personId, TMDB_API_KEY, normalizedLanguage).body() }.getOrNull()
+                    ?: if (normalizedLanguage != "en") runCatching { tmdbApi.getPersonCombinedCredits(personId, TMDB_API_KEY, "en").body() }.getOrNull() else null
+                if (credits == null) Log.w(TAG, "No credits for person $personId")
 
                 val isCjkLanguage = normalizedLanguage.startsWith("ja") ||
                     normalizedLanguage.startsWith("ko") ||
@@ -1409,6 +1415,21 @@ class TmdbMetadataService(
             }
         }
 
+    /**
+     * NuvioTv-Clean: guest spots on talk, news and reality shows, award shows and
+     * documentaries where the person plays "Herself"/"Himself" are left out of the
+     * filmography. A talk show is dated by its first year (1954...), so these filled the
+     * list and made the order look random.
+     */
+    private fun isSelfAppearance(character: String?, genreIds: List<Int>?): Boolean {
+        if (genreIds != null && genreIds.any { it == 10763 || it == 10764 || it == 10767 }) return true
+        val role = character?.trim()?.lowercase().orEmpty()
+        if (role.isEmpty()) return false
+        return role == "self" || role == "herself" || role == "himself" || role == "themselves" ||
+            role.startsWith("self ") || role.startsWith("self -") || role.startsWith("self (") ||
+            role.startsWith("herself ") || role.startsWith("himself ") || role.startsWith("herself (") || role.startsWith("himself (")
+    }
+
     private fun shouldPreferCrewCredits(knownForDepartment: String?): Boolean {
         val department = knownForDepartment?.trim()?.lowercase() ?: return false
         if (department.isBlank()) return false
@@ -1422,8 +1443,9 @@ class TmdbMetadataService(
     ): List<MetaPreview> {
         val seenMovieIds = mutableSetOf<Int>()
         return cast
-            .filter { it.mediaType == "movie" }
-            .sortedByDescending { it.voteAverage ?: 0.0 }
+            .filter { it.mediaType == "movie" && !isSelfAppearance(it.character, it.genreIds) }
+            // NuvioTv-Clean: newest first (was by rating, which looked random)
+            .sortedByDescending { it.releaseDate?.takeIf(String::isNotBlank) ?: "" }
             .mapNotNull { credit ->
                 if (!seenMovieIds.add(credit.id)) return@mapNotNull null
                 val title = resolveDisplayLabel(
@@ -1457,7 +1479,7 @@ class TmdbMetadataService(
         val seenMovieIds = mutableSetOf<Int>()
         return crew
             .filter { it.mediaType == "movie" }
-            .sortedByDescending { it.voteAverage ?: 0.0 }
+            .sortedByDescending { it.releaseDate?.takeIf(String::isNotBlank) ?: "" }
             .mapNotNull { credit ->
                 if (!seenMovieIds.add(credit.id)) return@mapNotNull null
                 val title = resolveDisplayLabel(
@@ -1490,8 +1512,9 @@ class TmdbMetadataService(
     ): List<MetaPreview> {
         val seenTvIds = mutableSetOf<Int>()
         return cast
-            .filter { it.mediaType == "tv" }
-            .sortedByDescending { it.voteAverage ?: 0.0 }
+            .filter { it.mediaType == "tv" && !isSelfAppearance(it.character, it.genreIds) }
+            // NuvioTv-Clean: newest first (was by rating, which looked random)
+            .sortedByDescending { it.firstAirDate?.takeIf(String::isNotBlank) ?: "" }
             .mapNotNull { credit ->
                 if (!seenTvIds.add(credit.id)) return@mapNotNull null
                 val title = resolveDisplayLabel(
@@ -1525,7 +1548,7 @@ class TmdbMetadataService(
         val seenTvIds = mutableSetOf<Int>()
         return crew
             .filter { it.mediaType == "tv" }
-            .sortedByDescending { it.voteAverage ?: 0.0 }
+            .sortedByDescending { it.firstAirDate?.takeIf(String::isNotBlank) ?: "" }
             .mapNotNull { credit ->
                 if (!seenTvIds.add(credit.id)) return@mapNotNull null
                 val title = resolveDisplayLabel(
