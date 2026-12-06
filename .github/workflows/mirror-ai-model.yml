@@ -20,7 +20,13 @@ jobs:
           TAG: ai-model-nudenet-640m
         run: |
           set -euo pipefail
-          curl -fL --retry 3 -o 640m.onnx https://github.com/notAI-tech/NudeNet/releases/download/v3.4-weights/640m.onnx
+          # Every .onnx file in NudeNet's releases, with its size (the v3.4-weights link gave 45 KB)
+          gh api "repos/notAI-tech/NudeNet/releases?per_page=100" \
+            --jq '.[] | .tag_name as $t | .assets[] | "\($t) \(.name) \(.size) \(.browser_download_url)"' | tee assets.txt
+          url=$(awk '$2 ~ /640/ && $2 ~ /\.onnx$/ && $3 > 50000000 {print $4; exit}' assets.txt)
+          [ -n "$url" ] || { echo "No 640m .onnx over 50 MB found"; head -c 400 <(curl -sL https://github.com/notAI-tech/NudeNet/releases/download/v3.4-weights/640m.onnx) | xxd | head -20; exit 1; }
+          echo "Using $url"
+          curl -fL --retry 3 -o 640m.onnx "$url"
           size=$(stat -c %s 640m.onnx)
           echo "Size: $size bytes"
           [ "$size" -gt 50000000 ] || { echo "Too small"; exit 1; }
