@@ -151,37 +151,7 @@ object CleanStreamNudeNet {
     fun detect(context: Context, bitmap: Bitmap): List<AiBox>? {
         val session = session(context) ?: return null
         return runCatching {
-            val w = bitmap.width
-            val h = bitmap.height
-            val side = maxOf(w, h)
-            // Pad right/bottom to a square, then scale to 320 x 320 (as nudenet.py)
-            val square = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
-            android.graphics.Canvas(square).apply {
-                drawColor(android.graphics.Color.BLACK)
-                drawBitmap(bitmap, 0f, 0f, null)
-            }
-            val scaled = Bitmap.createScaledBitmap(square, SIZE, SIZE, true)
-            if (scaled !== square) square.recycle()
-            val pixels = IntArray(SIZE * SIZE)
-            scaled.getPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
-            scaled.recycle()
-            val plane = SIZE * SIZE
-            val input = FloatBuffer.allocate(3 * plane)
-            for (i in 0 until plane) {
-                val p = pixels[i]
-                input.put(i, ((p shr 16) and 0xFF) / 255f)
-                input.put(plane + i, ((p shr 8) and 0xFF) / 255f)
-                input.put(2 * plane + i, (p and 0xFF) / 255f)
-            }
-            val env = OrtEnvironment.getEnvironment()
-            val inputName = session.inputNames.first()
-            OnnxTensor.createTensor(env, input, longArrayOf(1, 3, SIZE.toLong(), SIZE.toLong())).use { tensor ->
-                guard(context) { session.run(mapOf(inputName to tensor)) }.use { result ->
-                    @Suppress("UNCHECKED_CAST")
-                    val out = (result[0].value as Array<Array<FloatArray>>)[0] // [22][anchors]
-                    decode(out, side, w, h)
-                }
-            }
+            runModel(context, session, SIZE, bitmap)
         }.onFailure {
             frameFailuresInRow++
             lastError = "frame: ${it.javaClass.simpleName}: ${it.message?.take(200)}"
@@ -232,9 +202,153 @@ object CleanStreamNudeNet {
         return if (union <= 0f) 0f else inter / union
     }
 
+    /** Runs one model ([size] x [size] input) on [bitmap]; boxes as fractions of the bitmap. */
+    private fun runModel(context: Context, session: OrtSession, size: Int, bitmap: Bitmap): List<AiBox> {
+        val w = bitmap.width
+        val h = bitmap.height
+        val side = maxOf(w, h)
+        // Pad right/bottom to a square, then scale to the model's size (as nudenet.py)
+        val square = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(square).apply {
+            drawColor(android.graphics.Color.BLACK)
+            drawBitmap(bitmap, 0f, 0f, null)
+        }
+        val scaled = Bitmap.createScaledBitmap(square, size, size, true)
+        if (scaled !== square) square.recycle()
+        val pixels = IntArray(size * size)
+        scaled.getPixels(pixels, 0, size, 0, 0, size, size)
+        scaled.recycle()
+        val plane = size * size
+        val input = FloatBuffer.allocate(3 * plane)
+        for (i in 0 until plane) {
+            val p = pixels[i]
+            input.put(i, ((p shr 16) and 0xFF) / 255f)
+            input.put(plane + i, ((p shr 8) and 0xFF) / 255f)
+            input.put(2 * plane + i, (p and 0xFF) / 255f)
+        }
+        val env = OrtEnvironment.getEnvironment()
+        val inputName = session.inputNames.first()
+        return OnnxTensor.createTensor(env, input, longArrayOf(1, 3, size.toLong(), size.toLong())).use { tensor ->
+            guard(context) { session.run(mapOf(inputName to tensor)) }.use { result ->
+                @Suppress("UNCHECKED_CAST")
+                val out = (result[0].value as Array<Array<FloatArray>>)[0] // [22][anchors]
+                decode(out, side, w, h, size)
+            }
+        }
+    }
+
+    /* -------------------------------------------------------------------------------- */
+    /* The big model (NudeNet 640m, about 100 MB): the owner's choice, December 2026.      */
+    /* Downloaded once on an editor's TV when the AI setting is on (not in the APK), and   */
+    /* used only for a second look at moments the small model found suspicious.           */
+    /* -------------------------------------------------------------------------------- */
+
+    private const val BIG_SIZE = 640
+    private const val BIG_URL = "https://github.com/notAI-tech/NudeNet/releases/download/v3.4-weights/640m.onnx"
+    private const val BIG_MIN_BYTES = 50_000_000L
+    private const val BIG_RETRY_MS = 10 * 60_000L
+
+    @Volatile private var bigSession: OrtSession? = null
+    @Volatile private var bigFailed = false
+    @Volatile private var bigDownloading = false
+    @Volatile private var bigRetryAt = 0L
+    @Volatile private var bigOnDisk = false
+
+    /** For the sync report: "ready", "downloading 40%", "download failed: ...", ... */
+    @Volatile var bigState: String = "not downloaded yet"
+        private set
+
+    private fun bigFile(context: Context) = java.io.File(context.applicationContext.filesDir, "nudenet/640m.onnx")
+
+    /** True when the big model's file is on the TV and it hasn't failed. */
+    fun bigAvailable(context: Context): Boolean =
+        !bigFailed && (bigSession != null || bigFile(context).length() >= BIG_MIN_BYTES)
+
+    /** Starts the one-time download in the background when needed; safe to call often. */
+    fun ensureBigModel(context: Context) {
+        if (bigOnDisk || bigFailed || bigSession != null || bigDownloading) return
+        val file = bigFile(context)
+        if (file.length() >= BIG_MIN_BYTES) { bigOnDisk = true; if (bigState.startsWith("not")) bigState = "on the TV"; return }
+        if (System.currentTimeMillis() < bigRetryAt) return
+        bigDownloading = true
+        bigState = "downloading"
+        Thread({
+            val part = java.io.File(file.parentFile, "640m.onnx.part")
+            try {
+                file.parentFile?.mkdirs()
+                val conn = (java.net.URL(BIG_URL).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 20_000
+                    readTimeout = 60_000
+                    instanceFollowRedirects = true
+                }
+                try {
+                    if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
+                    val total = conn.contentLengthLong
+                    var done = 0L
+                    conn.inputStream.use { input ->
+                        part.outputStream().use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n < 0) break
+                                out.write(buf, 0, n)
+                                done += n
+                                if (total > 0) bigState = "downloading ${done * 100 / total}%"
+                            }
+                        }
+                    }
+                    if (part.length() < BIG_MIN_BYTES || (total > 0 && part.length() != total)) error("incomplete (${part.length()} bytes)")
+                    if (!part.renameTo(file)) error("could not save")
+                    bigOnDisk = true
+                    bigState = "on the TV"
+                } finally {
+                    conn.disconnect()
+                }
+            } catch (t: Throwable) {
+                part.delete()
+                bigRetryAt = System.currentTimeMillis() + BIG_RETRY_MS
+                bigState = "download failed: ${t.javaClass.simpleName}: ${t.message?.take(120)}"
+                Log.w(TAG, "Big NudeNet model download failed: ${t.message}")
+            } finally {
+                bigDownloading = false
+            }
+        }, "nudenet-640m-download").start()
+    }
+
+    private fun bigSession(context: Context): OrtSession? {
+        if (bigFailed) return null
+        bigSession?.let { return it }
+        return synchronized(this) {
+            bigSession ?: runCatching {
+                val file = bigFile(context)
+                if (file.length() < BIG_MIN_BYTES) return@synchronized null
+                // Loaded from the file (not into memory first): it is about 100 MB
+                guard(context) { OrtEnvironment.getEnvironment().createSession(file.absolutePath, OrtSession.SessionOptions()) }
+            }.onFailure {
+                bigFailed = true
+                // A damaged file: delete it so the next app start downloads it again
+                runCatching { bigFile(context).delete() }
+                bigOnDisk = false
+                bigState = "load failed: ${it.javaClass.simpleName}: ${it.message?.take(120)}"
+                CrashRecorder.recordHandled("AI scene check (big model load)", it)
+            }.getOrNull()?.also { bigSession = it; bigState = "ready" }
+        }
+    }
+
+    /** The big model's look at [bitmap] (boxes as fractions of it); null when it can't run. */
+    fun detectBig(context: Context, bitmap: Bitmap): List<AiBox>? {
+        val session = bigSession(context) ?: return null
+        return runCatching { runModel(context, session, BIG_SIZE, bitmap) }
+            .onFailure {
+                bigFailed = true
+                bigState = "failed: ${it.javaClass.simpleName}: ${it.message?.take(120)}"
+                CrashRecorder.recordHandled("AI scene check (big model)", it)
+            }.getOrNull()
+    }
+
     private class Raw(val label: Int, val score: Float, val x: Float, val y: Float, val w: Float, val h: Float)
 
-    private fun decode(out: Array<FloatArray>, side: Int, frameW: Int, frameH: Int): List<AiBox> {
+    private fun decode(out: Array<FloatArray>, side: Int, frameW: Int, frameH: Int, size: Int): List<AiBox> {
         val anchors = out[0].size
         val raws = ArrayList<Raw>()
         for (a in 0 until anchors) {
@@ -246,7 +360,7 @@ object CleanStreamNudeNet {
             }
             if (best < 0 || bestScore < MIN_SCORE) continue
             // Model pixels -> padded-square pixels -> frame fractions
-            val scale = side.toFloat() / SIZE
+            val scale = side.toFloat() / size
             val bw = out[2][a] * scale
             val bh = out[3][a] * scale
             val bx = (out[0][a] * scale - bw / 2).coerceIn(0f, frameW.toFloat())

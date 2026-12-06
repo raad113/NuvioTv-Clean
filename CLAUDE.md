@@ -236,7 +236,12 @@ Wide films are checked in square parts (frame copied 320 px high; left, right an
 2.39:1, boxes merged; padding the whole frame made people too small), and after a frame with any
 exposed part the next check comes in 1 s instead of 3 s. The report's "AI hints:" lines also say
 what was seen (frames with faces, dark copies, best exposed score) (December 2026, after Troy's
-6:45 scene went unnoticed). Hints (not already in the skip data) go to `POST /api/hints` with `source: "ai"`
+6:45 scene went unnoticed). A second look by the big model (NudeNet 640m, about 100 MB, the owner's
+choice): downloaded once from NudeNet's GitHub release into the app's files when the AI setting is
+on (not in the APK; `ensureBigModel`), loaded from the file, and run only when the small model sees
+any exposed part: the frame is copied again 640 px high and the square around that part is checked;
+its exposed parts replace the small model's for that frame. Report: "big model ..." with looks, ms
+each and best score; also the average colour of the copies (Dolby Vision can come out green/purple). Hints (not already in the skip data) go to `POST /api/hints` with `source: "ai"`
 and show on the admin page as "nudity? / sex scene? / kissing? · AI". Nothing is
 skipped because of them; no picture leaves the TV. Sync report: "AI hints:" lines.
 While watching, a possible scene (2 of the last 3 checks) shows a card "AI: possible

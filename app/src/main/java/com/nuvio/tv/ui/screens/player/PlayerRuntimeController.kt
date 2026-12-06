@@ -645,6 +645,12 @@ class PlayerRuntimeController(
     @Volatile internal var cleanAiDarkFrames: Int = 0
     @Volatile internal var cleanAiExposedFrames: Int = 0
     internal val cleanAiColourSum = LongArray(3)
+    // NuvioTv-Clean: the big model's second looks, for the sync report
+    @Volatile internal var cleanAiBigLooks: Int = 0
+    @Volatile internal var cleanAiBigMsTotal: Long = 0L
+    @Volatile internal var cleanAiBigBest: Float = 0f
+    @Volatile internal var cleanAiBigBestLabel: String? = null
+    @Volatile internal var cleanAiBigBestAtMs: Long = 0L
     @Volatile internal var cleanAiColourFrames: Int = 0
     /** A closer look: the next check comes sooner after a frame that looked suspicious. */
     @Volatile internal var cleanAiNextStepMs: Long = 3_000L

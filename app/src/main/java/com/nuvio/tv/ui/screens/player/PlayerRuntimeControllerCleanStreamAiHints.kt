@@ -52,10 +52,16 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
         cleanAiExposedFrames = 0
         cleanAiColourSum.fill(0L)
         cleanAiColourFrames = 0
+        cleanAiBigLooks = 0
+        cleanAiBigMsTotal = 0L
+        cleanAiBigBest = 0f
+        cleanAiBigBestLabel = null
         cleanAiNextStepMs = CleanStreamAiHintRules.FRAME_STEP_MS
         com.nuvio.tv.core.cleanstream.CleanStreamNudeNet.startNewTitle()
         cleanDiag("AI hints: on; checking the picture every 3 s (${if (isUsingMpvEngine()) "mpv player: the picture can't be checked" else "normal player"})")
     }
+    // The big model downloads once in the background (editors with the AI setting on)
+    CleanStreamNudeNet.ensureBigModel(context)
     if (!_uiState.value.isPlaying) return
     val now = SystemClock.elapsedRealtime()
     if (now - cleanAiLastFrameAt >= cleanAiNextStepMs && !cleanAiBusy) {
@@ -97,9 +103,20 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
                             cleanDiag("AI hints: the picture check can't run on this device; turned off (${nudeNet.lastError})")
                         }
                     } else if (cleanAiKey == key) {
-                        cleanAiFrames += AiFrame(positionMs, boxes)
+                        // Something that may be nudity: the big model takes a second look, and its
+                        // answer replaces the small model's for exposed parts
+                        var frameBoxes: List<com.nuvio.tv.core.cleanstream.AiBox> = boxes
+                        val suspicious = boxes.filter { it.label in CleanStreamAiHintRules.EXPOSED_LABELS }.maxByOrNull { it.score }
+                        if (suspicious != null && CleanStreamNudeNet.bigAvailable(context)) {
+                            val big = cleanStreamBigLook(positionMs, suspicious)
+                            if (big != null) {
+                                frameBoxes = boxes.filterNot { it.label in CleanStreamAiHintRules.EXPOSED_LABELS } +
+                                    big.filter { it.label in CleanStreamAiHintRules.EXPOSED_LABELS }
+                            }
+                        }
+                        cleanAiFrames += AiFrame(positionMs, frameBoxes)
                         cleanAiChecks++
-                        noteCleanStreamAiFrame(positionMs, boxes)
+                        noteCleanStreamAiFrame(positionMs, frameBoxes)
                         maybeShowCleanStreamAiCard(positionMs)
                     }
                 }
@@ -130,6 +147,9 @@ private fun PlayerRuntimeController.sendCleanStreamAiHints(key: String) {
         cleanDiag("AI hints: $cleanAiChecks checks, ${count["nudity"] ?: 0} nudity, ${count["sex"] ?: 0} sex, ${count["kissing"] ?: 0} kissing" +
             " · seen: faces in $cleanAiFaceFrames, dark $cleanAiDarkFrames, exposed parts in $cleanAiExposedFrames" +
             (if (cleanAiColourFrames > 0) ", colour R${cleanAiColourSum[0] / cleanAiColourFrames} G${cleanAiColourSum[1] / cleanAiColourFrames} B${cleanAiColourSum[2] / cleanAiColourFrames}" else "") +
+            ", big model ${CleanStreamNudeNet.bigState}" +
+            (if (cleanAiBigLooks > 0) " (${cleanAiBigLooks} looks, ${cleanAiBigMsTotal / cleanAiBigLooks} ms each, best " +
+                (cleanAiBigBestLabel?.let { "%.2f %s at %s".format(java.util.Locale.US, cleanAiBigBest, it.lowercase(), formatDiagTime(cleanAiBigBestAtMs)) } ?: "none") + ")" else "") +
             ", best exposed " +
             (cleanAiBestExposedLabel?.let { "%.2f %s at %s".format(java.util.Locale.US, cleanAiBestExposed, it.lowercase(), formatDiagTime(cleanAiBestExposedAtMs)) } ?: "none"))
         val signature = hints.joinToString { "${it.kind}${it.startMs}-${it.endMs}" }
@@ -244,6 +264,52 @@ private fun PlayerRuntimeController.closeCleanStreamAiCard(quiet: Boolean) {
 
 enum class CleanStreamAiAnswer { MARK, NOT_A_SCENE, CLOSE }
 
+/**
+ * The big model's look at the moment the small one found [suspicious]: the frame is copied
+ * again 640 px high and the square around the suspicious part is checked at full size.
+ * Boxes come back as fractions of the whole frame; null when it can't run.
+ */
+private suspend fun PlayerRuntimeController.cleanStreamBigLook(
+    positionMs: Long,
+    suspicious: com.nuvio.tv.core.cleanstream.AiBox,
+): List<com.nuvio.tv.core.cleanstream.AiBox>? {
+    val frame = grabCleanStreamFrame(BIG_FRAME_SIDE) ?: return null
+    return try {
+        withContext(Dispatchers.Default) {
+            val w = frame.width
+            val h = frame.height
+            val started = SystemClock.elapsedRealtime()
+            val boxes = if (w > h) {
+                val centre = ((suspicious.x + suspicious.w / 2) * w).toInt()
+                val left = (centre - h / 2).coerceIn(0, w - h)
+                val part = Bitmap.createBitmap(frame, left, 0, h, h)
+                try {
+                    CleanStreamNudeNet.detectBig(context, part)?.map { b -> b.copy(x = (left + b.x * h) / w, w = b.w * h / w) }
+                } finally {
+                    if (part !== frame) part.recycle()
+                }
+            } else {
+                CleanStreamNudeNet.detectBig(context, frame)
+            }
+            if (boxes != null) {
+                cleanAiBigLooks++
+                cleanAiBigMsTotal += SystemClock.elapsedRealtime() - started
+                val best = boxes.filter { it.label in CleanStreamAiHintRules.EXPOSED_LABELS }.maxByOrNull { it.score }
+                if (best != null && best.score > cleanAiBigBest) {
+                    cleanAiBigBest = best.score
+                    cleanAiBigBestLabel = best.label
+                    cleanAiBigBestAtMs = positionMs
+                }
+            }
+            boxes
+        }
+    } finally {
+        frame.recycle()
+    }
+}
+
+private const val BIG_FRAME_SIDE = 640
+
 /** Notes what one frame showed (for the report) and chooses when the next check comes. */
 private fun PlayerRuntimeController.noteCleanStreamAiFrame(positionMs: Long, boxes: List<com.nuvio.tv.core.cleanstream.AiBox>) {
     if (boxes.any { it.label.startsWith("FACE_") && it.score >= 0.5f }) cleanAiFaceFrames++
@@ -288,7 +354,7 @@ private fun cleanStreamFrameColour(bitmap: Bitmap): IntArray {
 }
 
 /** The frame on screen, 320 px high (wide films are checked in square parts); null when it can't be copied (mpv, no surface). */
-private suspend fun PlayerRuntimeController.grabCleanStreamFrame(): Bitmap? = withContext(Dispatchers.Main) {
+private suspend fun PlayerRuntimeController.grabCleanStreamFrame(shortSide: Int = FRAME_WIDTH): Bitmap? = withContext(Dispatchers.Main) {
     val playerView = exoPlayerView ?: return@withContext null
     if (isUsingMpvEngine()) return@withContext null
     val surface = findCleanStreamVideoSurface(playerView) ?: return@withContext null
@@ -299,11 +365,11 @@ private suspend fun PlayerRuntimeController.grabCleanStreamFrame(): Bitmap? = wi
     val outH: Int
     val outW: Int
     if (width >= height) {
-        outH = FRAME_WIDTH
-        outW = (FRAME_WIDTH.toFloat() * width / height).toInt().coerceAtLeast(1)
+        outH = shortSide
+        outW = (shortSide.toFloat() * width / height).toInt().coerceAtLeast(1)
     } else {
-        outW = FRAME_WIDTH
-        outH = (FRAME_WIDTH.toFloat() * height / width).toInt().coerceAtLeast(1)
+        outW = shortSide
+        outH = (shortSide.toFloat() * height / width).toInt().coerceAtLeast(1)
     }
     when (surface) {
         is TextureView -> runCatching { surface.getBitmap(outW, outH) }.getOrNull()
