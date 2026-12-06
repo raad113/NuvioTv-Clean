@@ -50,6 +50,8 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
         cleanAiFaceFrames = 0
         cleanAiDarkFrames = 0
         cleanAiExposedFrames = 0
+        cleanAiColourSum.fill(0L)
+        cleanAiColourFrames = 0
         cleanAiNextStepMs = CleanStreamAiHintRules.FRAME_STEP_MS
         com.nuvio.tv.core.cleanstream.CleanStreamNudeNet.startNewTitle()
         cleanDiag("AI hints: on; checking the picture every 3 s (${if (isUsingMpvEngine()) "mpv player: the picture can't be checked" else "normal player"})")
@@ -76,8 +78,14 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
                 }
                 if (bitmap != null) {
                     // A nearly black copy (some HDR / Dolby Vision players give one) can't show anything
-                    val dark = withContext(Dispatchers.Default) { isCleanStreamFrameDark(bitmap) }
-                    if (dark) cleanAiDarkFrames++
+                    val colour = withContext(Dispatchers.Default) { cleanStreamFrameColour(bitmap) }
+                    val dark = colour.sum() < 18
+                    if (dark) cleanAiDarkFrames++ else {
+                        // Average colour of the copies, for the report: a Dolby Vision picture
+                        // copied without its colour step looks green or purple
+                        cleanAiColourSum[0] += colour[0]; cleanAiColourSum[1] += colour[1]; cleanAiColourSum[2] += colour[2]
+                        cleanAiColourFrames++
+                    }
                     val boxes = withContext(Dispatchers.Default) { CleanStreamNudeNet.detectTiled(context, bitmap) }
                     bitmap.recycle()
                     val nudeNet = com.nuvio.tv.core.cleanstream.CleanStreamNudeNet
@@ -120,7 +128,9 @@ private fun PlayerRuntimeController.sendCleanStreamAiHints(key: String) {
             .filterNot { h -> dismissed.any { it.first <= h.endMs && h.startMs <= it.second } }
         val count = hints.groupingBy { it.kind }.eachCount()
         cleanDiag("AI hints: $cleanAiChecks checks, ${count["nudity"] ?: 0} nudity, ${count["sex"] ?: 0} sex, ${count["kissing"] ?: 0} kissing" +
-            " · seen: faces in $cleanAiFaceFrames, dark $cleanAiDarkFrames, exposed parts in $cleanAiExposedFrames, best exposed " +
+            " · seen: faces in $cleanAiFaceFrames, dark $cleanAiDarkFrames, exposed parts in $cleanAiExposedFrames" +
+            (if (cleanAiColourFrames > 0) ", colour R${cleanAiColourSum[0] / cleanAiColourFrames} G${cleanAiColourSum[1] / cleanAiColourFrames} B${cleanAiColourSum[2] / cleanAiColourFrames}" else "") +
+            ", best exposed " +
             (cleanAiBestExposedLabel?.let { "%.2f %s at %s".format(java.util.Locale.US, cleanAiBestExposed, it.lowercase(), formatDiagTime(cleanAiBestExposedAtMs)) } ?: "none"))
         val signature = hints.joinToString { "${it.kind}${it.startMs}-${it.endMs}" }
         if (hints.isEmpty() || signature == cleanAiLastSentSignature) return@launchCleanStream
@@ -249,12 +259,14 @@ private fun PlayerRuntimeController.noteCleanStreamAiFrame(positionMs: Long, box
     cleanAiNextStepMs = if (exposed != null) 1_000L else CleanStreamAiHintRules.FRAME_STEP_MS
 }
 
-/** True when the copied frame is almost black (average brightness under 6 of 255). */
-private fun isCleanStreamFrameDark(bitmap: Bitmap): Boolean {
+/** Average red, green and blue (0-255) of the copied frame, from a grid of points. */
+private fun cleanStreamFrameColour(bitmap: Bitmap): IntArray {
     val w = bitmap.width
     val h = bitmap.height
-    if (w <= 0 || h <= 0) return true
-    var sum = 0L
+    if (w <= 0 || h <= 0) return intArrayOf(0, 0, 0)
+    var r = 0L
+    var g = 0L
+    var b = 0L
     var n = 0
     val stepX = maxOf(1, w / 32)
     val stepY = maxOf(1, h / 18)
@@ -263,13 +275,16 @@ private fun isCleanStreamFrameDark(bitmap: Bitmap): Boolean {
         var x = 0
         while (x < w) {
             val p = bitmap.getPixel(x, y)
-            sum += ((p shr 16) and 0xFF) + ((p shr 8) and 0xFF) + (p and 0xFF)
-            n += 3
+            r += (p shr 16) and 0xFF
+            g += (p shr 8) and 0xFF
+            b += p and 0xFF
+            n++
             x += stepX
         }
         y += stepY
     }
-    return n == 0 || sum / n < 6
+    if (n == 0) return intArrayOf(0, 0, 0)
+    return intArrayOf((r / n).toInt(), (g / n).toInt(), (b / n).toInt())
 }
 
 /** The frame on screen, 320 px high (wide films are checked in square parts); null when it can't be copied (mpv, no surface). */
