@@ -684,6 +684,12 @@ class PlayerRuntimeController(
     @Volatile internal var cleanAiFilterWay: String? = null
     @Volatile internal var cleanAiAvgReadMs: Long = 0L
     @Volatile internal var cleanAiSceneBrightened: Int = 0
+    // NuvioTv-Clean: teaching the AI (editors' TVs; PlayerRuntimeControllerCleanStreamTeach.kt)
+    internal val cleanTeachFrames: ArrayDeque<com.nuvio.tv.core.cleanstream.TeachFrame> = ArrayDeque()
+    internal val cleanTeachWaiting: MutableList<com.nuvio.tv.core.cleanstream.TeachBag> = mutableListOf()
+    internal val cleanTeachDone: MutableSet<String> = mutableSetOf()
+    internal var cleanTeachLastBackgroundMs: Long = -1L
+    @Volatile internal var cleanTeachSentCount: Int = 0
     // Until when an important Nuvio Clean message must not be replaced by a minor one
     internal var cleanImportantNoticeUntil: Long = 0L
     internal var cleanSubtitleMutes: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()

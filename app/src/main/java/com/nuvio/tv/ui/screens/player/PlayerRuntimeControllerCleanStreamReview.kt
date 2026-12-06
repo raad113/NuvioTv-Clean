@@ -130,6 +130,11 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
     cleanReviewJob?.cancel()
     _uiState.update { it.copy(cleanReview = null) }
     cleanAskDone += prompt.segmentId
+    // Editors' answers also teach the AI (embeddings only; PlayerRuntimeControllerCleanStreamTeach)
+    if (answer == CleanStreamAnswer.CONFIRM || answer == CleanStreamAnswer.NOT_A_SCENE) {
+        val scene = (cleanSkips + cleanPending + cleanAiSceneSkips()).firstOrNull { it.cardId() == prompt.segmentId }
+        teachCleanStreamFromCard(scene, right = answer == CleanStreamAnswer.CONFIRM)
+    }
     // "Right" about a scene that is already confirmed: nothing to send
     if (answer == CleanStreamAnswer.CONFIRM && prompt.confirmed) {
         showCleanStreamNotice(important = true, text = CleanText.t("Thanks!", "شكراً!"))

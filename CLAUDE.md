@@ -281,9 +281,19 @@ not overlapping the skip data): Skip kinds are skipped by themselves (children),
 scene card "Kissing · AI" (adults, the owner's choice); "✓ Right" sends it as the viewer's mark,
 "✗ Wrong" stops it for this playback. AI scenes show on the progress bar and hide scrub pictures.
 A model download that gets a web page or the wrong size is reported ("got a web page ...").
-Safety flag around model load/run as for NudeNet. No picture leaves the TV. Planned next: editor TVs
-send embeddings (numbers, never pictures) at confirmed scenes so the server can train the head (the
-owner agreed); server work in `stremio-cleanstream`.
+Safety flag around model load/run as for NudeNet. No picture leaves the TV.
+**Teaching the AI (December 2026, the owner's choices: editors only, new versions used automatically).**
+On TVs with an editor key, while the AI scene filter runs, each picture's embeddings (one per square
+part, one byte per number) are kept (newest 900, `cleanTeachFrames`). Examples go to `POST /api/teach`
+(`CleanStreamClient.teach`; embeddings, the answer, title, file name and size; never a picture or
+link): "✓ Right" on the scene card and marks with OK (kissing/nudity/sex) as that kind; "Not a scene"
+on the scene card or the NudeNet AI card as "safe"; confirmed scenes of the skip data once read
+("confirmed"); a clean moment every 3 min, 90 s from any scene, on films with confirmed scenes
+("background"). Up to 12 pictures per moment, a second trimmed at each end (`CleanStreamSceneTeaching`,
+pure Kotlin, tested; `PlayerRuntimeControllerCleanStreamTeach.kt`). The server trains a new head each
+night and serves it at `GET /api/scene-head` only when it tests better; the TV checks every 6 h when the
+filter starts (`CleanStreamSceneModel.refreshHead`, saved as `scene_head_trained.json`, "version 0" =
+back to the first head). Sync report: "AI head ..." and "teaching: N example(s) sent".
 Editors can also choose "hide from all rows (for everyone)" in the poster menu: the
 title never appears in any Nuvio Clean row, even when clean ("show in the rows
 again" undoes it; server `blockedTitles`); its scenes still play skipped.

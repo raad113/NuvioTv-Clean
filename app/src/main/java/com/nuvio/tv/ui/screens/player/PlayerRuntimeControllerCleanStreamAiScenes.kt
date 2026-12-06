@@ -83,6 +83,7 @@ internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) 
         cleanAiScanStream = stream
         startCleanStreamAiScan()
     }
+    processCleanStreamTeach(positionMs)
     val allowed = cleanAiAllowedKinds(config)
     val scenes = cleanAiScenes
     val blur = if (cleanAiScreenMode) {
@@ -104,6 +105,7 @@ internal fun PlayerRuntimeController.stopCleanStreamAiScenes() {
     cleanAiScanStream = null
     cleanAiScenes = emptyList()
     cleanAiSceneFrames.clear()
+    resetCleanStreamTeach()
     cleanAiScreenMode = false
     cleanAiFilterWay = null
     if (_uiState.value.cleanAiBlur) _uiState.update { it.copy(cleanAiBlur = false) }
@@ -154,7 +156,12 @@ internal fun PlayerRuntimeController.cleanAiSceneSkips(withNudity: Boolean = fal
 private fun PlayerRuntimeController.startCleanStreamAiScan() {
     cleanAiScanJob = launchCleanStream("cleanstream ai scenes") {
         val appContext = context.applicationContext
-        val downloaded = withContext(Dispatchers.IO) { CleanStreamSceneModel.ensureDownloaded(appContext) }
+        val downloaded = withContext(Dispatchers.IO) {
+            CleanStreamSceneModel.ensureDownloaded(appContext).also { ok ->
+                // A newer head trained from editors' examples, when the server has one
+                if (ok) CleanStreamSceneModel.refreshHead(appContext, CleanStreamSettings.current.serverUrl)
+            }
+        }
         if (!downloaded) {
             cleanAiFilterWay = "not running: the scene model could not be downloaded"
             cleanDiag("AI filter: the scene model could not be downloaded (${CleanStreamSceneModel.lastError})")
@@ -202,18 +209,21 @@ private fun PlayerRuntimeController.startCleanStreamAiScan() {
 }
 
 /** Scores one picture (dark ones brightened first, as build 212 does for NudeNet). */
-private fun PlayerRuntimeController.scoreCleanStreamAiPicture(bitmap: Bitmap): Map<AiSceneKind, Float>? {
+private fun PlayerRuntimeController.scoreCleanStreamAiPicture(bitmap: Bitmap): CleanStreamSceneModel.Result? {
     val bright = brightenCleanStreamFrame(bitmap)
     if (bright !== bitmap) cleanAiSceneBrightened++
     return try {
-        CleanStreamSceneModel.score(context.applicationContext, bright)
+        CleanStreamSceneModel.scoreDetailed(context.applicationContext, bright)
     } finally {
         if (bright !== bitmap) bright.recycle()
     }
 }
 
 /** Adds a scored picture and works out the scenes again. */
-private fun PlayerRuntimeController.addCleanStreamAiPicture(positionMs: Long, scores: Map<AiSceneKind, Float>) {
+private fun PlayerRuntimeController.addCleanStreamAiPicture(positionMs: Long, result: CleanStreamSceneModel.Result) {
+    val scores = result.scores
+    // Editors' TVs keep the picture's numbers for a while, to teach the AI (never the picture)
+    noteCleanStreamTeachFrame(positionMs, result)
     val frames = synchronized(cleanAiSceneFrames) {
         if (cleanAiSceneFrames.none { it.positionMs == positionMs }) cleanAiSceneFrames += AiSceneFrame(positionMs, scores)
         cleanAiSceneFrames.toList()
@@ -403,5 +413,6 @@ internal fun PlayerRuntimeController.cleanAiScenesSummary(): String {
     val byKind = scenes.groupingBy { it.kind.id }.eachCount()
     return "AI filter: ${cleanAiFilterWay ?: "starting"}; ${cleanAiSceneFrames.size} pictures checked" +
         (if (cleanAiAvgReadMs > 0) " ($cleanAiAvgReadMs ms each)" else "") +
-        ", brightened $cleanAiSceneBrightened; ${byKind["kissing"] ?: 0} kissing, ${byKind["nudity"] ?: 0} nudity, ${byKind["sex"] ?: 0} sex"
+        ", brightened $cleanAiSceneBrightened; ${byKind["kissing"] ?: 0} kissing, ${byKind["nudity"] ?: 0} nudity, ${byKind["sex"] ?: 0} sex" +
+        "; AI head ${CleanStreamSceneModel.headVersion.let { if (it > 0) "trained version $it" else "first (from written descriptions)" }}" + cleanStreamTeachSummary()
 }

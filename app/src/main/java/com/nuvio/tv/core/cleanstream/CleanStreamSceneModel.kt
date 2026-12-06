@@ -44,6 +44,21 @@ object CleanStreamSceneModel {
 
     @Volatile private var session: OrtSession? = null
     @Volatile private var head: AiSceneHead? = null
+
+    /**
+     * A head trained on the skip server from editors' examples (CleanStreamSceneTeaching),
+     * saved next to the model. Used instead of the prompt head while it is there; the
+     * server says when the TVs should go back ("version 0").
+     */
+    private const val TRAINED_HEAD = "scene_head_trained.json"
+    private const val HEAD_PREFS = "cleanstream_scene_head"
+    private const val KEY_VERSION = "version"
+    private const val KEY_CHECKED_AT = "checked_at"
+    private const val HEAD_CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
+
+    /** The head in use, for the sync report: 0 = the first (prompt) head. */
+    @Volatile var headVersion: Int = 0
+        private set
     @Volatile private var failed = false
 
     /** Why the model last failed (download, load or a picture), for the sync report. */
@@ -198,7 +213,7 @@ object CleanStreamSceneModel {
             }
             runCatching {
                 val d = dir(context)
-                val loadedHead = head ?: parseHead(File(d, HEAD).readText()).also { head = it }
+                val loadedHead = head ?: loadHead(context).also { head = it }
                 val loadedSession = session ?: guard(context) {
                     val options = OrtSession.SessionOptions().apply {
                         // Two threads: leave the other cores to the player
@@ -213,6 +228,73 @@ object CleanStreamSceneModel {
                 Log.w(TAG, "Scene model could not be loaded: ${it.message}")
                 CrashRecorder.recordHandled("AI scenes (model load)", it)
             }.getOrNull()
+        }
+    }
+
+    /** The trained head when one is saved and valid, else the prompt head. */
+    private fun loadHead(context: Context): AiSceneHead {
+        val trained = File(dir(context), TRAINED_HEAD)
+        if (trained.isFile) {
+            runCatching { parseHead(trained.readText()) }.getOrNull()?.takeIf { validHead(it) }?.let {
+                headVersion = context.getSharedPreferences(HEAD_PREFS, Context.MODE_PRIVATE).getInt(KEY_VERSION, 0)
+                return it
+            }
+            trained.delete()
+        }
+        headVersion = 0
+        return parseHead(File(dir(context), HEAD).readText())
+    }
+
+    private fun validHead(h: AiSceneHead): Boolean =
+        h.classes == listOf("safe", "kissing", "nudity", "sex") && h.rows.isNotEmpty() &&
+            h.rows.all { r -> r.size == 512 && r.all { it.isFinite() } } && h.rowBias.all { it.isFinite() } &&
+            h.rowClass.all { it in h.classes.indices } && h.scale.isFinite()
+
+    /**
+     * Asks the skip server which head the TVs should use (at most every 6 hours) and saves
+     * a newer trained one. Runs on a background thread. The new head is used from the next
+     * picture on.
+     */
+    fun refreshHead(context: Context, serverUrl: String) {
+        val prefs = context.applicationContext.getSharedPreferences(HEAD_PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong(KEY_CHECKED_AT, 0L) < HEAD_CHECK_EVERY_MS) return
+        val have = prefs.getInt(KEY_VERSION, 0)
+        runCatching {
+            val conn = URL("${serverUrl.trimEnd('/')}/api/scene-head?have=$have").openConnection() as HttpURLConnection
+            conn.connectTimeout = 15_000
+            conn.readTimeout = 30_000
+            val text = try {
+                if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
+            val json = org.json.JSONObject(text)
+            val version = json.optInt("version", 0)
+            val trained = File(dir(context).apply { mkdirs() }, TRAINED_HEAD)
+            when {
+                version == 0 -> {
+                    // Back to the first head
+                    if (trained.delete() || have != 0) {
+                        prefs.edit().putInt(KEY_VERSION, 0).apply()
+                        synchronized(this) { head = null }
+                    }
+                }
+                version != have && json.has("head") -> {
+                    val headText = json.getJSONObject("head").toString()
+                    val parsed = parseHead(headText)
+                    if (!validHead(parsed)) error("the new head is not valid")
+                    val part = File(trained.parentFile, "$TRAINED_HEAD.part")
+                    part.writeText(headText)
+                    if (!part.renameTo(trained)) error("could not save the new head")
+                    prefs.edit().putInt(KEY_VERSION, version).apply()
+                    synchronized(this) { head = null }
+                }
+            }
+            prefs.edit().putLong(KEY_CHECKED_AT, now).apply()
+        }.onFailure {
+            Log.w(TAG, "Scene head check failed: ${it.message}")
         }
     }
 
@@ -233,9 +315,17 @@ object CleanStreamSceneModel {
         return AiSceneHead(classes, json.optDouble("scale", 100.0).toFloat(), rows, rowClass, rowBias)
     }
 
+    /** Scores per kind for a picture, and each part's embedding (for teaching the head). */
+    class Result(val scores: Map<AiSceneKind, Float>, val embeddings: List<FloatArray>)
+
     /** Scores per kind for [bitmap] (any size); null when the model can't run. */
-    fun score(context: Context, bitmap: Bitmap): Map<AiSceneKind, Float>? {
-        val (s, h) = ready(context) ?: return null
+    fun score(context: Context, bitmap: Bitmap): Map<AiSceneKind, Float>? = scoreDetailed(context, bitmap)?.scores
+
+    /** Like [score], with the embedding of each part (one, or three for a wide picture). */
+    fun scoreDetailed(context: Context, bitmap: Bitmap): Result? {
+        val (s, _) = ready(context) ?: return null
+        // The head can be swapped by refreshHead: load the current one
+        val h = head ?: ready(context)?.second ?: return null
         return runCatching {
             val w = bitmap.width
             val ht = bitmap.height
@@ -243,16 +333,18 @@ object CleanStreamSceneModel {
             val lefts = if (w > ht * 1.9f) listOf(0, (w - side) / 2, w - side) else listOf((w - side) / 2)
             val tops = (ht - side) / 2
             val best = HashMap<AiSceneKind, Float>()
+            val embeddings = ArrayList<FloatArray>(lefts.size)
             for (left in lefts) {
                 val part = Bitmap.createBitmap(bitmap, left, tops, side, side)
                 val scaled = Bitmap.createScaledBitmap(part, SIZE, SIZE, true)
                 if (part !== bitmap && part !== scaled) part.recycle()
                 val embedding = try { embed(context, s, scaled) } finally { if (scaled !== bitmap) scaled.recycle() }
+                embeddings += embedding
                 CleanStreamSceneRules.kindScores(CleanStreamSceneRules.score(h, embedding)).forEach { (k, v) ->
                     if (v > (best[k] ?: 0f)) best[k] = v
                 }
             }
-            best.toMap()
+            Result(best.toMap(), embeddings)
         }.onFailure {
             lastError = "picture: ${it.javaClass.simpleName}: ${it.message?.take(200)}"
             Log.w(TAG, "Scene model failed on a picture: ${it.message}")

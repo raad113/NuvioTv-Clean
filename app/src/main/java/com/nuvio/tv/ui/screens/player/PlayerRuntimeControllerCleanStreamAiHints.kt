@@ -306,6 +306,8 @@ internal fun PlayerRuntimeController.answerCleanStreamAiCard(answer: CleanStream
         CleanStreamAiAnswer.NOT_A_SCENE -> {
             // Not sent as a hint, and no card for this part again
             cleanAiDismissed += (startMs - 2_000L) to (position + 20_000L)
+            // Teaches the scene filter too, when it ran (editors only)
+            teachCleanStream(com.nuvio.tv.core.cleanstream.CleanStreamSceneTeaching.SAFE, "not_a_scene", startMs, position)
             cleanAiCardQuietUntilMs = position + AI_CARD_QUIET_MS
         }
         CleanStreamAiAnswer.CLOSE -> Unit

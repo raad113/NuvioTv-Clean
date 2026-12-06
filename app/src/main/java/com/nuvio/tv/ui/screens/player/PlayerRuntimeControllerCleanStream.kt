@@ -745,6 +745,10 @@ internal fun PlayerRuntimeController.chooseCleanStreamMark(kind: CleanStreamMark
     }
     val contentKey = cleanContentKey ?: return
     val config = CleanStreamSettings.current
+    // An editor's mark also teaches the AI (on-screen times; kissing, nudity and sex only)
+    com.nuvio.tv.core.cleanstream.CleanStreamSceneTeaching.labelFor(kind.category, kind.severity)?.let { label ->
+        teachCleanStream(label, "mark", mark.first + config.offsetMs, mark.second + config.offsetMs)
+    }
     launchCleanStream("cleanstream") {
         // This copy's fingerprint, so other copies of the film can line the scene up
         val ref = withTimeoutOrNull(15_000L) { cleanStreamLocalTimeline() }

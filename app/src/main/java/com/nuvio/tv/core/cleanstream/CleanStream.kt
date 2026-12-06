@@ -897,6 +897,37 @@ object CleanStreamClient {
     }
 
     /**
+     * Editors only: examples for teaching the AI scene filter (CleanStreamSceneTeaching),
+     * the embeddings of a few pictures per moment and what the moment was. Never a
+     * picture; the file's name and size only, never its link. True when accepted.
+     */
+    suspend fun teach(
+        serverUrl: String,
+        contentId: String,
+        bags: List<TeachBag>,
+        copy: CleanStreamCopy?,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val id = URLEncoder.encode(contentId, "UTF-8").replace("%3A", ":")
+        val list = org.json.JSONArray()
+        bags.forEach { bag ->
+            val frames = org.json.JSONArray()
+            bag.frames.forEach { f ->
+                val tiles = org.json.JSONArray()
+                f.tiles.forEach { t ->
+                    tiles.put(JSONObject().put("s", t.scale.toDouble())
+                        .put("q", android.util.Base64.encodeToString(t.q, android.util.Base64.NO_WRAP)))
+                }
+                frames.put(JSONObject().put("t", f.positionMs).put("tiles", tiles))
+            }
+            list.put(JSONObject().put("label", bag.label).put("source", bag.source)
+                .put("startMs", bag.startMs).put("endMs", bag.endMs).put("frames", frames))
+        }
+        val payload = JSONObject().put("bags", list)
+        copy?.let { payload.put("copy", it.toJson()) }
+        request("POST", "${serverUrl.trimEnd('/')}/api/teach/$id", payload.toString()) != null
+    }
+
+    /**
      * The starter add-ons the owner picked (see CleanStreamStarterAddons): an empty
      * list when there are none, null when the server couldn't be reached.
      */
