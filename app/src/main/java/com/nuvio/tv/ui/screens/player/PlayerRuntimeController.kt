@@ -633,6 +633,9 @@ class PlayerRuntimeController(
     // NuvioTv-Clean: a big-model look running on the side
     @Volatile internal var cleanAiBigBusy: Boolean = false
     @Volatile internal var cleanAiCheckMsTotal: Long = 0L
+    @Volatile internal var cleanAiModelRuns: Int = 0
+    @Volatile internal var cleanAiBlackFrames: Int = 0
+    @Volatile internal var cleanAiFirstCheckAt: Long = 0L
     @Volatile internal var cleanAiDisabled: Boolean = false
     internal var cleanAiLastFrameAt: Long = 0L
     internal var cleanAiLastSentAt: Long = 0L

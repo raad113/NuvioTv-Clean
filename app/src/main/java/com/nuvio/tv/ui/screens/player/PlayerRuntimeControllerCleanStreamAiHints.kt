@@ -68,6 +68,9 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
         cleanAiColourFrames = 0
         cleanAiBigLooks = 0
         cleanAiCheckMsTotal = 0L
+        cleanAiModelRuns = 0
+        cleanAiBlackFrames = 0
+        cleanAiFirstCheckAt = 0L
         cleanAiBrightened = 0
         cleanAiBigMsTotal = 0L
         cleanAiBigBest = 0f
@@ -112,9 +115,18 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
                     // them first, or the check sees nothing (Troy: 46 of 52 frames dark, build 211)
                     val lit = withContext(cleanAiDispatcher) { brightenCleanStreamFrame(bitmap) }
                     if (lit !== bitmap) cleanAiBrightened++
+                    // A nearly black frame has nothing to find: count it as a clean check without
+                    // running the model (in Troy 76 of 129 frames were, and each cost a full check,
+                    // so checks came only every 7 s, build 218)
+                    val black = withContext(cleanAiDispatcher) { cleanStreamFrameHigh(bitmap) } in 0 until BLACK_FRAME_HIGH
                     val checkStarted = SystemClock.elapsedRealtime()
-                    val boxes = withContext(cleanAiDispatcher) { CleanStreamNudeNet.detectTiled(context, lit) }
-                    cleanAiCheckMsTotal += SystemClock.elapsedRealtime() - checkStarted
+                    val boxes = if (black) {
+                        cleanAiBlackFrames++
+                        emptyList()
+                    } else {
+                        withContext(cleanAiDispatcher) { CleanStreamNudeNet.detectTiled(context, lit) }
+                            ?.also { cleanAiCheckMsTotal += SystemClock.elapsedRealtime() - checkStarted; cleanAiModelRuns++ }
+                    }
                     if (lit !== bitmap) lit.recycle()
                     bitmap.recycle()
                     val nudeNet = com.nuvio.tv.core.cleanstream.CleanStreamNudeNet
@@ -128,6 +140,7 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
                     } else if (cleanAiKey == key) {
                         cleanAiFrames += AiFrame(positionMs, boxes)
                         cleanAiChecks++
+                        if (cleanAiFirstCheckAt == 0L) cleanAiFirstCheckAt = SystemClock.elapsedRealtime()
                         noteCleanStreamAiFrame(positionMs, boxes)
                         maybeShowCleanStreamAiCard(positionMs)
                         // Something that may be nudity: the big model takes a second look on the
@@ -185,7 +198,9 @@ private fun PlayerRuntimeController.sendCleanStreamAiHints(key: String) {
             " · seen: faces in $cleanAiFaceFrames, dark $cleanAiDarkFrames, exposed parts in $cleanAiExposedFrames" +
             (if (cleanAiColourFrames > 0) ", colour R${cleanAiColourSum[0] / cleanAiColourFrames} G${cleanAiColourSum[1] / cleanAiColourFrames} B${cleanAiColourSum[2] / cleanAiColourFrames}" else "") +
             ", brightened $cleanAiBrightened" +
-            (if (cleanAiChecks > 0) ", ${cleanAiCheckMsTotal / cleanAiChecks} ms a check" else "") +
+            ", black (not checked) $cleanAiBlackFrames" +
+            (if (cleanAiModelRuns > 0) ", ${cleanAiCheckMsTotal / cleanAiModelRuns} ms a check" else "") +
+            (if (cleanAiChecks > 1 && cleanAiFirstCheckAt > 0L) ", one check every %.1f s".format(java.util.Locale.US, (SystemClock.elapsedRealtime() - cleanAiFirstCheckAt) / 1000f / cleanAiChecks) else "") +
             ", big model ${CleanStreamNudeNet.bigState}" +
             (if (cleanAiBigLooks > 0) " (${cleanAiBigLooks} looks, ${cleanAiBigMsTotal / cleanAiBigLooks} ms each, best " +
                 (cleanAiBigBestLabel?.let { "%.2f %s at %s".format(java.util.Locale.US, cleanAiBigBest, it.lowercase(), formatDiagTime(cleanAiBigBestAtMs)) } ?: "none") + ")" else "") +
@@ -384,6 +399,29 @@ internal fun brightenCleanStreamFrame(bitmap: Bitmap): Bitmap {
     val w = bitmap.width
     val h = bitmap.height
     if (w <= 0 || h <= 0) return bitmap
+    val high = cleanStreamFrameHigh(bitmap)
+    if (high < 0) return bitmap
+    // Already bright enough, or truly black (nothing to bring out)
+    // Nearly black frames are mostly noise once brightened, which the model took for skin
+    // (build 214): leave them, and brighten the rest at most 4 times
+    if (high >= 180 || high < BLACK_FRAME_HIGH) return bitmap
+    val gain = (180f / high).coerceAtMost(4f)
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val paint = android.graphics.Paint().apply {
+        colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setScale(gain, gain, gain, 1f) })
+    }
+    android.graphics.Canvas(out).drawBitmap(bitmap, 0f, 0f, paint)
+    return out
+}
+
+/** Below this (brightest parts, 0-255) a frame is nearly black: nothing to see or brighten. */
+internal const val BLACK_FRAME_HIGH = 30
+
+/** How bright the brightest parts of [bitmap] are (98th percentile of a grid of points, 0-255); -1 when empty. */
+internal fun cleanStreamFrameHigh(bitmap: Bitmap): Int {
+    val w = bitmap.width
+    val h = bitmap.height
+    if (w <= 0 || h <= 0) return -1
     val values = ArrayList<Int>(64 * 36)
     val stepX = maxOf(1, w / 64)
     val stepY = maxOf(1, h / 36)
@@ -397,20 +435,9 @@ internal fun brightenCleanStreamFrame(bitmap: Bitmap): Bitmap {
         }
         y += stepY
     }
-    if (values.isEmpty()) return bitmap
+    if (values.isEmpty()) return -1
     values.sort()
-    val high = values[(values.size * 98 / 100).coerceAtMost(values.lastIndex)]
-    // Already bright enough, or truly black (nothing to bring out)
-    // Nearly black frames are mostly noise once brightened, which the model took for skin
-    // (build 214): leave them, and brighten the rest at most 4 times
-    if (high >= 180 || high < 30) return bitmap
-    val gain = (180f / high).coerceAtMost(4f)
-    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    val paint = android.graphics.Paint().apply {
-        colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setScale(gain, gain, gain, 1f) })
-    }
-    android.graphics.Canvas(out).drawBitmap(bitmap, 0f, 0f, paint)
-    return out
+    return values[(values.size * 98 / 100).coerceAtMost(values.lastIndex)]
 }
 
 /** Average red, green and blue (0-255) of the copied frame, from a grid of points. */
