@@ -219,10 +219,11 @@ private fun CastDetailContent(
     val firstPosterFocusRequester = remember { FocusRequester() }
 
     // NuvioTv-Clean: the film the viewer moved to takes over the top of the page (the owner's
-    // pick). The row gets focus by itself when the page opens: that first focus keeps the
-    // person, so they are seen first. Leaving the row or Back shows the person again.
+    // pick). The page opens on the person's photo; Down goes to the films. Leaving the row,
+    // Up or Back shows the person again.
     var shownFilm by remember(person.tmdbId) { mutableStateOf<MetaPreview?>(null) }
-    var rowFocusCount by remember(person.tmdbId) { mutableIntStateOf(0) }
+    // The page opens on the person's photo once per visit (not again when coming back from a film)
+    var initialFocusDone by rememberSaveable(person.tmdbId) { mutableStateOf(false) }
     var filmExtras by remember { mutableStateOf<com.nuvio.tv.core.tmdb.TmdbEnrichment?>(null) }
     LaunchedEffect(shownFilm?.id) {
         filmExtras = null
@@ -230,7 +231,8 @@ private fun CastDetailContent(
         kotlinx.coroutines.delay(250) // moving quickly along the row asks for nothing
         filmExtras = loadFilmExtras(film)
     }
-    BackHandler(enabled = shownFilm != null) { shownFilm = null }
+    var focusPortraitToken by remember { mutableIntStateOf(0) }
+    BackHandler(enabled = shownFilm != null) { shownFilm = null; focusPortraitToken++ }
 
     var isBiographyTruncated by rememberSaveable(person.tmdbId) { mutableStateOf(false) }
 
@@ -328,7 +330,10 @@ private fun CastDetailContent(
                             onBiographyExpandedChange(!isBiographyExpanded)
                         }
                     },
-                    modifier = if (isBiographyExpanded) Modifier.fillMaxHeight() else Modifier
+                    modifier = if (isBiographyExpanded) Modifier.fillMaxHeight() else Modifier,
+                    requestInitialFocus = !initialFocusDone,
+                    focusToken = focusPortraitToken,
+                    onInitialFocusDone = { initialFocusDone = true }
                 )
                 }
 
@@ -360,14 +365,11 @@ private fun CastDetailContent(
                             onItemLongPress = { item ->
                                 posterOptions.show(item, null)
                             },
-                            onItemFocused = { item ->
-                                rowFocusCount++
-                                if (rowFocusCount > 1 || pendingRestoreItemId != null) shownFilm = item
-                            },
+                            onItemFocused = { item -> shownFilm = item },
                             onRowFocusLost = { shownFilm = null },
-                            // Up from the row first brings the person back (the film's top
-                            // part has nothing to move to); a second Up reaches their photo
-                            onUpPressed = { if (shownFilm != null) { shownFilm = null; true } else false },
+                            // Up from the row brings the person back and moves to their photo
+                            // (drawn again first, so it is focused once it is there)
+                            onUpPressed = { shownFilm = null; focusPortraitToken++; true },
                             isItemWatched = isItemWatched
                         )
                     }
@@ -393,11 +395,21 @@ private fun HeroSection(
     isBiographyTruncated: Boolean,
     onBiographyTruncationChanged: (Boolean) -> Unit,
     onPortraitClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    requestInitialFocus: Boolean = false,
+    focusToken: Int = 0,
+    onInitialFocusDone: () -> Unit = {}
 ) {
     val portraitFocusRequester = remember { FocusRequester() }
     val biographyScrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(focusToken) {
+        if (requestInitialFocus || focusToken > 0) {
+            portraitFocusRequester.requestFocusAfterFrames()
+            onInitialFocusDone()
+        }
+    }
 
     LaunchedEffect(isBiographyExpanded) {
         if (isBiographyExpanded) {
@@ -419,9 +431,9 @@ private fun HeroSection(
                 .width(160.dp)
                 .height(240.dp)
                 .focusRequester(portraitFocusRequester)
-                .focusProperties {
-                    canFocus = isBiographyExpanded || isBiographyTruncated
-                }
+                // NuvioTv-Clean: the page opens on the photo (the owner's request), so it can always
+                // take focus; OK opens the full life story only when it is cut off
+                .focusProperties { canFocus = true }
                 .onPreviewKeyEvent { event ->
                     if (!isBiographyExpanded || event.type != KeyEventType.KeyDown) {
                         false
@@ -703,16 +715,8 @@ private fun FilmographyRow(
                 onClick = { onItemClick(item) },
                 onLongPress = { onItemLongPress(item) },
                 isWatched = isItemWatched(item),
-                modifier = if (isFirstItem) {
-                    Modifier.onGloballyPositioned {
-                        if (!hasRequestedInitialFocus.value) {
-                            hasRequestedInitialFocus.value = true
-                            runCatching { firstItemFocusRequester.requestFocus() }
-                        }
-                    }
-                } else {
-                    Modifier
-                },
+                // NuvioTv-Clean: no focus on the first film when the page opens: the photo has it
+                modifier = Modifier,
                 posterCardStyle = posterCardStyle,
                 showLabel = true,
                 // NuvioTv-Clean: the whole name and the year, as in the rest of the app
