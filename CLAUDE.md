@@ -212,7 +212,11 @@ nothing happens by itself (95 % of one episode had put a half-marked show in the
 **AI scene hints (editors).** Setting "Find possible scenes with AI (editors)" (off
 by default, shown only with an editor key). While playing, the frame on screen is
 copied every 3 s (`PixelCopy`, ExoPlayer only, not mpv) and checked on the TV with
-NudeNet 320n (`assets/nudenet`, AGPL-3.0, ONNX Runtime; `CleanStreamNudeNet`). Rules
+NudeNet 320n (`assets/nudenet`, AGPL-3.0, ONNX Runtime; `CleanStreamNudeNet`). The APK holds one
+`libonnxruntime.so`, sherpa-onnx's 1.28.2 (onnxruntime-android 1.28.2 isn't on Maven, so
+the app uses 1.28.0); the build rewrites the version label `libonnxruntime4j_jni.so` asks
+for to match it (`patchOrtJniVersion` in `app/build.gradle.kts`, after native libs are
+merged). Without it the check never ran: "cannot locate symbol OrtGetApiBase" (build 184). Rules
 in `CleanStreamAiHintRules` (pure Kotlin, tested): nudity = exposed parts >= 0.5 on
 2 of 3 frames; sex = nudity with 2 faces; kissing = 2 big faces touching on 2 frames.
 Hints (not already in the skip data) go to `POST /api/hints` with `source: "ai"`

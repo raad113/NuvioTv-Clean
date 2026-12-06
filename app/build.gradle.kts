@@ -447,15 +447,102 @@ sentry {
 }
 
 // NuvioTv-Clean: libonnxruntime.so comes from both sherpa-onnx (1.28.2) and onnxruntime-android
-// (1.28.0); either works for both, so one copy is kept
+// (1.28.0) and the APK holds one copy (sherpa-onnx's). Its functions carry the version label
+// VERS_1.28.2, while onnxruntime-android's libonnxruntime4j_jni.so (the AI picture check) asks
+// for VERS_1.28.0, so on the TV it failed with 'cannot locate symbol "OrtGetApiBase"' (build
+// 184, sync report). Both are ONNX Runtime API 28, so after the native libraries are merged the
+// label the JNI library asks for (and its hash) is changed to the one the packed runtime has.
 android.packaging.jniLibs.pickFirsts.add("lib/*/libonnxruntime.so")
+
+fun ortElfHash(name: ByteArray): Long {
+    var h = 0L
+    for (b in name) {
+        h = ((h shl 4) + (b.toLong() and 0xFF)) and 0xFFFFFFFFL
+        val g = h and 0xF0000000L
+        if (g != 0L) h = h xor (g ushr 24)
+        h = h and g.inv() and 0xFFFFFFFFL
+    }
+    return h
+}
+
+/** Rewrites the version label [old] needed by an ELF library to [new] (same length); returns how many. */
+fun patchOrtJniVersion(file: java.io.File, old: String, new: String): Int {
+    require(old.length == new.length)
+    val data = file.readBytes()
+    if (data.size < 64 || data[0] != 0x7F.toByte() || data[1] != 'E'.code.toByte()) return 0
+    val is64 = data[4].toInt() == 2
+    val buf = java.nio.ByteBuffer.wrap(data).order(if (data[5].toInt() == 1) java.nio.ByteOrder.LITTLE_ENDIAN else java.nio.ByteOrder.BIG_ENDIAN)
+    fun u16(o: Int) = buf.getShort(o).toInt() and 0xFFFF
+    fun u32(o: Int) = buf.getInt(o).toLong() and 0xFFFFFFFFL
+    fun word(o: Int) = if (is64) buf.getLong(o) else u32(o)
+    val shoff = word(if (is64) 0x28 else 0x20).toInt()
+    val shentsize = u16(if (is64) 0x3A else 0x2E)
+    val shnum = u16(if (is64) 0x3C else 0x30)
+    // Section header: type, offset, link
+    fun section(i: Int): Triple<Long, Int, Int> {
+        val b = shoff + i * shentsize
+        return if (is64) Triple(u32(b + 4), buf.getLong(b + 24).toInt(), buf.getInt(b + 40))
+        else Triple(u32(b + 4), buf.getInt(b + 16), buf.getInt(b + 24))
+    }
+    val oldBytes = old.toByteArray()
+    val newBytes = new.toByteArray()
+    var patched = 0
+    for (i in 0 until shnum) {
+        val (type, off, link) = section(i)
+        if (type != 0x6FFFFFFEL) continue // SHT_GNU_verneed
+        val strOff = section(link).second
+        var vn = off
+        while (true) {
+            val cnt = u16(vn + 2)
+            var va = vn + u32(vn + 8).toInt()
+            for (k in 0 until cnt) {
+                val s = strOff + u32(va + 8).toInt()
+                var e = s
+                while (data[e] != 0.toByte()) e++
+                if (data.copyOfRange(s, e).contentEquals(oldBytes)) {
+                    newBytes.copyInto(data, s)
+                    buf.putInt(va, ortElfHash(newBytes).toInt())
+                    patched++
+                }
+                val next = u32(va + 12).toInt()
+                if (next == 0) break
+                va += next
+            }
+            val next = u32(vn + 12).toInt()
+            if (next == 0) break
+            vn += next
+        }
+    }
+    if (patched > 0) file.writeBytes(data)
+    return patched
+}
+
+/** The ONNX Runtime version label a library defines or needs ("VERS_1.28.2"), from its bytes. */
+fun ortVersionLabel(file: java.io.File): String? =
+    Regex("VERS_1\\.\\d+\\.\\d+").find(String(file.readBytes(), Charsets.ISO_8859_1))?.value
+
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }.configureEach {
+    doLast {
+        outputs.files.asFileTree.matching { include("**/libonnxruntime4j_jni.so") }.forEach { jni ->
+            val runtime = java.io.File(jni.parentFile, "libonnxruntime.so")
+            if (!runtime.exists()) return@forEach
+            val have = ortVersionLabel(runtime) ?: return@forEach
+            val want = ortVersionLabel(jni) ?: return@forEach
+            if (have == want) return@forEach
+            val n = patchOrtJniVersion(jni, want, have)
+            if (n == 0) throw GradleException("Couldn't match ${jni.path} to ONNX Runtime $have")
+            logger.lifecycle("NuvioTv-Clean: ${jni.parentFile.name}/libonnxruntime4j_jni.so now uses $have (was $want)")
+        }
+    }
+}
 
 dependencies {
     // Isolated ranked-regex matcher: preserves lookarounds while enforcing a read budget on Android.
     implementation("com.github.florianingerl.util:regex:1.1.11")
     // NuvioTv-Clean: runs NudeNet (assets/nudenet, AGPL-3.0) for the editors' AI scene hints.
     // sherpa-onnx (reshaped.gradle) already ships libonnxruntime.so 1.28.2: use the same 1.28
-    // line, and keep one copy of the shared library (packaging pickFirsts below).
+    // line (1.28.2 isn't on Maven), keep sherpa-onnx's copy, and point the JNI library at it
+    // (patchOrtJniVersion above).
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     val composeBom = platform("androidx.compose:compose-bom:2026.05.01")
