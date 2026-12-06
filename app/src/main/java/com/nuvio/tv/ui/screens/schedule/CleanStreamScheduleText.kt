@@ -35,8 +35,8 @@ internal object ScheduleText {
             days == 0L -> CleanText.t("Today", "اليوم")
             days == 1L -> CleanText.t("Tomorrow", "غداً")
             days == -1L -> CleanText.t("Yesterday", "أمس")
-            days < 0 -> CleanText.t("${-days} days ago", "قبل ${-days} أيام")
-            days <= 7 -> CleanText.t("In $days days · ${weekdayLong(date)}", "بعد $days أيام · ${weekdayLong(date)}")
+            days < 0 -> CleanText.t("${-days} days ago", "قبل ${com.nuvio.tv.core.cleanstream.CleanStreamBadges.arabicDays(-days)}")
+            days <= 7 -> CleanText.t("In $days days · ${weekdayLong(date)}", "بعد ${com.nuvio.tv.core.cleanstream.CleanStreamBadges.arabicDays(days)} · ${weekdayLong(date)}")
             else -> CleanText.t("On ${fullDate(date, today)}", "في ${fullDate(date, today)}")
         }
     }

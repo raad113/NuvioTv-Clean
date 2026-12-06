@@ -144,28 +144,51 @@ object CleanStreamBadges {
      * Short text for the bottom tab, only for titles not out yet:
      * "Digital in 5 days", "Out tomorrow", "Premieres on 12 Mar",
      * "S2E5 today", "In cinemas"; null when the title is already out.
+     * In Arabic: "يُعرض رقمياً بعد 3 أيام", "م2 ح5 اليوم"...
      */
     fun upcomingText(badge: Badge, today: java.time.LocalDate = java.time.LocalDate.now()): String? {
         val kind = badge.upcomingKind ?: return null
-        if (kind == "cinema") return "In cinemas"
+        if (kind == "cinema") return CleanText.t("In cinemas", "في السينما")
         val date = badge.upcomingDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: return null
         val days = java.time.temporal.ChronoUnit.DAYS.between(today, date)
         if (days < 0) return null // already out; the answer was older than today
+        val arabic = CleanText.arabic
         val whenText = when {
-            days == 0L -> "today"
-            days == 1L -> "tomorrow"
-            days <= 60L -> "in $days days"
+            days == 0L -> CleanText.t("today", "اليوم")
+            days == 1L -> CleanText.t("tomorrow", "غداً")
+            days <= 60L -> if (arabic) "بعد ${arabicDays(days)}" else "in $days days"
             else -> {
-                val month = date.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
-                if (date.year == today.year) "on ${date.dayOfMonth} $month" else "on ${date.dayOfMonth} $month ${date.year}"
+                val locale = if (arabic) java.util.Locale("ar") else java.util.Locale.ENGLISH
+                val style = if (arabic) java.time.format.TextStyle.FULL else java.time.format.TextStyle.SHORT
+                val month = date.month.getDisplayName(style, locale)
+                val day = if (date.year == today.year) "${date.dayOfMonth} $month" else "${date.dayOfMonth} $month ${date.year}"
+                CleanText.t("on $day", "في $day")
             }
         }
         return when (kind) {
-            "digital" -> "Digital $whenText"
-            "release" -> "Out $whenText"
-            "premiere" -> "Premieres $whenText"
-            "episode" -> "${badge.upcomingLabel ?: "New episode"} $whenText"
+            "digital" -> CleanText.t("Digital $whenText", "يُعرض رقمياً $whenText")
+            "release" -> CleanText.t("Out $whenText", "يصدر $whenText")
+            "premiere" -> CleanText.t("Premieres $whenText", "العرض الأول $whenText")
+            "episode" -> "${episodeLabel(badge.upcomingLabel, arabic)} $whenText"
             else -> null
         }
+    }
+
+    /** "3 أيام", "يومين", "11 يوماً": Arabic counts days differently by number. */
+    internal fun arabicDays(days: Long): String = when {
+        days == 1L -> "يوم"
+        days == 2L -> "يومين"
+        days in 3L..10L -> "$days أيام"
+        else -> "$days يوماً"
+    }
+
+    private val EpisodeCode = Regex("""^S(\d+)E(\d+)$""", RegexOption.IGNORE_CASE)
+
+    /** The server's "S1E6" becomes "م1 ح6" (season 1, episode 6) in Arabic. */
+    private fun episodeLabel(label: String?, arabic: Boolean): String {
+        if (label == null) return CleanText.t("New episode", "حلقة جديدة")
+        if (!arabic) return label
+        val m = EpisodeCode.find(label.trim()) ?: return label
+        return "م${m.groupValues[1]} ح${m.groupValues[2]}"
     }
 }
