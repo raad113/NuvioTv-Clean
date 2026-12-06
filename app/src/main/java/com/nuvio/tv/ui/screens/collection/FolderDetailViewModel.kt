@@ -25,6 +25,8 @@ import com.nuvio.tv.domain.model.HomeLayout
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.TmdbCollectionSource
 import com.nuvio.tv.domain.model.TraktCollectionSource
+import com.nuvio.tv.domain.model.TraktListSort
+import com.nuvio.tv.domain.model.TraktSortHow
 import com.nuvio.tv.domain.model.TmdbCollectionMediaType
 import com.nuvio.tv.domain.model.enabledAddons
 import com.nuvio.tv.domain.model.findCollectionCatalog
@@ -1808,5 +1810,10 @@ internal fun traktListFallback(source: AddonCatalogCollectionSource, title: Stri
     } else {
         TmdbCollectionMediaType.MOVIE
     }
-    return TraktCollectionSource(title = title.ifBlank { "Trakt list $listId" }, traktListId = listId, mediaType = mediaType)
+    // Newest first: shared lists (an actor's films) come in their author's order, which
+    // looked random (Jack Nicholson's folder)
+    return TraktCollectionSource(
+        title = title.ifBlank { "Trakt list $listId" }, traktListId = listId, mediaType = mediaType,
+        sortBy = TraktListSort.RELEASED.value, sortHow = TraktSortHow.DESC.value,
+    )
 }
