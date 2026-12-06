@@ -151,3 +151,9 @@
 -dontwarn java.beans.Transient
 # JNI entry points belong to the detached seek-preview decoder.
 -keep class com.nuvio.tv.ui.screens.player.seekpreview.engine.ThumbNative { *; }
+
+# NuvioTv-Clean: ONNX Runtime (AI scene hints, CleanStreamNudeNet). Its native code looks up
+# these classes, fields and methods by name (TensorInfo, OrtException, OnnxMap...); R8 had
+# renamed or removed them and the first model run aborted the app (build 187, JniAbort in
+# Java_ai_onnxruntime_OrtSession_run).
+-keep class ai.onnxruntime.** { *; }
