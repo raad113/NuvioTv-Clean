@@ -288,6 +288,33 @@ internal fun PlayerRuntimeController.updateAvailableTracks(tracks: Tracks) {
         pendingAddonSubtitleLanguage = null
     }
 
+    // NuvioTv-Clean: the menu showed a built-in subtitle as chosen while the player had
+    // subtitles off (sync report "chosen: #3 ar (player: off)"; Dept. Q, December 2026): the
+    // player can drop the choice when the video reloads its tracks. Choose it again, by
+    // track id, at most 3 times per video so this can never loop.
+    run {
+        val now = _uiState.value
+        val wanted = now.selectedSubtitleTrackIndex
+        if (selectedSubtitleIndex < 0 && now.selectedAddonSubtitle == null && wanted >= 0 &&
+            subtitleTracks.isNotEmpty() && !isSidecarAddonSubtitleActive() &&
+            subtitleTimingRefreshJob?.isActive != true
+        ) {
+            if (cleanSubtitleReselectStream != currentStreamUrl) {
+                cleanSubtitleReselectStream = currentStreamUrl
+                cleanSubtitleReselectCount = 0
+            }
+            val wantedId = now.subtitleTracks.getOrNull(wanted)?.trackId
+            val index = subtitleTracks.indexOfFirst { wantedId != null && it.trackId == wantedId }
+                .takeIf { it >= 0 } ?: wanted.takeIf { it < subtitleTracks.size }
+            if (index != null && cleanSubtitleReselectCount < 3) {
+                cleanSubtitleReselectCount++
+                cleanDiag("Subtitle: the player had dropped built-in #$index ${subtitleTracks[index].language ?: ""}; chosen again")
+                selectSubtitleTrack(index)
+                selectedSubtitleIndex = index
+            }
+        }
+    }
+
     maybeRestorePendingAudioSelectionAfterSubtitleRefresh(audioTracks)?.let { restoredIndex ->
         selectedAudioIndex = restoredIndex
     }

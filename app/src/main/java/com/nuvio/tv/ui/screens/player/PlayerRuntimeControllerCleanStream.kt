@@ -446,8 +446,13 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
     val key = "${shown?.url}|${english?.url}|${config.customMuteWords}|${sync?.first}|$currentStreamUrl|${state.subtitleDelayMs}|$localKey"
     val shownDelayMs = state.subtitleDelayMs.toLong()
     if (key == cleanSubtitleSourceKey) return
+    val sameVideo = cleanSubtitleSourceKey?.contains("|$currentStreamUrl|") == true
     cleanSubtitleSourceKey = key
-    cleanSubtitleMutes = emptyList()
+    // NuvioTv-Clean: the mutes in use stay until the new ones are ready. Clearing them here
+    // left only the shown subtitle's few words while the English ones were lined up again
+    // (45 mutes fell to 3 after a subtitle change; December 2026)
+    val previousMutes = if (sameVideo) cleanSubtitleMutes else emptyList()
+    if (!sameVideo) cleanSubtitleMutes = emptyList()
 
     launchCleanStream("subtitle mutes") {
         val words = config.customMuteWords
@@ -466,7 +471,9 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
         }
         if (cleanSubtitleSourceKey != key) return@launchCleanStream
         cleanDiag("Mutes: ${mutes.size} from the shown subtitle${shown?.let { " (${it.lang}, synced: ${sync != null}, delay $shownDelayMs ms)" } ?: " (none shown)"}")
-        cleanSubtitleMutes = mutes.sortedBy { it.startMs }
+        // Until the English words are placed again, keep the earlier ones the new list doesn't cover
+        cleanSubtitleMutes = (mutes + previousMutes.filter { p -> mutes.none { it.startMs - 1_000 <= p.endMs && p.startMs <= it.endMs + 1_000 } })
+            .sortedBy { it.startMs }
 
         // 2. Words in the English subtitle, lined up with this copy. Its file may be
         //    timed for another release, so its times are never used as they are.

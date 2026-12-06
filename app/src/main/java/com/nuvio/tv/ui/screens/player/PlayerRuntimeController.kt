@@ -625,6 +625,9 @@ class PlayerRuntimeController(
     internal var cleanFinishDoneKey: String? = null
     // Editors: AI scene hints (PlayerRuntimeControllerCleanStreamAiHints.kt)
     internal var cleanAiKey: String? = null
+    // NuvioTv-Clean: built-in subtitle switched back on after the player dropped it (per stream)
+    internal var cleanSubtitleReselectStream: String? = null
+    internal var cleanSubtitleReselectCount: Int = 0
     internal val cleanAiFrames: MutableList<com.nuvio.tv.core.cleanstream.AiFrame> = java.util.Collections.synchronizedList(mutableListOf())
     @Volatile internal var cleanAiBusy: Boolean = false
     @Volatile internal var cleanAiDisabled: Boolean = false
