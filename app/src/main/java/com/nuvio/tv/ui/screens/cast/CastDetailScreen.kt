@@ -316,7 +316,9 @@ private fun CastDetailContent(
                 Crossfade(
                     targetState = shownFilm.takeIf { !isBiographyExpanded },
                     label = "castHero",
-                    modifier = if (isBiographyExpanded) Modifier.weight(1f) else Modifier
+                    // NuvioTv-Clean: the top part takes what the film row leaves, so the row
+                    // (names and years) is never pushed off the screen
+                    modifier = Modifier.weight(1f)
                 ) { film ->
                 if (film != null) {
                     CastFilmHero(film = film, role = person.roles[film.id], extras = filmExtras)
@@ -428,8 +430,10 @@ private fun HeroSection(
         Card(
             onClick = onPortraitClick,
             modifier = Modifier
-                .width(160.dp)
-                .height(240.dp)
+                // NuvioTv-Clean: a little smaller, so the film row below has room for whole
+                // names on two lines and the year (they were cut off at the screen's bottom)
+                .width(140.dp)
+                .height(210.dp)
                 .focusRequester(portraitFocusRequester)
                 // NuvioTv-Clean: the page opens on the photo (the owner's request), so it can always
                 // take focus; OK opens the full life story only when it is cut off

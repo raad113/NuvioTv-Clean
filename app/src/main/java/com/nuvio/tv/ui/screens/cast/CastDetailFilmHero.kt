@@ -43,7 +43,7 @@ internal fun CastFilmHero(film: MetaPreview, role: String?, extras: TmdbEnrichme
                 top = NuvioTheme.spacing.xxl, bottom = NuvioTheme.spacing.sm
             )
     ) {
-        Column(modifier = Modifier.widthIn(max = 640.dp).height(240.dp)) {
+        Column(modifier = Modifier.widthIn(max = 640.dp).height(210.dp)) {
             val logo = extras?.logo
             if (!logo.isNullOrBlank()) {
                 AsyncImage(
