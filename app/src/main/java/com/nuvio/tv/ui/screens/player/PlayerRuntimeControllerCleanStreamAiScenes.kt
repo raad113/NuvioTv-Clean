@@ -64,8 +64,8 @@ private const val TOO_SLOW_MS = 4_000L
 /** Cache misses in a row (at moments the player should have downloaded) before using the screen instead. */
 private const val MISSES_BEFORE_SCREEN = 15
 
-/** From the screen: the blur stays this long after the last flagged picture. */
-private const val SCREEN_BLUR_HOLD_MS = 4_000L
+/** From the screen: until two clean pictures in a row are seen, the blur lasts this long past the newest picture. */
+private const val SCREEN_BLUR_TAIL_MS = 2_500L
 
 /** From the screen: one check a second while playing. */
 private const val SCREEN_STEP_MS = 1_000L
@@ -91,13 +91,24 @@ internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) 
     // Scenes the viewer said were not nudity stay unblurred
     val notScenes = synchronized(cleanAiNotScenes) { cleanAiNotScenes.toList() }
     val scenes = cleanAiScenes.filterNot { s -> notScenes.any { (a, b) -> s.startMs < b && a < s.endMs } }
-    val blur = if (cleanAiScreenMode) {
-        // From the screen: every flagged kind not allowed is blurred while it lasts, and a few
-        // seconds more, so one clean-looking picture inside a scene doesn't lift the blur
-        // (it flickered on and off, Troy 13:17, December 2026)
-        scenes.any { it.kind !in allowed && positionMs >= it.startMs && positionMs < it.endMs + SCREEN_BLUR_HOLD_MS }
+    // Only scenes near the screen, so the pictures are looked at only when it matters
+    val near = scenes.filter { positionMs >= it.startMs - 30_000L && positionMs < it.endMs + 30_000L }
+    val blur = if (near.isEmpty()) {
+        false
     } else {
-        AiSceneKind.NUDITY !in allowed && CleanStreamSceneRules.blurAt(positionMs, scenes, config.marginMs)
+        val frames = synchronized(cleanAiSceneFrames) { cleanAiSceneFrames.toList() }
+        if (cleanAiScreenMode) {
+            // From the screen: every flagged kind not allowed, shot by shot; the newest part
+            // stays until two clean pictures in a row are seen
+            val kinds = AiSceneKind.entries.toSet() - allowed
+            CleanStreamSceneRules.blurSpans(frames, near, kinds, openEnded = true, tailMs = SCREEN_BLUR_TAIL_MS)
+                .any { (a, b) -> positionMs >= a && positionMs < b }
+        } else {
+            // From the disk cache: nudity, shot by shot (lifted for cutaways), with the safety margin
+            AiSceneKind.NUDITY !in allowed &&
+                CleanStreamSceneRules.blurSpans(frames, near, setOf(AiSceneKind.NUDITY))
+                    .any { (a, b) -> positionMs >= a - config.marginMs && positionMs < b + config.marginMs }
+        }
     }
     if (_uiState.value.cleanAiBlur != blur) {
         if (blur) {

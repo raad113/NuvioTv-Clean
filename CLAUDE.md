@@ -264,8 +264,10 @@ ahead of the screen; data not in the cache = wait and retry, never fetch; a seek
 **Fallback "from the screen"** (HLS/DASH, live TV, not enough free space, a reader that can't open, 15
 cache misses in a row, over 4 s a picture): the picture on screen is copied once a second
 (`grabCleanStreamFrame`, PixelCopy, ExoPlayer only) and scored; it can't look ahead, so every flagged
-kind the profile doesn't allow is **blurred** (nothing is skipped, no card) until the picture is clean,
-and 4 s more (`SCREEN_BLUR_HOLD_MS`; one clean-looking picture had lifted it, Troy 13:17). The report's
+kind the profile doesn't allow is **blurred** (nothing is skipped, no card) until the picture is clean.
+**Blur follows the shots** (`CleanStreamSceneRules.blurSpans`, both ways): it lifts after two clean pictures in a
+row (a cutaway, Troy 5:40 had been blurred whole) and one clean-looking picture keeps it (it had flickered,
+Troy 13:17). The report's
 "from the screen, because ..." gives the reason (`cacheOnlyWhyNot`).
 The sync report says "AI filter: from the disk cache" or "from the screen". Every picture is brightened
 first when dark (`brightenCleanStreamFrame`, as for NudeNet; "brightened N"). Pictures are 224 px high; TinyCLIP ViT-40M/32 (MIT, int8 ONNX, `CleanStreamSceneModel`) gives an

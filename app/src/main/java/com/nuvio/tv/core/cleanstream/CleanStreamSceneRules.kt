@@ -173,6 +173,68 @@ object CleanStreamSceneRules {
     /** True when reading is far enough ahead and can wait. */
     fun aheadEnough(cursorMs: Long, positionMs: Long): Boolean = cursorMs > positionMs + LOOK_AHEAD_MS
 
+    /**
+     * The parts of [scenes] (of [kinds]) to blur, following the shots: a scene is blurred
+     * from its first flagged picture and the blur lifts once two pictures IN A ROW are clean
+     * (a cutaway to someone talking), until the next flagged picture. One clean-looking
+     * picture between flagged ones keeps the blur (it had flickered, Troy 13:17), and a whole
+     * scene was blurred through its cutaways (Troy 5:40, December 2026).
+     * A part starts just after the clean picture before it (or [STEP_MS] before its first
+     * flagged picture) and ends at the first of the two clean pictures. With [openEnded]
+     * (from the screen: the newest picture is now), a part with no two clean pictures after
+     * it yet lasts until [tailMs] after the newest picture; otherwise [tailMs] after its last
+     * flagged picture, or at a single clean picture that ends the scene.
+     */
+    fun blurSpans(
+        frames: List<AiSceneFrame>,
+        scenes: List<AiScene>,
+        kinds: Set<AiSceneKind>,
+        openEnded: Boolean = false,
+        tailMs: Long = STEP_MS,
+    ): List<Pair<Long, Long>> {
+        val sorted = frames.sortedBy { it.positionMs }
+        fun flagged(f: AiSceneFrame) = kinds.any { k -> (f.scores[k] ?: 0f) >= THRESHOLDS.getValue(k) }
+        val out = mutableListOf<Pair<Long, Long>>()
+        for (scene in scenes) {
+            if (scene.kind !in kinds) continue
+            val first = sorted.indexOfFirst { it.positionMs >= scene.startMs }.takeIf { it >= 0 } ?: continue
+            var spanStart: Long? = null
+            var lastFlagMs = 0L
+            var firstCleanMs = 0L
+            var cleanRun = 0
+            var i = first
+            while (i < sorted.size && sorted[i].positionMs <= scene.endMs) {
+                val f = sorted[i]
+                if (flagged(f)) {
+                    if (spanStart == null) {
+                        val prev = sorted.getOrNull(i - 1)?.positionMs
+                        spanStart = if (prev != null && f.positionMs - prev <= MAX_GAP_MS) prev + 1 else f.positionMs - STEP_MS
+                    }
+                    lastFlagMs = f.positionMs
+                    cleanRun = 0
+                } else if (spanStart != null) {
+                    cleanRun++
+                    if (cleanRun == 1) firstCleanMs = f.positionMs
+                    if (cleanRun >= 2) {
+                        out += spanStart.coerceAtLeast(0L) to firstCleanMs
+                        spanStart = null
+                        cleanRun = 0
+                    }
+                }
+                i++
+            }
+            val open = spanStart ?: continue
+            val end = when {
+                // Only while this part reaches the newest picture (an older scene has ended)
+                openEnded && i >= sorted.size -> sorted.last().positionMs + tailMs
+                cleanRun == 1 -> firstCleanMs
+                else -> lastFlagMs + tailMs
+            }
+            out += open.coerceAtLeast(0L) to end
+        }
+        return out.sortedBy { it.first }
+    }
+
     /** True while [positionMs] is inside a nudity scene (with [marginMs] each side): blur. */
     fun blurAt(positionMs: Long, scenes: List<AiScene>, marginMs: Long): Boolean =
         scenes.any { it.kind == AiSceneKind.NUDITY && positionMs >= it.startMs - marginMs && positionMs < it.endMs + marginMs }
