@@ -71,6 +71,12 @@ private const val MISSES_BEFORE_SCREEN = 15
  */
 private const val SCREEN_BLUR_TAIL_MS = 15_000L
 
+/** Rounds of trying the cache reader, a minute apart (the screen is used in between). */
+private const val READER_ROUNDS = 8
+private const val READER_RETRY_MS = 60_000L
+/** Marks a reader failure that trying again won't fix (no decoder can read the film). */
+private const val NO_RETRY = "no-retry:"
+
 /** The cache reader's notes on this TV. */
 private const val READER_PREFS = "cleanstream_ai_reader"
 
@@ -274,61 +280,102 @@ private fun PlayerRuntimeController.startCleanStreamAiScan() {
             !hasDuration -> "no running time (live stream)"
             else -> null
         }
-        var screenWhy = why
-        if (why == null && source != null) {
-            val reader = CleanStreamCacheFrameReader(appContext, source)
-            try {
-                // Opened where the film is playing now: the start of the film is not in the cache
-                // after a resume (build 226: "PlaceholderDataSource cannot be opened"). Two more
-                // tries a few seconds apart, while the player downloads more.
-                // When the software decoder can't decode the film (4K Dolby Vision, build 227),
-                // the TV's own decoder is tried, unless it once disturbed the film on this TV
-                val readerPrefs = appContext.getSharedPreferences(READER_PREFS, android.content.Context.MODE_PRIVATE)
-                val hardwareAllowed = !readerPrefs.getBoolean(KEY_HARDWARE_DISTURBED, false)
-                var hardware = false
-                var opened = false
-                for (attempt in 1..3) {
-                    if (reader.open(startPositionMs = cleanAiScanPositionMs, hardware = hardware)) { opened = true; break }
-                    reader.closePlayer()
-                    if (attempt == 3) break
-                    val decoderFailed = reader.lastError.orEmpty().contains("decod", ignoreCase = true)
-                    if (decoderFailed && !hardware && hardwareAllowed) {
-                        cleanDiag("AI filter: the software decoder can't read this film (${reader.lastError}); trying the TV's video decoder")
-                        hardware = true
-                    } else {
-                        delay(5_000L)
-                    }
-                }
-                if (opened) {
-                    val how = if (reader.usesHardware) " with the TV's video decoder" else ""
-                    cleanAiFilterWay = "from the disk cache$how"
-                    cleanDiag("AI filter: from the disk cache$how (up to what the player has downloaded)")
-                    val reason = runCleanStreamAiCacheScan(reader)
-                    if (reason == null) return@launchCleanStream
-                    screenWhy = "the disk cache stopped working: $reason"
-                    cleanDiag("AI filter: the disk cache stopped working ($reason); using the screen instead")
-                } else {
-                    screenWhy = "the cache reader couldn't open the film: ${reader.lastError}"
-                    cleanDiag("AI filter: the cache reader couldn't open the film (${reader.lastError}); using the screen instead")
-                }
-            } catch (error: Throwable) {
-                // Any reader trouble (also a LinkageError from the player library) means: use the screen
-                if (error is kotlinx.coroutines.CancellationException) throw error
-                screenWhy = "cache reader error: ${error.javaClass.simpleName}"
-                cleanDiag("AI filter: cache reader error (${error.javaClass.simpleName}: ${error.message?.take(120)}); using the screen instead")
-                com.nuvio.tv.core.cleanstream.CrashRecorder.recordHandled("AI filter (cache reader)", RuntimeException(error))
-            } finally {
-                withContext(NonCancellable) { reader.release() }
-            }
-        } else {
+        if (why != null || source == null) {
             cleanDiag("AI filter: $why; using the screen instead")
+            useCleanStreamScreen(why ?: "of an unknown reason")
+            runCleanStreamAiScreenScan()
+            return@launchCleanStream
         }
-        // Fallback: the picture on screen
+        // When the reader can't open the film, the screen is used meanwhile and the reader is
+        // tried again every minute (build 229 tried once at the start, while the player was
+        // still loading, and used the screen for the whole film)
+        for (round in 1..READER_ROUNDS) {
+            val reason = tryCleanStreamCacheReader(appContext, source, round) ?: return@launchCleanStream
+            useCleanStreamScreen(reason.removePrefix(NO_RETRY))
+            if (round == READER_ROUNDS || reason.startsWith(NO_RETRY)) break
+            withTimeoutOrNull(READER_RETRY_MS) { runCleanStreamAiScreenScan() }
+        }
+        runCleanStreamAiScreenScan()
+    }
+}
+
+/** From the screen from now on (until a later reader round works). */
+private fun PlayerRuntimeController.useCleanStreamScreen(why: String) {
+    if (!cleanAiScreenMode) {
         synchronized(cleanAiSceneFrames) { cleanAiSceneFrames.clear() }
         cleanAiScenes = emptyList()
-        cleanAiScreenMode = true
-        cleanAiFilterWay = "from the screen, because ${screenWhy ?: "of an unknown reason"}"
-        runCleanStreamAiScreenScan()
+    }
+    cleanAiScreenMode = true
+    cleanAiFilterWay = "from the screen, because $why"
+}
+
+/**
+ * One round of reading from the disk cache: opens the reader (3 tries; the TV's own decoder
+ * when the software one can't decode the film) and reads until the film ends. Returns null
+ * when it ended normally, else why the screen is used instead.
+ */
+private suspend fun PlayerRuntimeController.tryCleanStreamCacheReader(
+    appContext: android.content.Context,
+    source: PlayerMediaSourceFactory.CacheOnlySource,
+    round: Int,
+): String? {
+    val reader = CleanStreamCacheFrameReader(appContext, source)
+    try {
+        // Opened where the film is playing now: the start of the film is not in the cache
+        // after a resume (build 226: "PlaceholderDataSource cannot be opened").
+        // When the software decoder can't decode the film (4K Dolby Vision, build 227),
+        // the TV's own decoder is tried, unless it once disturbed the film on this TV
+        val readerPrefs = appContext.getSharedPreferences(READER_PREFS, android.content.Context.MODE_PRIVATE)
+        val hardwareAllowed = !readerPrefs.getBoolean(KEY_HARDWARE_DISTURBED, false)
+        var hardware = false
+        var opened = false
+        val errors = mutableListOf<String>()
+        for (attempt in 1..3) {
+            if (reader.open(startPositionMs = cleanAiScanPositionMs, hardware = hardware)) { opened = true; break }
+            errors += (if (hardware) "TV decoder: " else "") + reader.lastError.orEmpty()
+            reader.closePlayer()
+            if (attempt == 3) break
+            val decoderFailed = reader.lastError.orEmpty().contains("decod", ignoreCase = true)
+            if (decoderFailed && !hardware && hardwareAllowed) {
+                cleanDiag("AI filter: the software decoder can't read this film (${reader.lastError}); trying the TV's video decoder")
+                hardware = true
+            } else {
+                delay(5_000L)
+            }
+        }
+        // Safety: the film's player had an error while the TV's decoder was tried: never again here
+        if (hardware && !_uiState.value.error.isNullOrBlank()) {
+            readerPrefs.edit().putBoolean(KEY_HARDWARE_DISTURBED, true).apply()
+        }
+        if (!opened) {
+            val tried = errors.distinct().joinToString(" / ")
+            cleanDiag("AI filter: the cache reader couldn't open the film, try $round of $READER_ROUNDS ($tried); using the screen" +
+                if (round < READER_ROUNDS) ", trying again in a minute" else "")
+            // No decoder on this TV can read the film: trying again won't help
+            val decodersFailed = errors.isNotEmpty() && errors.all { it.contains("decod", ignoreCase = true) } &&
+                (hardware || !hardwareAllowed)
+            return (if (decodersFailed) NO_RETRY else "") + "the cache reader couldn't open the film ($round tries): $tried"
+        }
+        val how = if (reader.usesHardware) " with the TV's video decoder" else ""
+        if (cleanAiScreenMode) {
+            // Switching from the screen: the screen's pictures are dropped, reading starts here
+            synchronized(cleanAiSceneFrames) { cleanAiSceneFrames.clear() }
+            cleanAiScenes = emptyList()
+            cleanAiScreenMode = false
+        }
+        cleanAiFilterWay = "from the disk cache$how"
+        cleanDiag("AI filter: from the disk cache$how (up to what the player has downloaded)")
+        val reason = runCleanStreamAiCacheScan(reader) ?: return null
+        cleanDiag("AI filter: the disk cache stopped working ($reason); using the screen instead")
+        return "the disk cache stopped working: $reason"
+    } catch (error: Throwable) {
+        // Any reader trouble (also a LinkageError from the player library) means: use the screen
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        cleanDiag("AI filter: cache reader error (${error.javaClass.simpleName}: ${error.message?.take(120)}); using the screen instead")
+        com.nuvio.tv.core.cleanstream.CrashRecorder.recordHandled("AI filter (cache reader)", RuntimeException(error))
+        return "cache reader error: ${error.javaClass.simpleName}"
+    } finally {
+        withContext(NonCancellable) { reader.release() }
     }
 }
 
