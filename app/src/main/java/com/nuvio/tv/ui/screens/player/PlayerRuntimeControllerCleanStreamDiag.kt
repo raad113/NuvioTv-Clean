@@ -42,6 +42,12 @@ internal fun PlayerRuntimeController.sendCleanStreamSyncReport() {
         appendLine("Position: ${currentPlaybackPositionMs()?.let { formatDiagTime(it) }}  Length: ${formatDiagTime(currentPlaybackDurationMs())}")
         val selected = state.selectedAddonSubtitle
         appendLine("Selected add-on subtitle: ${selected?.let { "${it.lang} (${it.id.take(24)})" } ?: "none (built-in or off)"}")
+        // Which built-in subtitle is chosen and whether any of its lines reached the screen
+        // (December 2026: a built-in Arabic subtitle stayed blank until it was chosen again)
+        val builtIn = state.subtitleTracks
+        val chosen = builtIn.firstOrNull { it.index == state.selectedSubtitleTrackIndex }
+        val cues = subtitleCueTracker.state.value
+        appendLine("Built-in subtitles: ${builtIn.size}; chosen: ${chosen?.let { "#${it.index} ${it.language ?: "?"} ${it.codec ?: ""}${if (it.isForced) " forced" else ""}${if (it.isSelected) " (player: on)" else " (player: off)"}" } ?: "none"}; subtitle changes on screen: ${cues.version}, showing now: ${if (cues.visible) "yes" else "no"}")
         appendLine("Subtitle delay: ${state.subtitleDelayMs} ms  Sync: ${selected?.url?.let { cleanSubtitleSync(it)?.first } ?: "none"}")
         appendLine("Add-on subtitles: ${state.addonSubtitles.joinToString { it.lang }.take(300)}")
         appendLine(cleanStreamHealthLine())
