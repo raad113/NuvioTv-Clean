@@ -23,9 +23,13 @@ object CleanStreamAiHintRules {
     private const val NUDITY_SCORE = 0.4f
     /** One frame this sure is enough on its own (a short scene may give only one). */
     private const val STRONG_NUDITY_SCORE = 0.6f
-    private const val MIN_FACE_WIDTH = 0.06f
-    private const val MAX_FACE_GAP = 0.02f
-    private const val MAX_FACE_HEIGHT_DIFF = 0.15f
+    // Kissing: two big, sure faces that touch or overlap at the same height. Build 214 showed
+    // many wrong "possible kissing" cards: two people side by side in a conversation passed the
+    // old rule (faces 6 % of the width, up to 2 % apart), so it was tightened (December 2026).
+    private const val FACE_SCORE = 0.6f
+    private const val MIN_FACE_WIDTH = 0.10f
+    private const val MAX_FACE_GAP = 0.0f
+    private const val MAX_FACE_HEIGHT_DIFF = 0.10f
     /** Frames further apart than this are never part of the same hint (a seek, a skip). */
     private const val MAX_GAP_MS = 9_000L
 
@@ -41,7 +45,7 @@ object CleanStreamAiHintRules {
         val nudity = frame.boxes.any { it.label in EXPOSED && it.score >= NUDITY_SCORE }
         val faces = frame.boxes.filter { it.label in FACES && it.score >= MIN_SCORE }
         if (nudity) return if (faces.size >= 2) AiFrameKind.SEX else AiFrameKind.NUDITY
-        val big = faces.filter { it.w >= MIN_FACE_WIDTH }
+        val big = faces.filter { it.w >= MIN_FACE_WIDTH && it.score >= FACE_SCORE }
         for (i in big.indices) for (j in i + 1 until big.size) {
             if (close(big[i], big[j])) return AiFrameKind.KISSING
         }
@@ -57,9 +61,17 @@ object CleanStreamAiHintRules {
         return gap <= MAX_FACE_GAP && heightDiff <= MAX_FACE_HEIGHT_DIFF
     }
 
+    /** Why [frame] counted, for the sync report: the surest exposed part, or the two faces. */
+    fun reason(frame: AiFrame): String {
+        val part = frame.boxes.filter { it.label in EXPOSED }.maxByOrNull { it.score }
+        if (part != null && part.score >= NUDITY_SCORE) return "%s %.2f".format(java.util.Locale.US, part.label.lowercase(), part.score)
+        val faces = frame.boxes.filter { it.label in FACES }.sortedByDescending { it.w }.take(2)
+        return faces.joinToString(" + ") { "face %.2f w%.2f".format(java.util.Locale.US, it.score, it.w) }.ifEmpty { "nothing" }
+    }
+
     /**
      * Hints from the checked frames: a frame counts when 2 of 3 frames in a row around
-     * it are of its kind; counting frames close together (at most 9 s apart) make one
+     * it are of its kind (kissing: all 3); counting frames close together (at most 9 s apart) make one
      * hint, from the first to the last counting frame plus one step.
      */
     fun hints(frames: List<AiFrame>): List<CleanStreamSoundNotes.Hint> {
@@ -70,7 +82,7 @@ object CleanStreamAiHintRules {
             val counting = sorted.indices.filter { i ->
                 kinds[i] == kind && (kind != AiFrameKind.KISSING && strong(sorted[i]) || (maxOf(0, i - 2)..i).any { start ->
                     val window = (start..minOf(sorted.lastIndex, start + 2))
-                    i in window && window.count { kinds[it] == kind } >= 2
+                    i in window && window.count { kinds[it] == kind } >= (if (kind == AiFrameKind.KISSING) 3 else 2)
                 })
             }
             var groupStart: Long? = null

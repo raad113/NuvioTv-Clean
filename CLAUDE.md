@@ -231,7 +231,7 @@ version, a flag is saved around each model load/run; found still set at the next
 app closed during it and Android 11+ recorded a crash or freeze since (not a swipe-away or
 low-memory closing), so the AI setting is turned off and an error report is sent. Rules
 in `CleanStreamAiHintRules` (pure Kotlin, tested): nudity = exposed parts >= 0.4 on
-2 of 3 frames, or one frame >= 0.6 (the owner lowered it from 0.5 in December 2026; Troy reached 0.44); sex = nudity with 2 faces; kissing = 2 big faces touching on 2 frames.
+2 of 3 frames, or one frame >= 0.6 (the owner lowered it from 0.5 in December 2026; Troy reached 0.44); sex = nudity with 2 faces; kissing = 2 big, sure faces (each at least 10 % of the width, score 0.6) touching or overlapping at the same height on 3 checks in a row (build 214 showed many wrong kissing cards from two people side by side; the card's "AI card:" report line now says what was seen). Frames almost black (brightest parts under 30) are not brightened, others at most 4 times (brightened noise looked like skin).
 Wide films are checked in square parts (frame copied 320 px high; left, right and middle for
 2.39:1, boxes merged; padding the whole frame made people too small), and after a frame with any
 exposed part the next check comes in 1 s instead of 3 s. The report's "AI hints:" lines also say

@@ -35,6 +35,21 @@ class CleanStreamAiHintRulesTest {
         CleanStreamAiHintRules.classify(frame(0, box("FACE_FEMALE", x = 0.40f, w = 0.03f), box("FACE_MALE", x = 0.43f, w = 0.03f))),
     )
 
+    // Build 214: two people side by side in a conversation were taken for kissing
+    @Test fun sideBySideFacesAreNotKissing() {
+        assertEquals(AiFrameKind.NONE, CleanStreamAiHintRules.classify(frame(0, box("FACE_FEMALE", x = 0.40f), box("FACE_MALE", x = 0.51f))))
+        assertEquals(AiFrameKind.NONE, CleanStreamAiHintRules.classify(frame(0, box("FACE_FEMALE", x = 0.40f, w = 0.08f), box("FACE_MALE", x = 0.47f, w = 0.08f))))
+        assertEquals(AiFrameKind.NONE, CleanStreamAiHintRules.classify(frame(0, box("FACE_FEMALE", x = 0.40f, score = 0.55f), box("FACE_MALE", x = 0.49f))))
+    }
+
+    @Test fun kissingNeedsThreeInARow() {
+        val kiss = arrayOf(box("FACE_FEMALE", x = 0.40f), box("FACE_MALE", x = 0.49f))
+        assertTrue(CleanStreamAiHintRules.hints(listOf(frame(0, *kiss), frame(3), frame(6, *kiss))).isEmpty())
+        val hints = CleanStreamAiHintRules.hints(listOf(frame(0, *kiss), frame(3, *kiss), frame(6, *kiss)))
+        assertEquals(listOf("kissing"), hints.map { it.kind })
+        assertEquals("female_breast_exposed 0.70", CleanStreamAiHintRules.reason(frame(0, breast)))
+    }
+
     @Test fun hintsNeedTwoOfThree() {
         val two = CleanStreamAiHintRules.hints(listOf(frame(0, breast), frame(3), frame(6, breast)))
         assertEquals(1, two.size)

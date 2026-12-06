@@ -206,13 +206,13 @@ private fun PlayerRuntimeController.maybeShowCleanStreamAiCard(positionMs: Long)
     }
     if (recent.isEmpty()) return
     val kinds = recent.map { CleanStreamAiHintRules.classify(it) }
-    // 2 of the last 3 checks agree, or the newest one alone is very sure of nudity
+    // 2 of the last 3 checks agree (kissing: all 3), or the newest one alone is very sure of nudity
     val newest = recent.last()
     val kind = listOf(
         com.nuvio.tv.core.cleanstream.AiFrameKind.SEX,
         com.nuvio.tv.core.cleanstream.AiFrameKind.NUDITY,
         com.nuvio.tv.core.cleanstream.AiFrameKind.KISSING,
-    ).firstOrNull { k -> kinds.count { it == k } >= 2 }
+    ).firstOrNull { k -> kinds.count { it == k } >= (if (k == com.nuvio.tv.core.cleanstream.AiFrameKind.KISSING) 3 else 2) }
         ?: kinds.last().takeIf { it != com.nuvio.tv.core.cleanstream.AiFrameKind.KISSING && it != com.nuvio.tv.core.cleanstream.AiFrameKind.NONE && CleanStreamAiHintRules.strong(newest) }
         ?: return
     // Not for scenes that are already in the skip data
@@ -224,7 +224,10 @@ private fun PlayerRuntimeController.maybeShowCleanStreamAiCard(positionMs: Long)
         else -> "kissing"
     }
     _uiState.update { it.copy(cleanAiCardKind = name, cleanAiCardStartMs = startMs) }
-    cleanDiag("AI card: possible $name from ${formatDiagTime(startMs)}")
+    // What the AI saw, so a wrong card can be understood from the sync report
+    val why = recent.filterIndexed { i, _ -> kinds[i] == kind }
+        .joinToString("; ") { "${formatDiagTime(it.positionMs)} ${CleanStreamAiHintRules.reason(it)}" }
+    cleanDiag("AI card: possible $name from ${formatDiagTime(startMs)} ($why)")
     cleanAiCardJob?.cancel()
     cleanAiCardJob = launchCleanStream("cleanstream ai card") {
         kotlinx.coroutines.delay(AI_CARD_SHOW_MS)
@@ -360,8 +363,10 @@ internal fun brightenCleanStreamFrame(bitmap: Bitmap): Bitmap {
     values.sort()
     val high = values[(values.size * 98 / 100).coerceAtMost(values.lastIndex)]
     // Already bright enough, or truly black (nothing to bring out)
-    if (high >= 180 || high < 4) return bitmap
-    val gain = (180f / high).coerceAtMost(6f)
+    // Nearly black frames are mostly noise once brightened, which the model took for skin
+    // (build 214): leave them, and brighten the rest at most 4 times
+    if (high >= 180 || high < 30) return bitmap
+    val gain = (180f / high).coerceAtMost(4f)
     val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val paint = android.graphics.Paint().apply {
         colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setScale(gain, gain, gain, 1f) })
