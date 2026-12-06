@@ -2291,7 +2291,10 @@ internal fun ProfilePinOverlay(
     var internalErrorMessage by remember(state) { mutableStateOf<String?>(null) }
     var isInputFocused by remember(state) { mutableStateOf(false) }
     val shakeOffset = remember(state) { androidx.compose.animation.core.Animatable(0f) }
-    val cursorAlpha by rememberInfiniteTransition(label = "pinCursor").animateFloat(
+    // NuvioTv-Clean: read only while drawing (cursorAlpha() inside graphicsLayer), so the blinking
+    // cursor no longer rebuilds the whole PIN screen 60 times a second; that made the dial and the
+    // boxes flicker on TV boxes when a press added work on top (December 2026)
+    val cursorAlphaState = rememberInfiniteTransition(label = "pinCursor").animateFloat(
         initialValue = 0.25f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -2550,7 +2553,7 @@ internal fun ProfilePinOverlay(
                 isWorking = isWorking,
                 isErrorState = isErrorState,
                 isInputFocused = isInputFocused,
-                cursorAlpha = cursorAlpha,
+                cursorAlpha = { cursorAlphaState.value },
                 // NuvioTv-Clean: smaller boxes, so the dial and the help text fit under them
                 compactMode = true,
                 modifier = Modifier.graphicsLayer {
@@ -2558,9 +2561,10 @@ internal fun ProfilePinOverlay(
                 }
             )
 
-            // NuvioTv-Clean: the number wheel (hidden once all four are entered)
-            if (pin.length < ProfilePinLength) {
-                Spacer(modifier = Modifier.height(supportGap))
+            // NuvioTv-Clean: the number wheel. Once all four are entered it is only made invisible,
+            // so it keeps its space and nothing on the screen jumps
+            Spacer(modifier = Modifier.height(supportGap))
+            Box(modifier = Modifier.graphicsLayer { alpha = if (pin.length < ProfilePinLength) 1f else 0f }) {
                 ProfilePinWheel(
                     row = PinWheelRows[pickRow], rowIndex = pickRow, rowCount = PinWheelRows.size,
                     zeroBelow = pickRow == PinWheelRows.lastIndex, compactMode = shouldUseCompactLayout,
@@ -2662,7 +2666,7 @@ private fun ProfilePinBoxes(
     isWorking: Boolean,
     isErrorState: Boolean,
     isInputFocused: Boolean,
-    cursorAlpha: Float,
+    cursorAlpha: () -> Float,
     compactMode: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -2699,31 +2703,22 @@ private fun ProfilePinBoxes(
                 value.length < ProfilePinLength &&
                 isInputFocused &&
                 !isWorking
-            val borderColor by animateColorAsState(
-                targetValue = when {
-                    isErrorState -> Color(0xFFE35D5D)
-                    isFilled -> Color.White.copy(alpha = 0.92f)
-                    isActive -> Color.White
-                    else -> Color.White.copy(alpha = 0.72f)
-                },
-                animationSpec = tween(140),
-                label = "pinBoxBorder"
-            )
-            val backgroundColor by animateColorAsState(
-                targetValue = when {
-                    isErrorState -> Color(0xFF311818).copy(alpha = 0.76f)
-                    isFilled -> Color.White.copy(alpha = 0.07f)
-                    isActive -> Color.White.copy(alpha = 0.04f)
-                    else -> Color.Transparent
-                },
-                animationSpec = tween(140),
-                label = "pinBoxBackground"
-            )
-            val borderWidth by animateDpAsState(
-                targetValue = if (isActive || isErrorState) NuvioTheme.spacing.xxs else NuvioTheme.spacing.hairline,
-                animationSpec = tween(140),
-                label = "pinBoxBorderWidth"
-            )
+            // NuvioTv-Clean: plain white lines that change at once (the owner's "only lines and
+            // dots"): the active box had the theme's coloured ring and every press cross-faded it
+            // to a thick white border on the box just filled, which read as a flicker
+            val borderColor = when {
+                isErrorState -> Color(0xFFE35D5D)
+                isActive -> Color.White
+                isFilled -> Color.White.copy(alpha = 0.92f)
+                else -> Color.White.copy(alpha = 0.72f)
+            }
+            val backgroundColor = when {
+                isErrorState -> Color(0xFF311818).copy(alpha = 0.76f)
+                isFilled -> Color.White.copy(alpha = 0.07f)
+                isActive -> Color.White.copy(alpha = 0.04f)
+                else -> Color.Transparent
+            }
+            val borderWidth = if (isActive || isErrorState) NuvioTheme.spacing.xxs else NuvioTheme.spacing.hairline
 
             Box(
                 modifier = Modifier
@@ -2731,11 +2726,7 @@ private fun ProfilePinBoxes(
                     .clip(RoundedCornerShape(NuvioTheme.radii.xxs))
                     .background(backgroundColor)
                     .border(
-                        border = if (isActive && !isErrorState) {
-                            NuvioTheme.focusRing.border(borderWidth)
-                        } else {
-                            BorderStroke(borderWidth, borderColor)
-                        },
+                        border = BorderStroke(borderWidth, borderColor),
                         shape = RoundedCornerShape(NuvioTheme.radii.xxs)
                     ),
                 contentAlignment = Alignment.Center
@@ -2755,7 +2746,8 @@ private fun ProfilePinBoxes(
                             modifier = Modifier
                                 .width(NuvioTheme.spacing.xxs)
                                 .height(activeCursorHeight)
-                                .background(Color.White.copy(alpha = cursorAlpha))
+                                .graphicsLayer { alpha = cursorAlpha() }
+                                .background(Color.White)
                         )
                     }
                 }
