@@ -1672,6 +1672,7 @@ private fun CreateProfileOverlay(
                         text = com.nuvio.tv.ui.components.filterSummary(skipKinds) + "  ›",
                         isPrimary = false,
                         modifier = Modifier.fillMaxWidth(),
+                        maxLines = 3,
                         enabled = !isCreating,
                         onClick = { showSkipChoices = true }
                     )
@@ -1721,25 +1722,21 @@ private fun CreateProfileOverlay(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
-                    Row(
+                    // One under the other, so "No PIN" / "Add a PIN" are never cut off
+                    OverlayButton(
+                        text = (if (!addPin) "✓ " else "") + com.nuvio.tv.core.cleanstream.CleanText.t("No PIN", "بدون رمز"),
+                        isPrimary = !addPin,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
-                    ) {
-                        OverlayButton(
-                            text = (if (!addPin) "✓ " else "") + com.nuvio.tv.core.cleanstream.CleanText.t("No PIN", "بدون رمز"),
-                            isPrimary = !addPin,
-                            modifier = Modifier.weight(1f),
-                            enabled = !isCreating,
-                            onClick = { addPin = false }
-                        )
-                        OverlayButton(
-                            text = (if (addPin) "✓ " else "") + com.nuvio.tv.core.cleanstream.CleanText.t("Add a PIN", "إضافة رمز"),
-                            isPrimary = addPin,
-                            modifier = Modifier.weight(1f),
-                            enabled = !isCreating,
-                            onClick = { addPin = true }
-                        )
-                    }
+                        enabled = !isCreating,
+                        onClick = { addPin = false }
+                    )
+                    OverlayButton(
+                        text = (if (addPin) "✓ " else "") + com.nuvio.tv.core.cleanstream.CleanText.t("Add a PIN", "إضافة رمز"),
+                        isPrimary = addPin,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isCreating,
+                        onClick = { addPin = true }
+                    )
                     if (addPin) {
                         Text(
                             text = com.nuvio.tv.core.cleanstream.CleanText.t(
@@ -2579,7 +2576,10 @@ internal fun ProfilePinOverlay(
             // NuvioTv-Clean: the number wheel. Once all four are entered it is only made invisible,
             // so it keeps its space and nothing on the screen jumps
             Spacer(modifier = Modifier.height(supportGap))
+            // Always left to right, also in Arabic: ◄ enters the left number (1, 4, 7), so 1
+            // must be drawn on the left (Arabic had mirrored the dial to "3 2 1")
             Box(modifier = Modifier.graphicsLayer { alpha = if (shownPin.length < ProfilePinLength) 1f else 0f }) {
+              CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 ProfilePinWheel(
                     row = PinWheelRows[pickRow], rowIndex = pickRow, rowCount = PinWheelRows.size,
                     zeroBelow = pickRow == PinWheelRows.lastIndex, compactMode = shouldUseCompactLayout,
@@ -2588,6 +2588,7 @@ internal fun ProfilePinOverlay(
                     onRowUp = { if (!isWorking && shownPin.length < ProfilePinLength && pickRow > 0) pickRow -= 1 },
                     onRowDown = { if (!isWorking && shownPin.length < ProfilePinLength && pickRow < PinWheelRows.lastIndex) pickRow += 1 },
                 )
+              }
             }
 
             Spacer(modifier = Modifier.height(supportGap))
@@ -2608,7 +2609,7 @@ internal fun ProfilePinOverlay(
             Text(
                 text = com.nuvio.tv.core.cleanstream.CleanText.t(
                     "▲▼ row  ·  ◄ OK ► number  ·  ▼ on 7 8 9 = 0  ·  Back = delete",
-                    "▲▼ الصف  ·  ◄ OK ► الرقم  ·  ▼ عند 7 8 9 = 0  ·  رجوع = حذف",
+                    "▲▼ الصف  ·  \u2066◄ OK ►\u2069 الرقم  ·  ▼ عند \u20667 8 9\u2069 = 0  ·  رجوع = حذف", // \u2066..\u2069: keep these left to right
                 ),
                 modifier = Modifier.widthIn(max = ProfileSelectionSpacing.PinSupportMaxWidth),
                 // Light and a little larger, so it reads on any profile colour
@@ -2964,6 +2965,7 @@ private fun OverlayButton(
     isPrimary: Boolean,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    maxLines: Int = 1, // NuvioTv-Clean: long texts (the skip summary) may wrap
     onClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -3034,7 +3036,8 @@ private fun OverlayButton(
                 onClick = onClick
             )
             .semantics { role = Role.Button }
-            .padding(horizontal = 28.dp, vertical = NuvioTheme.spacing.md),
+            // NuvioTv-Clean: 16 dp (was 28) so two buttons side by side keep their words
+            .padding(horizontal = 16.dp, vertical = NuvioTheme.spacing.md),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -3042,7 +3045,8 @@ private fun OverlayButton(
             color = textColor,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+            maxLines = maxLines,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center
         )
