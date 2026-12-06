@@ -39,6 +39,8 @@ object CleanStreamSceneModel {
         ENCODER to "a491b82849217173ef6e730448f72a79b8d5d84592e06653d739df69393b3cf9",
         HEAD to "7691fbae32dc7db5bb2bfa26acc21fd01fce5dcac8dbb7bf58c75c544db35438",
     )
+    /** Exact sizes: a different size (a sign-in or error page) is reported, not saved. */
+    private val SIZES = mapOf(ENCODER to 40_202_217L, HEAD to 130_179L)
 
     @Volatile private var session: OrtSession? = null
     @Volatile private var head: AiSceneHead? = null
@@ -73,9 +75,27 @@ object CleanStreamSceneModel {
                 conn.instanceFollowRedirects = true
                 try {
                     if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
+                    // GitHub can answer with a web page (sign-in, error) instead of the file,
+                    // as NudeNet's own link did in build 211: say so in the report
+                    val type = conn.contentType.orEmpty()
+                    if (type.startsWith("text/")) error("got a web page ($type) instead of the file")
                     conn.inputStream.use { input -> part.outputStream().use { input.copyTo(it, 64 * 1024) } }
                 } finally {
                     conn.disconnect()
+                }
+                val expected = SIZES.getValue(name)
+                if (part.length() != expected) {
+                    val looksLikePage = runCatching {
+                        part.inputStream().use { input ->
+                            val start = ByteArray(256)
+                            val n = input.read(start).coerceAtLeast(0)
+                            String(start, 0, n).trimStart().startsWith("<")
+                        }
+                    }.getOrDefault(false)
+                    error(
+                        if (looksLikePage) "got a web page (${part.length()} bytes) instead of the file"
+                        else "got ${part.length()} bytes instead of $expected"
+                    )
                 }
                 if (sha256(part) != sha) error("the downloaded file does not match its SHA-256")
                 if (!part.renameTo(target)) error("could not save the file")

@@ -71,6 +71,8 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
     @Volatile private var currentVodCacheUrl: String? = null
     @Volatile private var currentVodCacheResolvedUrl: String? = null
     @Volatile private var currentVodCacheActive: Boolean = false
+    // NuvioTv-Clean: the cache key of the stream now playing (null = its url), for the AI scene reader
+    @Volatile private var currentVodCacheKey: String? = null
 
     // Called on a loader thread with the url a progressive stream opened at after a redirect.
     @Volatile var onStreamRedirected: ((requestedUrl: String, resolvedUrl: String) -> Unit)? = null
@@ -230,6 +232,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         }
 
         val mediaItem = mediaItemBuilder.build()
+        currentVodCacheKey = cacheKey?.takeIf { it.isNotBlank() && !isHls && !isDash }
 
         Log.i(
             "PlayerMediaSource",
@@ -381,6 +384,26 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
             val cache = synchronized(vodCacheLock) { sharedSimpleCache } ?: return@launch
             clearAllCachedResources(cache)
         }
+    }
+
+    /** NuvioTv-Clean: what the AI scene reader needs to read the playing stream from the disk cache. */
+    data class CacheOnlySource(val dataSourceFactory: DataSource.Factory, val url: String, val cacheKey: String?)
+
+    /**
+     * NuvioTv-Clean: a read-only view of the disk cache for the stream now playing, or null when
+     * this playback doesn't use the cache (off, HLS/DASH, live TV, not enough free space). It has
+     * no upstream: a read of data the player hasn't downloaded yet fails instead of going to the
+     * network, and it never writes to the cache.
+     */
+    fun cacheOnlySource(): CacheOnlySource? {
+        if (!currentVodCacheActive) return null
+        val url = currentVodCacheUrl ?: return null
+        val cache = synchronized(vodCacheLock) { sharedSimpleCache } ?: return null
+        val factory = CacheDataSource.Factory()
+            .setCache(cache)
+            .setUpstreamDataSourceFactory(null)
+            .setCacheWriteDataSinkFactory(null)
+        return CacheOnlySource(factory, url, currentVodCacheKey)
     }
 
     private fun buildVodCacheDataSourceFactory(upstreamFactory: DataSource.Factory, cache: SimpleCache): DataSource.Factory {

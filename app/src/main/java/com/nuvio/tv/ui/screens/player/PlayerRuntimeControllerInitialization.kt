@@ -614,7 +614,11 @@ internal fun PlayerRuntimeController.initializePlayer(
             // first frame, since the stream content is not known here.
             mediaSourceFactory.bufferEngineEnabled = playerSettings.bufferEngineEnabled
             mediaSourceFactory.bufferBudgetManaged = playerSettings.bufferBudgetManaged
-            mediaSourceFactory.vodCacheEnabled = playerSettings.vodCacheEnabled
+            // NuvioTv-Clean: the AI scene filter reads ahead only from the disk cache, so the cache is
+            // on for this playback while "Find scenes with AI" is on; the viewer's own setting is not
+            // changed and applies again once the switch is off
+            mediaSourceFactory.vodCacheEnabled = playerSettings.vodCacheEnabled ||
+                com.nuvio.tv.core.cleanstream.CleanStreamSettings.current.aiScenesEnabled
             mediaSourceFactory.vodCacheSizeMode = playerSettings.vodCacheSizeMode
             mediaSourceFactory.vodCacheSizeMb = playerSettings.vodCacheSizeMb
             mediaSourceFactory.nativeEngineEnabled = playerSettings.nuvioPerformanceModeEnabled

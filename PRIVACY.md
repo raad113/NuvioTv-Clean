@@ -20,7 +20,7 @@ Like most web servers, the server may keep short-lived technical logs (IP addres
 
 ## Finding scenes with AI (off unless you turn it on)
 
-If you turn on Settings > Nuvio Clean > Find scenes with AI, the app downloads a small image model (about 39 MB) once from this project's GitHub releases and keeps it on the TV. While you watch, the TV reads the film a little ahead and the model looks at a picture every couple of seconds, on the TV itself. **No picture ever leaves the TV**, and nothing is sent while it looks. Only if you press **✓ Right** on a scene card that says "AI" is that scene sent to the skip server, the same way as a scene you mark yourself (see above).
+If you turn on Settings > Nuvio Clean > Find scenes with AI, the app downloads a small image model (about 39 MB) once from this project's GitHub releases and keeps it on the TV. While you watch, the model looks at a picture every couple of seconds, on the TV itself. It takes these pictures from the part of the film the player has already downloaded to the TV (the player's disk cache, which stays on while this setting is on; your own cache setting comes back when you turn it off). It never opens the stream a second time and never downloads anything extra. When a film can't use the disk cache (live TV and some streaming formats), it looks at the picture on the screen instead. **No picture ever leaves the TV**, and nothing is sent while it looks. Only if you press **✓ Right** on a scene card that says "AI" is that scene sent to the skip server, the same way as a scene you mark yourself (see above).
 
 ## English subtitle for timing
 

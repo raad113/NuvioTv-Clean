@@ -250,15 +250,27 @@ marking from where the AI first saw it (minus 1 s) with the kind chosen already,
 editor presses OK at the end; Not a scene keeps it out of the hints (owner's choice).
 **AI scenes ahead of playback (test setting, December 2026).** The owner's plan: for films nobody
 marked yet. Setting "Find scenes with AI (test)" (whole TV, off by default; turning it off on a
-children's profile needs the parent PIN). A second reader (Media3 `ExperimentalFrameExtractor`,
-`media3-transformer`, **software decoders only** so the film keeps the TV's decoder) opens the same
-stream and decodes one key frame every 2 s of film (`NEXT_SYNC`; exact frames in between when key
-frames are more than 5 s apart and reading keeps up), up to 60 s ahead of the screen; a seek restarts
-it. Pictures are 224 px high; TinyCLIP ViT-40M/32 (MIT, int8 ONNX, `CleanStreamSceneModel`) gives an
+children's profile needs the parent PIN). **No second connection** (the owner's rule: extra data,
+debrid connection limits, it can stop the film). While the switch is on, the player's disk cache
+(`SimpleCache` in `PlayerMediaSourceFactory`, off by default) is on for each playback
+(`vodCacheEnabled = viewer's setting || aiScenesEnabled`; the viewer's own setting is never changed).
+`CleanStreamCacheFrameReader`, a paused ExoPlayer of its own (own thread, **software decoders only** so
+the film keeps the TV's decoder, audio and text off, ImageReader YUV), opens the film through
+`cacheOnlySource()`: a `CacheDataSource` with no upstream (Media3 puts `PlaceholderDataSource` there),
+so it can only read what the player already downloaded and never touches the network. It decodes one
+key frame every 2 s of film (`NEXT_SYNC`; exact frames in between when key frames are more than 5 s
+apart and reading keeps up), never past the main player's buffered position minus 5 s, up to 60 s
+ahead of the screen; data not in the cache = wait and retry, never fetch; a seek restarts it.
+**Fallback "from the screen"** (HLS/DASH, live TV, not enough free space, a reader that can't open, 15
+cache misses in a row, over 4 s a picture): the picture on screen is copied once a second
+(`grabCleanStreamFrame`, PixelCopy, ExoPlayer only) and scored; it can't look ahead, so every flagged
+kind the profile doesn't allow is **blurred** (nothing is skipped, no card) until the picture is clean.
+The sync report says "AI filter: from the disk cache" or "from the screen". Every picture is brightened
+first when dark (`brightenCleanStreamFrame`, as for NudeNet; "brightened N"). Pictures are 224 px high; TinyCLIP ViT-40M/32 (MIT, int8 ONNX, `CleanStreamSceneModel`) gives an
 embedding, the head (`scene_head.json`, text prompts per class) gives safe/kissing/nudity/sex scores;
 wider than 1.9:1 is scored in 3 squares. The model files are not in the APK: downloaded once from the
 `scene-model-1` release (not a version tag, so the updater and "Promote to stable" ignore it; never
-"latest") and checked by SHA-256; rebuild with `tools/make_scene_model.py`. Rules in
+"latest") and checked by size and SHA-256; rebuild with `tools/make_scene_model.py`. Rules in
 `CleanStreamSceneRules` (pure Kotlin, tested): a kind's pictures over its threshold (kissing 0.5,
 nudity 0.5, sex 0.45) within 6 s are one scene, a single picture needs 0.75; a scene starts just after
 the last clean picture and ends at the next clean one; the safety margin is added. **Nudity is blurred**
@@ -268,9 +280,7 @@ allow nudity. **Kissing and sex** become unconfirmed `CleanSkip`s with `ai = tru
 not overlapping the skip data): Skip kinds are skipped by themselves (children), Ask kinds get the
 scene card "Kissing · AI" (adults, the owner's choice); "✓ Right" sends it as the viewer's mark,
 "✗ Wrong" stops it for this playback. AI scenes show on the progress bar and hide scrub pictures.
-Streams that need request headers, live streams, too-slow reading (over 4 s a picture) or a reader
-that can't start (it is built for stock Media3; a mismatch with the app's modified ExoPlayer is caught,
-`LinkageError` included) just turn it off for that film, with an "AI scenes:" line in the sync report.
+A model download that gets a web page or the wrong size is reported ("got a web page ...").
 Safety flag around model load/run as for NudeNet. No picture leaves the TV. Planned next: editor TVs
 send embeddings (numbers, never pictures) at confirmed scenes so the server can train the head (the
 owner agreed); server work in `stremio-cleanstream`.
