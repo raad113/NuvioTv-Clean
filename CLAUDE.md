@@ -230,8 +230,8 @@ the app at the first check (build 187). Safety step: until the check has worked 
 version, a flag is saved around each model load/run; found still set at the next check = the
 app closed during it and Android 11+ recorded a crash or freeze since (not a swipe-away or
 low-memory closing), so the AI setting is turned off and an error report is sent. Rules
-in `CleanStreamAiHintRules` (pure Kotlin, tested): nudity = exposed parts >= 0.5 on
-2 of 3 frames; sex = nudity with 2 faces; kissing = 2 big faces touching on 2 frames.
+in `CleanStreamAiHintRules` (pure Kotlin, tested): nudity = exposed parts >= 0.4 on
+2 of 3 frames, or one frame >= 0.6 (the owner lowered it from 0.5 in December 2026; Troy reached 0.44); sex = nudity with 2 faces; kissing = 2 big faces touching on 2 frames.
 Wide films are checked in square parts (frame copied 320 px high; left, right and middle for
 2.39:1, boxes merged; padding the whole frame made people too small), and after a frame with any
 exposed part the next check comes in 1 s instead of 3 s. The report's "AI hints:" lines also say

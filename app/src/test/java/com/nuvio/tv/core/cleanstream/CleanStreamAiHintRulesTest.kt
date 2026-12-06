@@ -41,7 +41,24 @@ class CleanStreamAiHintRulesTest {
         assertEquals("nudity", two[0].kind)
         assertEquals(0L, two[0].startMs)
         assertEquals(9_000L, two[0].endMs) // last qualifying frame + 3 s
-        assertTrue(CleanStreamAiHintRules.hints(listOf(frame(0, breast), frame(3), frame(6))).isEmpty())
+        val weak = box("FEMALE_BREAST_EXPOSED", score = 0.5f)
+        assertTrue(CleanStreamAiHintRules.hints(listOf(frame(0, weak), frame(3), frame(6))).isEmpty())
+    }
+
+    // The owner's choice (December 2026): exposed parts count from 0.40, and one frame at
+    // 0.60 or more is enough on its own
+    @Test fun scoreFromPointFourCounts() {
+        val troy = box("FEMALE_GENITALIA_EXPOSED", score = 0.44f)
+        assertEquals(AiFrameKind.NUDITY, CleanStreamAiHintRules.classify(frame(0, troy)))
+        assertEquals(1, CleanStreamAiHintRules.hints(listOf(frame(0, troy), frame(1, troy))).size)
+        assertTrue(CleanStreamAiHintRules.hints(listOf(frame(0, troy), frame(3), frame(6))).isEmpty())
+    }
+
+    @Test fun oneStrongFrameIsEnough() {
+        val hints = CleanStreamAiHintRules.hints(listOf(frame(0), frame(3, breast), frame(6)))
+        assertEquals(1, hints.size)
+        assertEquals(3_000L, hints[0].startMs)
+        assertTrue(CleanStreamAiHintRules.strong(frame(0, breast)))
     }
 
     @Test fun gapSplitsHints() {

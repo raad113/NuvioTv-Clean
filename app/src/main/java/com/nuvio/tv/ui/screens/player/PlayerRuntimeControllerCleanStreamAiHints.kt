@@ -49,6 +49,7 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
         cleanAiBestExposedLabel = null
         cleanAiFaceFrames = 0
         cleanAiDarkFrames = 0
+        cleanAiExposedFrames = 0
         cleanAiNextStepMs = CleanStreamAiHintRules.FRAME_STEP_MS
         com.nuvio.tv.core.cleanstream.CleanStreamNudeNet.startNewTitle()
         cleanDiag("AI hints: on; checking the picture every 3 s (${if (isUsingMpvEngine()) "mpv player: the picture can't be checked" else "normal player"})")
@@ -119,7 +120,7 @@ private fun PlayerRuntimeController.sendCleanStreamAiHints(key: String) {
             .filterNot { h -> dismissed.any { it.first <= h.endMs && h.startMs <= it.second } }
         val count = hints.groupingBy { it.kind }.eachCount()
         cleanDiag("AI hints: $cleanAiChecks checks, ${count["nudity"] ?: 0} nudity, ${count["sex"] ?: 0} sex, ${count["kissing"] ?: 0} kissing" +
-            " · seen: faces in $cleanAiFaceFrames, dark $cleanAiDarkFrames, best exposed " +
+            " · seen: faces in $cleanAiFaceFrames, dark $cleanAiDarkFrames, exposed parts in $cleanAiExposedFrames, best exposed " +
             (cleanAiBestExposedLabel?.let { "%.2f %s at %s".format(java.util.Locale.US, cleanAiBestExposed, it.lowercase(), formatDiagTime(cleanAiBestExposedAtMs)) } ?: "none"))
         val signature = hints.joinToString { "${it.kind}${it.startMs}-${it.endMs}" }
         if (hints.isEmpty() || signature == cleanAiLastSentSignature) return@launchCleanStream
@@ -166,13 +167,17 @@ private fun PlayerRuntimeController.maybeShowCleanStreamAiCard(positionMs: Long)
     val recent = synchronized(cleanAiFrames) {
         cleanAiFrames.filter { it.positionMs in (positionMs - 9_000L)..positionMs }.sortedBy { it.positionMs }.takeLast(3)
     }
-    if (recent.size < 2) return
+    if (recent.isEmpty()) return
     val kinds = recent.map { CleanStreamAiHintRules.classify(it) }
+    // 2 of the last 3 checks agree, or the newest one alone is very sure of nudity
+    val newest = recent.last()
     val kind = listOf(
         com.nuvio.tv.core.cleanstream.AiFrameKind.SEX,
         com.nuvio.tv.core.cleanstream.AiFrameKind.NUDITY,
         com.nuvio.tv.core.cleanstream.AiFrameKind.KISSING,
-    ).firstOrNull { k -> kinds.count { it == k } >= 2 } ?: return
+    ).firstOrNull { k -> kinds.count { it == k } >= 2 }
+        ?: kinds.last().takeIf { it != com.nuvio.tv.core.cleanstream.AiFrameKind.KISSING && it != com.nuvio.tv.core.cleanstream.AiFrameKind.NONE && CleanStreamAiHintRules.strong(newest) }
+        ?: return
     // Not for scenes that are already in the skip data
     if (cleanStreamBarMarks().any { !it.mute && positionMs in (it.startMs - 2_000)..(it.endMs + 2_000) }) return
     val startMs = (recent[kinds.indexOf(kind)].positionMs - 1_000L).coerceAtLeast(0L)
@@ -233,6 +238,7 @@ enum class CleanStreamAiAnswer { MARK, NOT_A_SCENE, CLOSE }
 private fun PlayerRuntimeController.noteCleanStreamAiFrame(positionMs: Long, boxes: List<com.nuvio.tv.core.cleanstream.AiBox>) {
     if (boxes.any { it.label.startsWith("FACE_") && it.score >= 0.5f }) cleanAiFaceFrames++
     val exposed = boxes.filter { it.label in CleanStreamAiHintRules.EXPOSED_LABELS }.maxByOrNull { it.score }
+    if (exposed != null) cleanAiExposedFrames++
     if (exposed != null && exposed.score > cleanAiBestExposed) {
         cleanAiBestExposed = exposed.score
         cleanAiBestExposedLabel = exposed.label

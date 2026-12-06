@@ -19,6 +19,10 @@ object CleanStreamAiHintRules {
     /** How often a frame is checked; also added to a hint's last frame. */
     const val FRAME_STEP_MS = 3_000L
     private const val MIN_SCORE = 0.5f
+    /** Exposed parts count from 0.40 (the owner's choice, December 2026: Troy's scene reached only 0.44). */
+    private const val NUDITY_SCORE = 0.4f
+    /** One frame this sure is enough on its own (a short scene may give only one). */
+    private const val STRONG_NUDITY_SCORE = 0.6f
     private const val MIN_FACE_WIDTH = 0.06f
     private const val MAX_FACE_GAP = 0.02f
     private const val MAX_FACE_HEIGHT_DIFF = 0.15f
@@ -34,7 +38,7 @@ object CleanStreamAiHintRules {
 
     /** What one frame looks like. */
     fun classify(frame: AiFrame): AiFrameKind {
-        val nudity = frame.boxes.any { it.label in EXPOSED && it.score >= MIN_SCORE }
+        val nudity = frame.boxes.any { it.label in EXPOSED && it.score >= NUDITY_SCORE }
         val faces = frame.boxes.filter { it.label in FACES && it.score >= MIN_SCORE }
         if (nudity) return if (faces.size >= 2) AiFrameKind.SEX else AiFrameKind.NUDITY
         val big = faces.filter { it.w >= MIN_FACE_WIDTH }
@@ -43,6 +47,9 @@ object CleanStreamAiHintRules {
         }
         return AiFrameKind.NONE
     }
+
+    /** True when one frame alone is enough: an exposed part at 0.60 or more. */
+    fun strong(frame: AiFrame): Boolean = frame.boxes.any { it.label in EXPOSED && it.score >= STRONG_NUDITY_SCORE }
 
     private fun close(a: AiBox, b: AiBox): Boolean {
         val gap = maxOf(b.x - (a.x + a.w), a.x - (b.x + b.w)) // negative when they overlap
@@ -61,10 +68,10 @@ object CleanStreamAiHintRules {
         val result = mutableListOf<CleanStreamSoundNotes.Hint>()
         for ((kind, name) in listOf(AiFrameKind.NUDITY to "nudity", AiFrameKind.SEX to "sex", AiFrameKind.KISSING to "kissing")) {
             val counting = sorted.indices.filter { i ->
-                kinds[i] == kind && (maxOf(0, i - 2)..i).any { start ->
+                kinds[i] == kind && (kind != AiFrameKind.KISSING && strong(sorted[i]) || (maxOf(0, i - 2)..i).any { start ->
                     val window = (start..minOf(sorted.lastIndex, start + 2))
                     i in window && window.count { kinds[it] == kind } >= 2
-                }
+                })
             }
             var groupStart: Long? = null
             var last = 0L
