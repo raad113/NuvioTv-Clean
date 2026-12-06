@@ -305,6 +305,41 @@ internal fun CleanStreamAiCardPanel(
     }
 }
 
+/** Adults: the AI blurred the picture. "✗ Not a scene" brings it back (and teaches the AI). */
+@Composable
+internal fun CleanStreamBlurCardPanel(
+    onAnswer: (notNudity: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val firstFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(50)
+        runCatching { firstFocus.requestFocus() }
+    }
+    val shape = RoundedCornerShape(14.dp)
+    androidx.compose.foundation.layout.Column(
+        modifier = modifier
+            .widthIn(max = 460.dp)
+            .glassPanel(shape)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .closeOnBack { onAnswer(false) },
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Text(
+            text = CleanText.t("Hidden by AI. Wrong?", "أخفاه الذكاء الاصطناعي. خطأ؟"),
+            color = Color.White.copy(alpha = 0.9f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            style = GlassTextStyle,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GlassButton(CleanText.t("✗ Not a scene", "✗ ليس مشهداً"), { onAnswer(true) }, Modifier.focusRequester(firstFocus))
+            GlassButton("✕", { onAnswer(false) })
+        }
+    }
+}
+
 /** Editors, at 90 % of a film still being marked: "Finished marking this film?" */
 @Composable
 internal fun CleanStreamFinishPanel(

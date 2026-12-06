@@ -1738,7 +1738,7 @@ fun PlayerScreen(
         // When the panel goes away by itself (scene over), give focus back to the player.
         val cleanPanelShown = (uiState.cleanReview != null && uiState.cleanReview?.hidden != true) ||
             uiState.cleanShareEndsAt != null || uiState.cleanResumeOfferShown || uiState.cleanFinishAskShown ||
-            uiState.cleanAiCardKind != null
+            uiState.cleanAiCardKind != null || uiState.cleanAiBlurAsk
         var cleanPanelWasShown by remember { mutableStateOf(false) }
         LaunchedEffect(cleanPanelShown) {
             if (!cleanPanelShown) {
@@ -1787,6 +1787,15 @@ fun PlayerScreen(
                 positionMs = uiState.cleanResumeOffer,
                 onAnswer = { startOver ->
                     viewModel.onCleanStreamStartOver(startOver)
+                    runCatching { containerFocusRequester.requestFocus() }
+                },
+                modifier = cleanCardPlace,
+            )
+        } else if (uiState.cleanAiBlurAsk && (uiState.cleanReview == null || uiState.cleanReview?.hidden == true)) {
+            // Adults: the AI blurred the picture ("✗ Not a scene · ✕")
+            CleanStreamBlurCardPanel(
+                onAnswer = { notNudity ->
+                    viewModel.onCleanStreamBlurCard(notNudity)
                     runCatching { containerFocusRequester.requestFocus() }
                 },
                 modifier = cleanCardPlace,

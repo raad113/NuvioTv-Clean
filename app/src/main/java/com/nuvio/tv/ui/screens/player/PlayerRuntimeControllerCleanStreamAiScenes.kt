@@ -85,7 +85,9 @@ internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) 
     }
     processCleanStreamTeach(positionMs)
     val allowed = cleanAiAllowedKinds(config)
-    val scenes = cleanAiScenes
+    // Scenes the viewer said were not nudity stay unblurred
+    val notScenes = synchronized(cleanAiNotScenes) { cleanAiNotScenes.toList() }
+    val scenes = cleanAiScenes.filterNot { s -> notScenes.any { (a, b) -> s.startMs < b && a < s.endMs } }
     val blur = if (cleanAiScreenMode) {
         // From the screen: every flagged kind not allowed is blurred while it lasts
         scenes.any { it.kind !in allowed && positionMs >= it.startMs && positionMs < it.endMs }
@@ -93,9 +95,35 @@ internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) 
         AiSceneKind.NUDITY !in allowed && CleanStreamSceneRules.blurAt(positionMs, scenes, config.marginMs)
     }
     if (_uiState.value.cleanAiBlur != blur) {
-        _uiState.update { it.copy(cleanAiBlur = blur) }
-        if (blur) cleanDiag("AI filter: blurred from ${formatDiagTime(positionMs)}")
+        if (blur) {
+            cleanAiBlurStartedAt = positionMs
+            val s = scenes.firstOrNull { positionMs >= it.startMs - config.marginMs && positionMs < it.endMs + config.marginMs }
+            cleanDiag("AI filter: blurred from ${formatDiagTime(positionMs)}" +
+                (s?.let { " (${it.kind.id} ${formatDiagTime(it.startMs)}-${formatDiagTime(it.endMs)}, score %.2f)".format(java.util.Locale.US, it.peak) } ?: ""))
+        }
+        // Adults get a card to say it was wrong; children's profiles don't
+        val ask = blur && config.skipWithButton
+        _uiState.update { it.copy(cleanAiBlur = blur, cleanAiBlurAsk = ask) }
     }
+}
+
+/**
+ * The viewer answered on the blur card: [notNudity] = "✗ Not a scene" (the picture comes back
+ * for this scene, and an editor's TV teaches the AI it was clean), false = ✕ (the card goes,
+ * the blur stays).
+ */
+internal fun PlayerRuntimeController.answerCleanStreamBlurCard(notNudity: Boolean) {
+    _uiState.update { it.copy(cleanAiBlurAsk = false) }
+    if (!notNudity) return
+    val position = currentPlaybackPositionMs() ?: return
+    val margin = CleanStreamSettings.current.marginMs
+    val hit = cleanAiScenes.filter { position >= it.startMs - margin - 2_000L && position < it.endMs + margin + 2_000L }
+    val start = hit.minOfOrNull { it.startMs } ?: (cleanAiBlurStartedAt ?: position)
+    val end = hit.maxOfOrNull { it.endMs } ?: (position + 2_000L)
+    cleanAiNotScenes += start to end
+    cleanDiag("AI filter: viewer said not nudity at ${formatDiagTime(position)} (${formatDiagTime(start)}-${formatDiagTime(end)})")
+    teachCleanStream(com.nuvio.tv.core.cleanstream.CleanStreamSceneTeaching.SAFE, "not_a_scene", start, end)
+    _uiState.update { it.copy(cleanAiBlur = false) }
 }
 
 /** Stops the AI filter and forgets this film's AI scenes (setting off, new stream, Nuvio Clean off). */
@@ -108,7 +136,9 @@ internal fun PlayerRuntimeController.stopCleanStreamAiScenes() {
     resetCleanStreamTeach()
     cleanAiScreenMode = false
     cleanAiFilterWay = null
-    if (_uiState.value.cleanAiBlur) _uiState.update { it.copy(cleanAiBlur = false) }
+    cleanAiNotScenes.clear()
+    cleanAiBlurStartedAt = null
+    if (_uiState.value.cleanAiBlur) _uiState.update { it.copy(cleanAiBlur = false, cleanAiBlurAsk = false) }
 }
 
 /** The kinds this profile allows ("Allow" in What to skip): no AI action for them. */

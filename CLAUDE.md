@@ -276,7 +276,9 @@ nudity 0.5, sex 0.45) within 6 s are one scene, a single picture needs 0.75; a s
 the last clean picture and ends at the next clean one; the safety margin is added. **Nudity is blurred**
 over the whole screen (the owner's choice; `CleanStreamAiBlurOverlay`: a 32 px live copy stretched and
 blurred, dark cover when it can't be copied; the subtitle line on screen is drawn again on top of it, from `subtitleCueTracker`, the owner's request) on every profile that doesn't
-allow nudity. **Kissing and sex** become unconfirmed `CleanSkip`s with `ai = true` (`cleanAiSceneSkips`,
+allow nudity. On adults' profiles (`skipWithButton`) the blur brings a card "Hidden by AI. Wrong? · ✗ Not a scene · ✕"
+(`CleanStreamBlurCardPanel`): Not a scene unblurs that AI scene for this playback (`cleanAiNotScenes`) and
+teaches the AI it was clean; children's profiles get no card. **Kissing and sex** become unconfirmed `CleanSkip`s with `ai = true` (`cleanAiSceneSkips`,
 not overlapping the skip data): Skip kinds are skipped by themselves (children), Ask kinds get the
 scene card "Kissing · AI" (adults, the owner's choice); "✓ Right" sends it as the viewer's mark,
 "✗ Wrong" stops it for this playback. AI scenes show on the progress bar and hide scrub pictures.

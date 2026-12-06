@@ -226,6 +226,8 @@ data class PlayerUiState(
     val cleanAiCardKind: String? = null,
     /** NuvioTv-Clean: an AI nudity scene plays, the picture is blurred (CleanStreamAiBlurOverlay). */
     val cleanAiBlur: Boolean = false,
+    /** NuvioTv-Clean: adults: the card on the blur ("✗ Not a scene · ✕"). */
+    val cleanAiBlurAsk: Boolean = false,
     val cleanAiCardStartMs: Long? = null,
     /** "Was this scene right?" after an unconfirmed scene played (review setting), or null. */
     val cleanReview: CleanStreamReviewPrompt? = null,
