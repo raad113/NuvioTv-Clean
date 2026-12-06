@@ -44,6 +44,31 @@ class TmdbCollectionSourceResolver @Inject constructor(
 ) {
     private fun string(resId: Int): String = appContext.getString(resId)
 
+    /**
+     * NuvioTv-Clean: a TMDB source for the person whose name is exactly [name] ("Meryl
+     * Streep"): their films as an actor, or as a director when that is what they are
+     * known for. Null when no person has that exact name. Used for actor folders in shared
+     * collections whose list no longer loads.
+     */
+    suspend fun personSourceByName(name: String): TmdbCollectionSource? = withContext(Dispatchers.IO) {
+        val wanted = name.trim()
+        if (wanted.length < 4 || wanted.split(' ').size !in 2..4) return@withContext null
+        val results = runCatching {
+            tmdbApi.searchPeople(BuildConfig.TMDB_API_KEY, wanted).body()?.results
+        }.getOrNull().orEmpty()
+        val person = results
+            .filter { it.name.equals(wanted, ignoreCase = true) || it.originalName.equals(wanted, ignoreCase = true) }
+            .maxByOrNull { it.popularity ?: 0.0 }
+            ?: return@withContext null
+        val director = person.knownForDepartment.equals("Directing", ignoreCase = true)
+        TmdbCollectionSource(
+            sourceType = if (director) TmdbCollectionSourceType.DIRECTOR else TmdbCollectionSourceType.PERSON,
+            title = wanted,
+            tmdbId = person.id,
+            mediaType = TmdbCollectionMediaType.MOVIE,
+        )
+    }
+
     fun resolve(source: TmdbCollectionSource, page: Int = 1): Flow<NetworkResult<CatalogRow>> = flow {
         emit(NetworkResult.Loading)
         val result = runCatching {

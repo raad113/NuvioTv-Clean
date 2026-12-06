@@ -768,6 +768,13 @@ class FolderDetailViewModel @Inject constructor(
             }
 
             if (addon == null) {
+                // NuvioTv-Clean: a shared collection's folder whose add-on isn't installed:
+                // read its Trakt list directly, or the person named by the folder
+                traktListFallback(source, _uiState.value.folder?.title.orEmpty())?.let {
+                    loadTraktSourceForTab(tabIndex, it, page = 1, append = false)
+                    return@launch
+                }
+                if (loadPersonFallback(tabIndex)) return@launch
                 _uiState.update { state ->
                     val tabs = state.tabs.toMutableList()
                     if (tabIndex < tabs.size) {
@@ -827,6 +834,7 @@ class FolderDetailViewModel @Inject constructor(
                     loadTraktSourceForTab(tabIndex, traktFallback, page = 1, append = false)
                     return@collect
                 }
+                if (addonGaveNothing && loadPersonFallback(tabIndex)) return@collect
                 when (result) {
                     is NetworkResult.Success -> {
                         _uiState.update { state ->
@@ -1116,6 +1124,21 @@ class FolderDetailViewModel @Inject constructor(
         }
     }
 
+    /**
+     * NuvioTv-Clean: shared "Actors" collections name each folder after a person and read
+     * an add-on or Trakt list that may no longer load (Meryl Streep's folder stayed empty).
+     * When the folder has only this one source and its title is exactly a person's name on
+     * TMDB, that person's films are shown instead. False when no such person was found.
+     */
+    private suspend fun loadPersonFallback(tabIndex: Int): Boolean {
+        val state = _uiState.value
+        if (state.folder?.sources?.size != 1) return false
+        val title = state.folder?.title?.takeIf { it.isNotBlank() } ?: return false
+        val source = tmdbCollectionSourceResolver.personSourceByName(title) ?: return false
+        loadTmdbSourceForTab(tabIndex, source, page = 1, append = false)
+        return true
+    }
+
     private fun loadTraktSourceForTab(tabIndex: Int, source: TraktCollectionSource, page: Int, append: Boolean) {
         if (append) {
             _uiState.update { s ->
@@ -1129,6 +1152,11 @@ class FolderDetailViewModel @Inject constructor(
         }
         viewModelScope.launch {
             traktPublicListSourceResolver.resolve(source, page).collect { result ->
+                // NuvioTv-Clean: a Trakt list that is gone, private or empty: show the
+                // films of the person the folder is named after instead
+                val listGaveNothing = result is NetworkResult.Error ||
+                    (result is NetworkResult.Success && result.data.items.isEmpty())
+                if (!append && page == 1 && listGaveNothing && loadPersonFallback(tabIndex)) return@collect
                 when (result) {
                     is NetworkResult.Success -> {
                         val posterPattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
