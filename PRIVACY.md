@@ -1,6 +1,6 @@
 # Nuvio Clean privacy policy
 
-*Last updated: 29 November 2026*
+*Last updated: 6 December 2026*
 
 Nuvio Clean is a free, non-commercial, unofficial Android TV app based on the open-source Nuvio and Nuvio Reshaped apps. It adds family-friendly scene skipping. This policy explains what data the app and its skip server handle. The app has no ads, no analytics and no tracking, and nothing is ever sold.
 
@@ -17,6 +17,10 @@ Skip data comes from the CleanStream server run for this project.
 - an anonymous code made from your connection's IP address with a secret salt. It is used only to count each home's vote once, to stop one home from confirming its own marks, and to stop abuse. The server cannot turn it back into your IP address.
 
 Like most web servers, the server may keep short-lived technical logs (IP address, time, request) to protect itself from abuse. It does not build profiles and does not share data with anyone. Shared scenes and timing fingerprints are community data and are kept so that others can use them.
+
+## Finding scenes with AI (off unless you turn it on)
+
+If you turn on Settings > Nuvio Clean > Find scenes with AI, the app downloads a small image model (about 39 MB) once from this project's GitHub releases and keeps it on the TV. While you watch, the TV reads the film a little ahead and the model looks at a picture every couple of seconds, on the TV itself. **No picture ever leaves the TV**, and nothing is sent while it looks. Only if you press **✓ Right** on a scene card that says "AI" is that scene sent to the skip server, the same way as a scene you mark yourself (see above).
 
 ## English subtitle for timing
 

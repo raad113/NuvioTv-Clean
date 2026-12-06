@@ -248,6 +248,32 @@ While watching, a possible scene (2 of the last 3 checks) shows a card "AI: poss
 kissing · ✂ Mark it · ✗ Not a scene · ✕" (15 s, quiet for 30 s after): Mark it starts
 marking from where the AI first saw it (minus 1 s) with the kind chosen already, the
 editor presses OK at the end; Not a scene keeps it out of the hints (owner's choice).
+**AI scenes ahead of playback (test setting, December 2026).** The owner's plan: for films nobody
+marked yet. Setting "Find scenes with AI (test)" (whole TV, off by default; turning it off on a
+children's profile needs the parent PIN). A second reader (Media3 `ExperimentalFrameExtractor`,
+`media3-transformer`, **software decoders only** so the film keeps the TV's decoder) opens the same
+stream and decodes one key frame every 2 s of film (`NEXT_SYNC`; exact frames in between when key
+frames are more than 5 s apart and reading keeps up), up to 60 s ahead of the screen; a seek restarts
+it. Pictures are 224 px high; TinyCLIP ViT-40M/32 (MIT, int8 ONNX, `CleanStreamSceneModel`) gives an
+embedding, the head (`scene_head.json`, text prompts per class) gives safe/kissing/nudity/sex scores;
+wider than 1.9:1 is scored in 3 squares. The model files are not in the APK: downloaded once from the
+`scene-model-1` release (not a version tag, so the updater and "Promote to stable" ignore it; never
+"latest") and checked by SHA-256; rebuild with `tools/make_scene_model.py`. Rules in
+`CleanStreamSceneRules` (pure Kotlin, tested): a kind's pictures over its threshold (kissing 0.5,
+nudity 0.5, sex 0.45) within 6 s are one scene, a single picture needs 0.75; a scene starts just after
+the last clean picture and ends at the next clean one; the safety margin is added. **Nudity is blurred**
+over the whole screen (the owner's choice; `CleanStreamAiBlurOverlay`: a 32 px live copy stretched and
+blurred, dark cover when it can't be copied; subtitles are covered too) on every profile that doesn't
+allow nudity. **Kissing and sex** become unconfirmed `CleanSkip`s with `ai = true` (`cleanAiSceneSkips`,
+not overlapping the skip data): Skip kinds are skipped by themselves (children), Ask kinds get the
+scene card "Kissing · AI" (adults, the owner's choice); "✓ Right" sends it as the viewer's mark,
+"✗ Wrong" stops it for this playback. AI scenes show on the progress bar and hide scrub pictures.
+Streams that need request headers, live streams, too-slow reading (over 4 s a picture) or a reader
+that can't start (it is built for stock Media3; a mismatch with the app's modified ExoPlayer is caught,
+`LinkageError` included) just turn it off for that film, with an "AI scenes:" line in the sync report.
+Safety flag around model load/run as for NudeNet. No picture leaves the TV. Planned next: editor TVs
+send embeddings (numbers, never pictures) at confirmed scenes so the server can train the head (the
+owner agreed); server work in `stremio-cleanstream`.
 Editors can also choose "hide from all rows (for everyone)" in the poster menu: the
 title never appears in any Nuvio Clean row, even when clean ("show in the rows
 again" undoes it; server `blockedTitles`); its scenes still play skipped.

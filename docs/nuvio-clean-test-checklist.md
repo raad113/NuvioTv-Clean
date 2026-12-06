@@ -176,6 +176,14 @@ scenes. One with two scenes close together is best.
    the admin page (Find a film) lists it under "Possible scenes to check" with
    "AI". The sync report has "AI hints:" lines.
 
+8. **AI scenes (test setting):** in Settings > Nuvio Clean turn on "Find scenes
+   with AI (test)". Play a film that has no marked scenes but has a known kiss and a
+   nude scene. On a Family profile the kiss is skipped by itself and the nude scene
+   is blurred over the whole screen (sound plays on, "scene hidden" at the top). On an
+   Adults profile the scene card says "Kissing · AI". The red marks on the progress
+   bar show the AI's scenes about a minute ahead. Play for 20 minutes and check that
+   the film does not stutter. Send a sync report: it has an "AI scenes:" line.
+
 ## When everything passes
 
 Run the "Promote to stable" workflow on GitHub with the build number of this

@@ -246,6 +246,8 @@ data class CleanSkip(
      * True when the server doesn't say (older servers).
      */
     val forChildren: Boolean = true,
+    /** Found by the AI on this TV (CleanStreamSceneRules), not in the skip data. */
+    val ai: Boolean = false,
 ) {
     val key: String get() = "$startMs-$endMs"
 }

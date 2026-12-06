@@ -664,6 +664,12 @@ class PlayerRuntimeController(
     internal var cleanAiCardQuietUntilMs: Long = 0L
     internal val cleanAiDismissed: MutableList<Pair<Long, Long>> = java.util.Collections.synchronizedList(mutableListOf())
     @Volatile internal var cleanAiWarned: Boolean = false
+    // AI scenes found ahead of playback (PlayerRuntimeControllerCleanStreamAiScenes.kt)
+    internal var cleanAiScanStream: String? = null
+    internal var cleanAiScanJob: kotlinx.coroutines.Job? = null
+    @Volatile internal var cleanAiScanPositionMs: Long = 0L
+    @Volatile internal var cleanAiScenes: List<com.nuvio.tv.core.cleanstream.AiScene> = emptyList()
+    internal val cleanAiSceneFrames: MutableList<com.nuvio.tv.core.cleanstream.AiSceneFrame> = java.util.Collections.synchronizedList(mutableListOf())
     // Until when an important Nuvio Clean message must not be replaced by a minor one
     internal var cleanImportantNoticeUntil: Long = 0L
     internal var cleanSubtitleMutes: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()

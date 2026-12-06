@@ -321,12 +321,15 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     maybeAlignCleanStreamSkips()
     if (!config.enabled) {
         releaseCleanStreamMute()
+        stopCleanStreamAiScenes()
         return
     }
     refreshCleanStreamAiMutes()
     maybeFindCleanStreamHints(positionMs)
     checkCleanStreamFinish(positionMs)
     checkCleanStreamAiHints(positionMs)
+    // AI scenes read ahead of the screen: nudity blurred, kissing/sex skipped or asked
+    checkCleanStreamAiScenes(positionMs)
     // The scene card, for the kinds this profile chose "Ask" for in "What to skip"
     if (config.askKinds.isNotEmpty() || config.skipWithButton) trackCleanStreamAsk(positionMs, config.offsetMs)
     // Timing adjustment and safety margin from settings
@@ -338,7 +341,7 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     val candidates = com.nuvio.tv.core.cleanstream.CleanStreamRules.candidates(
         skipsByThemselves = true,
         confirmed = cleanSkips,
-        pending = cleanPending,
+        pending = cleanPending + cleanAiSceneSkips(),
     ).filterNot { com.nuvio.tv.core.cleanstream.CleanStreamRules.asks(it, config.askKinds, config.skipWithButton) }
     val active: CleanSkip? = com.nuvio.tv.core.cleanstream.CleanStreamRules.activeScene(
         positionMs = positionMs,
@@ -812,7 +815,8 @@ internal fun PlayerRuntimeController.cleanStreamHidesPreview(startMs: Long, endM
         config.enabled && com.nuvio.tv.core.cleanstream.CleanStreamRules.hidesPreviewFrame(
             windowStartMs = startMs,
             windowEndMs = endMs,
-            scenes = cleanSkips + cleanPending,
+            // AI scenes too, nudity included (its picture is blurred while it plays)
+            scenes = cleanSkips + cleanPending + cleanAiSceneSkips(withNudity = true),
             offsetMs = config.offsetMs,
             marginMs = config.marginMs,
             isDisabled = { isCleanSkipDisabled(it) },
@@ -834,7 +838,7 @@ internal fun PlayerRuntimeController.cleanStreamBarMarks(): List<CleanStreamBarM
     try {
         val config = CleanStreamSettings.current
         if (!config.enabled) emptyList()
-        else (cleanSkips + cleanPending)
+        else (cleanSkips + cleanPending + cleanAiSceneSkips(withNudity = true))
             .filterNot { isCleanSkipDisabled(it) }
             .map { CleanStreamBarMark(it.startMs + config.offsetMs, it.endMs + config.offsetMs, mute = it.channel == "audio") }
             .distinctBy { Triple(it.startMs, it.endMs, it.mute) }

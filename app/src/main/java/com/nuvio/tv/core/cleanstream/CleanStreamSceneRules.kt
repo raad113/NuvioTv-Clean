@@ -1,0 +1,206 @@
+package com.nuvio.tv.core.cleanstream
+
+/*
+ * NuvioTv-Clean: AI scenes found ahead of playback (the owner's request, December 2026).
+ * The film is read about a minute ahead of what is on screen, one picture every couple
+ * of seconds, and a small image model (TinyCLIP, CleanStreamSceneModel) scores each
+ * picture as safe, kissing, nudity or sex. These rules turn those scores into scenes:
+ * nudity is blurred, kissing and sex scenes are skipped (children's profiles) or asked
+ * about on the scene card (adults), as the profile chose in "What to skip".
+ *
+ * No Android code: tested by CleanStreamSceneRulesTest.
+ */
+
+/** What the model can tell apart. Order = the head's "classes" order. */
+enum class AiSceneKind(val id: String) {
+    KISSING("kissing"), NUDITY("nudity"), SEX("sex");
+
+    companion object {
+        fun of(id: String): AiSceneKind? = entries.firstOrNull { it.id == id }
+    }
+}
+
+/** One picture the model looked at: where it is in the film and its score per kind (0..1). */
+data class AiSceneFrame(val positionMs: Long, val scores: Map<AiSceneKind, Float>)
+
+/** A scene found by the model, in this copy's own time. */
+data class AiScene(val kind: AiSceneKind, val startMs: Long, val endMs: Long, val peak: Float) {
+    val key: String get() = "ai-${kind.id}-$startMs-$endMs"
+}
+
+/** The small "head" that turns an embedding into scores: one row per prompt or class. */
+data class AiSceneHead(
+    val classes: List<String>,
+    val scale: Float,
+    /** Row weights, each [dim] long. */
+    val rows: List<FloatArray>,
+    /** Which class each row belongs to (index into [classes]). */
+    val rowClass: IntArray,
+    /** Optional bias per row (a trained head has one; the prompt head doesn't). */
+    val rowBias: FloatArray,
+)
+
+object CleanStreamSceneRules {
+    /** A picture is looked at every this many ms of film. */
+    const val STEP_MS = 2_000L
+
+    /** How far ahead of the screen the reading goes. */
+    const val LOOK_AHEAD_MS = 60_000L
+
+    /** Two pictures further apart than this (sparse key frames) get pictures in between. */
+    const val MAX_GAP_MS = 5_000L
+
+    /** Score from which a picture counts for a kind. */
+    val THRESHOLDS: Map<AiSceneKind, Float> = mapOf(
+        AiSceneKind.KISSING to 0.50f,
+        AiSceneKind.NUDITY to 0.50f,
+        AiSceneKind.SEX to 0.45f,
+    )
+
+    /** A scene seen on one picture only must be this sure (otherwise one odd picture would skip). */
+    const val SINGLE_FRAME_SCORE = 0.75f
+
+    /** Pictures of the same kind this close together make one scene. */
+    const val JOIN_MS = 6_000L
+
+    /**
+     * Scores per class for one embedding: softmax over all rows of
+     * scale * (row . embedding) + bias, then each class's rows added up.
+     */
+    fun score(head: AiSceneHead, embedding: FloatArray): Map<String, Float> {
+        val n = head.rows.size
+        if (n == 0) return emptyMap()
+        val logits = FloatArray(n)
+        for (r in 0 until n) {
+            val w = head.rows[r]
+            var dot = 0f
+            val len = minOf(w.size, embedding.size)
+            for (i in 0 until len) dot += w[i] * embedding[i]
+            logits[r] = head.scale * dot + head.rowBias.getOrElse(r) { 0f }
+        }
+        val max = logits.max()
+        var sum = 0.0
+        val p = DoubleArray(n)
+        for (r in 0 until n) {
+            p[r] = Math.exp((logits[r] - max).toDouble())
+            sum += p[r]
+        }
+        val out = LinkedHashMap<String, Float>()
+        head.classes.forEach { out[it] = 0f }
+        for (r in 0 until n) {
+            val c = head.classes.getOrNull(head.rowClass[r]) ?: continue
+            out[c] = (out[c] ?: 0f) + (p[r] / sum).toFloat()
+        }
+        return out
+    }
+
+    /** Class scores as kinds (the "safe" class is left out). */
+    fun kindScores(scores: Map<String, Float>): Map<AiSceneKind, Float> =
+        scores.mapNotNull { (k, v) -> AiSceneKind.of(k)?.let { it to v } }.toMap()
+
+    /**
+     * Scenes from the pictures looked at so far. For each kind, pictures over its threshold
+     * that are at most [JOIN_MS] apart are one scene. A scene seen on a single picture needs
+     * [SINGLE_FRAME_SCORE]. The true start lies between the last clean picture and the
+     * first flagged one, so the scene starts just after that clean picture (or [STEP_MS]
+     * before the first flagged one), and it ends at the next clean picture (or [STEP_MS]
+     * after the last flagged one). The player adds the profile's safety margin on top.
+     */
+    fun scenes(frames: List<AiSceneFrame>): List<AiScene> {
+        val sorted = frames.sortedBy { it.positionMs }
+        val out = mutableListOf<AiScene>()
+        for (kind in AiSceneKind.entries) {
+            val threshold = THRESHOLDS.getValue(kind)
+            var i = 0
+            while (i < sorted.size) {
+                if ((sorted[i].scores[kind] ?: 0f) < threshold) { i++; continue }
+                // A run of flagged pictures, allowing clean ones in between up to JOIN_MS
+                val first = i
+                var last = i
+                var peak = sorted[i].scores[kind] ?: 0f
+                var count = 1
+                var j = i + 1
+                while (j < sorted.size && sorted[j].positionMs - sorted[last].positionMs <= JOIN_MS) {
+                    val s = sorted[j].scores[kind] ?: 0f
+                    if (s >= threshold) {
+                        last = j
+                        count++
+                        if (s > peak) peak = s
+                    }
+                    j++
+                }
+                if (count >= 2 || peak >= SINGLE_FRAME_SCORE) {
+                    val firstMs = sorted[first].positionMs
+                    val lastMs = sorted[last].positionMs
+                    val before = sorted.getOrNull(first - 1)?.positionMs
+                    val after = sorted.getOrNull(last + 1)?.positionMs
+                    val start = if (before != null && firstMs - before <= MAX_GAP_MS) before + 1 else firstMs - STEP_MS
+                    val end = if (after != null && after - lastMs <= MAX_GAP_MS) after else lastMs + STEP_MS
+                    out += AiScene(kind, start.coerceAtLeast(0L), end, peak)
+                }
+                i = last + 1
+            }
+        }
+        return out.sortedBy { it.startMs }
+    }
+
+    /**
+     * Pictures to read exactly between two key frames [fromMs] and [toMs]. Reading normally
+     * takes the next key frame (cheap: one picture to decode). When key frames are further
+     * apart than [MAX_GAP_MS], the pictures in between are read exactly every [STEP_MS], as
+     * long as reading keeps up ([avgReadMs] under a third of [STEP_MS]), so short scenes in
+     * films with few key frames are still seen.
+     */
+    fun gapFill(fromMs: Long, toMs: Long, avgReadMs: Long): List<Long> {
+        if (toMs - fromMs <= MAX_GAP_MS || avgReadMs >= STEP_MS / 3) return emptyList()
+        val out = mutableListOf<Long>()
+        var t = fromMs + STEP_MS
+        while (t < toMs - STEP_MS / 2) {
+            out += t
+            t += STEP_MS
+        }
+        return out
+    }
+
+    /**
+     * Where reading continues after a picture: playback moved away (a seek back, or far
+     * ahead of what was read) restarts it from [positionMs]; otherwise it goes on from
+     * [cursorMs].
+     */
+    fun resumeFrom(cursorMs: Long, positionMs: Long): Long =
+        if (cursorMs < positionMs - STEP_MS || cursorMs > positionMs + LOOK_AHEAD_MS + 30_000L) positionMs else cursorMs
+
+    /** True when reading is far enough ahead and can wait. */
+    fun aheadEnough(cursorMs: Long, positionMs: Long): Boolean = cursorMs > positionMs + LOOK_AHEAD_MS
+
+    /** True while [positionMs] is inside a nudity scene (with [marginMs] each side): blur. */
+    fun blurAt(positionMs: Long, scenes: List<AiScene>, marginMs: Long): Boolean =
+        scenes.any { it.kind == AiSceneKind.NUDITY && positionMs >= it.startMs - marginMs && positionMs < it.endMs + marginMs }
+
+    /**
+     * The kissing and sex scenes as skips for the player, leaving out kinds the profile
+     * allows and scenes already in the skip data ([known], on-screen start/end, 2 s slack).
+     * Times are given as the player expects them for skip data, without this TV's timing
+     * adjustment ([offsetMs]), because the player adds it back.
+     */
+    fun asSkips(
+        scenes: List<AiScene>,
+        allowed: Set<AiSceneKind>,
+        known: List<Pair<Long, Long>>,
+        offsetMs: Long,
+    ): List<CleanSkip> = scenes
+        .filter { it.kind != AiSceneKind.NUDITY && it.kind !in allowed }
+        .filterNot { s -> known.any { (a, b) -> a - 2_000 <= s.endMs && s.startMs <= b + 2_000 } }
+        .map { s ->
+            CleanSkip(
+                startMs = s.startMs - offsetMs,
+                endMs = s.endMs - offsetMs,
+                channel = "both",
+                label = if (s.kind == AiSceneKind.KISSING) "Kissing (AI)" else "Sexual scene (AI)",
+                category = "sex",
+                severity = if (s.kind == AiSceneKind.KISSING) "low" else "high",
+                forChildren = true,
+                ai = true,
+            )
+        }
+}
