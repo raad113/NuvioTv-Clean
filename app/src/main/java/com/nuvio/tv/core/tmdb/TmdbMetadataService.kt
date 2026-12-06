@@ -1372,8 +1372,11 @@ class TmdbMetadataService(
                     normalizedLanguage,
                     englishTitlesById
                 )
+                // NuvioTv-Clean: only the work that is really theirs: directing and writing.
+                // Producer credits (DiCaprio's documentaries) filled the start of the list.
+                val keptCrew = credits?.crew.orEmpty().filter { it.job in PERSON_CREW_JOBS }
                 val crewMovieCredits = mapMovieCreditsFromCrew(
-                    credits?.crew.orEmpty(),
+                    keptCrew,
                     normalizedLanguage,
                     englishTitlesById
                 )
@@ -1388,12 +1391,21 @@ class TmdbMetadataService(
                     englishTitlesById
                 )
                 val crewTvCredits = mapTvCreditsFromCrew(
-                    credits?.crew.orEmpty(),
+                    keptCrew,
                     normalizedLanguage,
                     englishTitlesById
                 )
                 val tvCredits = (if (preferCrewFilmography) crewTvCredits + castTvCredits else castTvCredits + crewTvCredits)
                     .distinctBy { it.id }
+
+                val roles = HashMap<String, String>()
+                val castRoles = credits?.cast.orEmpty().mapNotNull { c ->
+                    c.character?.trim()?.takeIf { it.isNotBlank() }?.let { "tmdb:${c.id}" to "cast:$it" }
+                }
+                val crewRoles = keptCrew.mapNotNull { c -> c.job?.let { "tmdb:${c.id}" to "crew:$it" } }
+                // The main part wins: acting for actors, directing for directors
+                (if (preferCrewFilmography) castRoles + crewRoles else crewRoles + castRoles)
+                    .forEach { (id, role) -> roles[id] = role }
 
                 val detail = PersonDetail(
                     tmdbId = person.id,
@@ -1405,7 +1417,8 @@ class TmdbMetadataService(
                     profilePhoto = buildImageUrl(person.profilePath, "w500"),
                     knownFor = person.knownForDepartment?.takeIf { it.isNotBlank() },
                     movieCredits = movieCredits,
-                    tvCredits = tvCredits
+                    tvCredits = tvCredits,
+                    roles = roles
                 )
                 personCache[cacheKey] = detail
                 detail
@@ -1429,6 +1442,8 @@ class TmdbMetadataService(
             role.startsWith("self ") || role.startsWith("self -") || role.startsWith("self (") ||
             role.startsWith("herself ") || role.startsWith("himself ") || role.startsWith("herself (") || role.startsWith("himself (")
     }
+
+    private val PERSON_CREW_JOBS = setOf("Director", "Co-Director", "Writer", "Screenplay", "Story")
 
     private fun shouldPreferCrewCredits(knownForDepartment: String?): Boolean {
         val department = knownForDepartment?.trim()?.lowercase() ?: return false

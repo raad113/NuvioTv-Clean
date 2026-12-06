@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -148,6 +149,7 @@ fun CastDetailScreen(
                         onNavigateToDetail = onNavigateToDetail,
                         posterOptions = viewModel.posterOptions,
                         posterCardCornerRadiusDp = viewModel.posterCardCornerRadiusDp.collectAsState().value,
+                        loadFilmExtras = { viewModel.filmExtras(it) },
                         isItemWatched = { item ->
                             if (item.apiType == "movie") item.id in watchedMovieIds
                             else item.id in watchedSeriesIds
@@ -177,6 +179,7 @@ private fun CastDetailContent(
     onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit,
     posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
     posterCardCornerRadiusDp: Int = 12,
+    loadFilmExtras: suspend (MetaPreview) -> com.nuvio.tv.core.tmdb.TmdbEnrichment? = { null },
     isItemWatched: (MetaPreview) -> Boolean = { false }
 ) {
     val backgroundColor = NuvioTheme.colors.Background
@@ -185,7 +188,11 @@ private fun CastDetailContent(
     val allCredits = remember(person.movieCredits, person.tvCredits) {
         (person.movieCredits + person.tvCredits)
             .distinctBy { it.type to it.id }
-            .sortedByDescending { releaseYearSortKey(it.releaseInfo) }
+            // NuvioTv-Clean: newest first; titles without a poster (announced, unknown) last
+            .sortedWith(
+                compareByDescending<MetaPreview> { !it.poster.isNullOrBlank() }
+                    .thenByDescending { releaseYearSortKey(it.releaseInfo) }
+            )
     }
 
     val globalLandscape = LocalLandscapePosterMode.current
@@ -210,6 +217,21 @@ private fun CastDetailContent(
     }
 
     val firstPosterFocusRequester = remember { FocusRequester() }
+
+    // NuvioTv-Clean: the film the viewer moved to takes over the top of the page (the owner's
+    // pick). The row gets focus by itself when the page opens: that first focus keeps the
+    // person, so they are seen first. Leaving the row or Back shows the person again.
+    var shownFilm by remember(person.tmdbId) { mutableStateOf<MetaPreview?>(null) }
+    var rowFocusCount by remember(person.tmdbId) { mutableIntStateOf(0) }
+    var filmExtras by remember { mutableStateOf<com.nuvio.tv.core.tmdb.TmdbEnrichment?>(null) }
+    LaunchedEffect(shownFilm?.id) {
+        filmExtras = null
+        val film = shownFilm ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(250) // moving quickly along the row asks for nothing
+        filmExtras = loadFilmExtras(film)
+    }
+    BackHandler(enabled = shownFilm != null) { shownFilm = null }
+
     var isBiographyTruncated by rememberSaveable(person.tmdbId) { mutableStateOf(false) }
 
     // Focus restoration state for filmography row
@@ -249,13 +271,54 @@ private fun CastDetailContent(
                 .background(accentGradient)
         )
 
+        // NuvioTv-Clean: the chosen film's background picture across the top
+        Crossfade(
+            targetState = shownFilm?.let { filmExtras?.backdrop ?: it.background },
+            label = "castFilmBackdrop"
+        ) { backdrop ->
+            if (!backdrop.isNullOrBlank()) {
+                Box(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f)) {
+                    AsyncImage(
+                        model = backdrop,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.horizontalGradient(
+                                0f to backgroundColor.copy(alpha = 0.95f),
+                                0.45f to backgroundColor.copy(alpha = 0.6f),
+                                1f to Color.Transparent
+                            )
+                        )
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(
+                                0.5f to Color.Transparent,
+                                1f to backgroundColor
+                            )
+                        )
+                    )
+                }
+            }
+        }
+
         // Main content
         AnimatedVisibility(
             visible = true,
             enter = fadeIn()
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                HeroSection(
+                Crossfade(
+                    targetState = shownFilm.takeIf { !isBiographyExpanded },
+                    label = "castHero",
+                    modifier = if (isBiographyExpanded) Modifier.weight(1f) else Modifier
+                ) { film ->
+                if (film != null) {
+                    CastFilmHero(film = film, role = person.roles[film.id], extras = filmExtras)
+                } else HeroSection(
                     person = person,
                     isBiographyExpanded = isBiographyExpanded,
                     isBiographyTruncated = isBiographyTruncated,
@@ -265,8 +328,9 @@ private fun CastDetailContent(
                             onBiographyExpandedChange(!isBiographyExpanded)
                         }
                     },
-                    modifier = if (isBiographyExpanded) Modifier.weight(1f) else Modifier
+                    modifier = if (isBiographyExpanded) Modifier.fillMaxHeight() else Modifier
                 )
+                }
 
                 AnimatedVisibility(
                     visible = allCredits.isNotEmpty() && !isBiographyExpanded,
@@ -296,6 +360,11 @@ private fun CastDetailContent(
                             onItemLongPress = { item ->
                                 posterOptions.show(item, null)
                             },
+                            onItemFocused = { item ->
+                                rowFocusCount++
+                                if (rowFocusCount > 1 || pendingRestoreItemId != null) shownFilm = item
+                            },
+                            onRowFocusLost = { shownFilm = null },
                             isItemWatched = isItemWatched
                         )
                     }
@@ -578,6 +647,8 @@ private fun FilmographyRow(
     onRestoreFocusHandled: () -> Unit = {},
     onItemClick: (MetaPreview) -> Unit,
     onItemLongPress: (MetaPreview) -> Unit = {},
+    onItemFocused: (MetaPreview) -> Unit = {},
+    onRowFocusLost: () -> Unit = {},
     isItemWatched: (MetaPreview) -> Boolean = { false }
 ) {
     val hasRequestedInitialFocus = remember(credits) { mutableStateOf(false) }
@@ -602,6 +673,7 @@ private fun FilmographyRow(
     LazyRow(
         modifier = Modifier
             .fillMaxWidth()
+            .onFocusChanged { if (!it.hasFocus) onRowFocusLost() }
             .focusRestorer { if (restorePending) restoreFocusRequester else firstItemFocusRequester },
         state = lazyListState,
         contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.xs),
@@ -641,6 +713,7 @@ private fun FilmographyRow(
                 showReleaseInfo = true,
                 focusRequester = itemFocusRequester,
                 onFocused = {
+                    onItemFocused(item)
                     if (isRestoreTarget && restoreFocusToken > 0) {
                         onRestoreFocusHandled()
                         restorePending = false

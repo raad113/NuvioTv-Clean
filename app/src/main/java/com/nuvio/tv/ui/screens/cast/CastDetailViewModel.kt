@@ -62,6 +62,22 @@ class CastDetailViewModel @Inject constructor(
         }
     }
 
+    /**
+     * NuvioTv-Clean: the extra details of a film in the filmography (age rating, running
+     * time, genres, title logo), shown at the top when the viewer moves to it. Cached by
+     * TmdbMetadataService.
+     */
+    suspend fun filmExtras(item: com.nuvio.tv.domain.model.MetaPreview): com.nuvio.tv.core.tmdb.TmdbEnrichment? {
+        val id = item.id.removePrefix("tmdb:").takeIf { it.all(Char::isDigit) } ?: return null
+        return runCatching {
+            tmdbMetadataService.fetchEnrichment(
+                tmdbId = id,
+                contentType = item.type,
+                language = tmdbSettingsDataStore.settings.first().language
+            )
+        }.getOrNull()
+    }
+
     fun retry() {
         _uiState.value = CastDetailUiState.Loading
         loadPersonDetail()

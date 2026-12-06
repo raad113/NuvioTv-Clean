@@ -13,5 +13,8 @@ data class PersonDetail(
     val profilePhoto: String?,
     val knownFor: String?,
     val movieCredits: List<MetaPreview>,
-    val tvCredits: List<MetaPreview>
+    val tvCredits: List<MetaPreview>,
+    // NuvioTv-Clean: the person's part in each title, by MetaPreview id:
+    // "cast:Jack Dawson" or "crew:Director"
+    val roles: Map<String, String> = emptyMap()
 )
