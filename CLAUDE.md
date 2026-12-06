@@ -240,8 +240,8 @@ what was seen (frames with faces, dark copies, best exposed score) (December 202
 choice): downloaded once (first from this repository's pre-release `ai-model-nudenet-640m`, made by the "Mirror AI model" workflow; NudeNet's own link gave the TV only 45 KB in build 211) into the app's files when the AI setting is
 on (not in the APK; `ensureBigModel`), loaded from the file, and run only when the small model sees
 any exposed part: the frame is copied again 640 px high and the square around that part is checked;
-its exposed parts replace the small model's for that frame. Report: "big model ..." with looks, ms
-each and best score; also the average colour of the copies (Dolby Vision can come out green/purple). Dark frames (brightest parts under 180 of 255) are brightened up to 6 times before both checks ("brightened N"). Hints (not already in the skip data) go to `POST /api/hints` with `source: "ai"`
+it runs on the side (one look at a time; 16-20 s a look on a Google TV Streamer, so the 3 s / 1 s checks go on) and its exposed parts are only added to that frame, which can then bring the card (build 216 waited for it and let its "nothing" replace the small model's finding: Troy's scene was missed). Report: "big model ..." with looks, ms
+each and best score; also the average colour of the copies (Dolby Vision can come out green/purple). Dark frames (brightest parts under 180 of 255) are brightened (see above) before both checks ("brightened N"). Hints (not already in the skip data) go to `POST /api/hints` with `source: "ai"`
 and show on the admin page as "nudity? / sex scene? / kissing? · AI". Nothing is
 skipped because of them; no picture leaves the TV. Sync report: "AI hints:" lines.
 While watching, a possible scene (2 of the last 3 checks) shows a card "AI: possible

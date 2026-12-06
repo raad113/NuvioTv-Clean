@@ -109,21 +109,35 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
                             cleanDiag("AI hints: the picture check can't run on this device; turned off (${nudeNet.lastError})")
                         }
                     } else if (cleanAiKey == key) {
-                        // Something that may be nudity: the big model takes a second look, and its
-                        // answer replaces the small model's for exposed parts
-                        var frameBoxes: List<com.nuvio.tv.core.cleanstream.AiBox> = boxes
+                        cleanAiFrames += AiFrame(positionMs, boxes)
+                        cleanAiChecks++
+                        noteCleanStreamAiFrame(positionMs, boxes)
+                        maybeShowCleanStreamAiCard(positionMs)
+                        // Something that may be nudity: the big model takes a second look on the
+                        // side. It takes 16-20 s a look on a Google TV Streamer, so the checks go on
+                        // meanwhile, and it can only add what it finds: in build 216 it held up the
+                        // checks through Troy's scene and its "nothing" erased the small model's
+                        // finding (December 2026)
                         val suspicious = boxes.filter { it.label in CleanStreamAiHintRules.EXPOSED_LABELS }.maxByOrNull { it.score }
-                        if (suspicious != null && CleanStreamNudeNet.bigAvailable(context)) {
-                            val big = cleanStreamBigLook(positionMs, suspicious)
-                            if (big != null) {
-                                frameBoxes = boxes.filterNot { it.label in CleanStreamAiHintRules.EXPOSED_LABELS } +
-                                    big.filter { it.label in CleanStreamAiHintRules.EXPOSED_LABELS }
+                        if (suspicious != null && !cleanAiBigBusy && CleanStreamNudeNet.bigAvailable(context)) {
+                            cleanAiBigBusy = true
+                            launchCleanStream("cleanstream ai big look") {
+                                try {
+                                    val found = cleanStreamBigLook(positionMs, suspicious)
+                                        ?.filter { it.label in CleanStreamAiHintRules.EXPOSED_LABELS }.orEmpty()
+                                    if (found.isNotEmpty() && cleanAiKey == key) {
+                                        synchronized(cleanAiFrames) {
+                                            val i = cleanAiFrames.indexOfFirst { it.positionMs == positionMs }
+                                            if (i >= 0) cleanAiFrames[i] = AiFrame(positionMs, cleanAiFrames[i].boxes + found)
+                                        }
+                                        noteCleanStreamAiBest(positionMs, found)
+                                        maybeShowCleanStreamAiCard(positionMs)
+                                    }
+                                } finally {
+                                    cleanAiBigBusy = false
+                                }
                             }
                         }
-                        cleanAiFrames += AiFrame(positionMs, frameBoxes)
-                        cleanAiChecks++
-                        noteCleanStreamAiFrame(positionMs, frameBoxes)
-                        maybeShowCleanStreamAiCard(positionMs)
                     }
                 }
             } finally {
@@ -322,16 +336,22 @@ private suspend fun PlayerRuntimeController.cleanStreamBigLook(
 
 private const val BIG_FRAME_SIDE = 640
 
+/** Keeps the surest exposed part seen so far, for the report. */
+private fun PlayerRuntimeController.noteCleanStreamAiBest(positionMs: Long, boxes: List<com.nuvio.tv.core.cleanstream.AiBox>) {
+    val exposed = boxes.filter { it.label in CleanStreamAiHintRules.EXPOSED_LABELS }.maxByOrNull { it.score } ?: return
+    if (exposed.score > cleanAiBestExposed) {
+        cleanAiBestExposed = exposed.score
+        cleanAiBestExposedLabel = exposed.label
+        cleanAiBestExposedAtMs = positionMs
+    }
+}
+
 /** Notes what one frame showed (for the report) and chooses when the next check comes. */
 private fun PlayerRuntimeController.noteCleanStreamAiFrame(positionMs: Long, boxes: List<com.nuvio.tv.core.cleanstream.AiBox>) {
     if (boxes.any { it.label.startsWith("FACE_") && it.score >= 0.5f }) cleanAiFaceFrames++
     val exposed = boxes.filter { it.label in CleanStreamAiHintRules.EXPOSED_LABELS }.maxByOrNull { it.score }
     if (exposed != null) cleanAiExposedFrames++
-    if (exposed != null && exposed.score > cleanAiBestExposed) {
-        cleanAiBestExposed = exposed.score
-        cleanAiBestExposedLabel = exposed.label
-        cleanAiBestExposedAtMs = positionMs
-    }
+    noteCleanStreamAiBest(positionMs, boxes)
     // Something that may be nudity (even a weak score): look again in 1 s instead of 3 s,
     // so a short scene still gets the 2 frames the rules need
     cleanAiNextStepMs = if (exposed != null) 1_000L else CleanStreamAiHintRules.FRAME_STEP_MS

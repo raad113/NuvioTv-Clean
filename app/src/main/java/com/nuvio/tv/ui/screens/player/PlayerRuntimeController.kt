@@ -630,6 +630,8 @@ class PlayerRuntimeController(
     internal var cleanSubtitleReselectCount: Int = 0
     internal val cleanAiFrames: MutableList<com.nuvio.tv.core.cleanstream.AiFrame> = java.util.Collections.synchronizedList(mutableListOf())
     @Volatile internal var cleanAiBusy: Boolean = false
+    // NuvioTv-Clean: a big-model look running on the side
+    @Volatile internal var cleanAiBigBusy: Boolean = false
     @Volatile internal var cleanAiDisabled: Boolean = false
     internal var cleanAiLastFrameAt: Long = 0L
     internal var cleanAiLastSentAt: Long = 0L
