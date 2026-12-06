@@ -188,7 +188,13 @@ internal object EmbeddedSubtitleTimelineLoader {
                 // The owning load was cancelled (e.g. its player closed). Load for this caller
                 // unless this caller itself is the one being cancelled.
                 currentCoroutineContext().ensureActive()
-                return load(sourceUrl, sourceHeaders, retryAfterJoinedFailure)
+                // NuvioTv-Clean: the cancelled load can still be listed for a moment, and awaiting
+                // it again fails at once without waiting, so the retry joined it again and again
+                // until the app ran out of stack (StackOverflowError on the main thread, build 211).
+                // Drop it and try only once more.
+                synchronized(cacheLock) { if (inFlight[cacheKey] === activeLoad) inFlight.remove(cacheKey) }
+                if (!retryAfterJoinedFailure) return null
+                return load(sourceUrl, sourceHeaders, retryAfterJoinedFailure = false)
             }
             if (joined != null || !retryAfterJoinedFailure) return joined
             // The load this caller joined (usually the prefetch that runs while the stream opens)
@@ -203,10 +209,12 @@ internal object EmbeddedSubtitleTimelineLoader {
             return loadAndCache(cacheKey, sourceUrl, sourceHeaders)
                 .also(ownedLoad::complete)
         } finally {
-            ownedLoad.cancel()
+            // NuvioTv-Clean: unlisted first, then cancelled, so a waiting caller that wakes up at
+            // once never finds this cancelled load still listed
             synchronized(cacheLock) {
                 if (inFlight[cacheKey] === ownedLoad) inFlight.remove(cacheKey)
             }
+            ownedLoad.cancel()
         }
     }
 
