@@ -15,6 +15,7 @@ import com.nuvio.tv.core.cleanstream.CleanStreamClient
 import com.nuvio.tv.core.cleanstream.CleanStreamNudeNet
 import com.nuvio.tv.core.cleanstream.CleanStreamSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -30,6 +31,19 @@ import kotlin.coroutines.resume
  */
 
 private const val SEND_EVERY_MS = 30_000L
+
+/**
+ * NuvioTv-Clean: the picture checks run one at a time on a background-priority thread of their
+ * own, so the player, its sound and the menus always come first (the film felt laggy, build 218).
+ */
+internal val cleanAiDispatcher by lazy {
+    java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+        Thread({
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            task.run()
+        }, "cleanstream-ai-check").apply { isDaemon = true }
+    }.asCoroutineDispatcher()
+}
 private const val FRAME_WIDTH = 320
 
 /** Called on each progress tick. */
@@ -53,6 +67,7 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
         cleanAiColourSum.fill(0L)
         cleanAiColourFrames = 0
         cleanAiBigLooks = 0
+        cleanAiCheckMsTotal = 0L
         cleanAiBrightened = 0
         cleanAiBigMsTotal = 0L
         cleanAiBigBest = 0f
@@ -85,7 +100,7 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
                 }
                 if (bitmap != null) {
                     // A nearly black copy (some HDR / Dolby Vision players give one) can't show anything
-                    val colour = withContext(Dispatchers.Default) { cleanStreamFrameColour(bitmap) }
+                    val colour = withContext(cleanAiDispatcher) { cleanStreamFrameColour(bitmap) }
                     val dark = colour.sum() < 18
                     if (dark) cleanAiDarkFrames++ else {
                         // Average colour of the copies, for the report: a Dolby Vision picture
@@ -95,9 +110,11 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
                     }
                     // Dark scenes (and some 4K Dolby Vision copies) come out nearly black: brighten
                     // them first, or the check sees nothing (Troy: 46 of 52 frames dark, build 211)
-                    val lit = withContext(Dispatchers.Default) { brightenCleanStreamFrame(bitmap) }
+                    val lit = withContext(cleanAiDispatcher) { brightenCleanStreamFrame(bitmap) }
                     if (lit !== bitmap) cleanAiBrightened++
-                    val boxes = withContext(Dispatchers.Default) { CleanStreamNudeNet.detectTiled(context, lit) }
+                    val checkStarted = SystemClock.elapsedRealtime()
+                    val boxes = withContext(cleanAiDispatcher) { CleanStreamNudeNet.detectTiled(context, lit) }
+                    cleanAiCheckMsTotal += SystemClock.elapsedRealtime() - checkStarted
                     if (lit !== bitmap) lit.recycle()
                     bitmap.recycle()
                     val nudeNet = com.nuvio.tv.core.cleanstream.CleanStreamNudeNet
@@ -168,6 +185,7 @@ private fun PlayerRuntimeController.sendCleanStreamAiHints(key: String) {
             " · seen: faces in $cleanAiFaceFrames, dark $cleanAiDarkFrames, exposed parts in $cleanAiExposedFrames" +
             (if (cleanAiColourFrames > 0) ", colour R${cleanAiColourSum[0] / cleanAiColourFrames} G${cleanAiColourSum[1] / cleanAiColourFrames} B${cleanAiColourSum[2] / cleanAiColourFrames}" else "") +
             ", brightened $cleanAiBrightened" +
+            (if (cleanAiChecks > 0) ", ${cleanAiCheckMsTotal / cleanAiChecks} ms a check" else "") +
             ", big model ${CleanStreamNudeNet.bigState}" +
             (if (cleanAiBigLooks > 0) " (${cleanAiBigLooks} looks, ${cleanAiBigMsTotal / cleanAiBigLooks} ms each, best " +
                 (cleanAiBigBestLabel?.let { "%.2f %s at %s".format(java.util.Locale.US, cleanAiBigBest, it.lowercase(), formatDiagTime(cleanAiBigBestAtMs)) } ?: "none") + ")" else "") +
@@ -299,7 +317,7 @@ private suspend fun PlayerRuntimeController.cleanStreamBigLook(
 ): List<com.nuvio.tv.core.cleanstream.AiBox>? {
     val frame = grabCleanStreamFrame(BIG_FRAME_SIDE) ?: return null
     return try {
-        withContext(Dispatchers.Default) {
+        withContext(cleanAiDispatcher) {
             val w = frame.width
             val h = frame.height
             val started = SystemClock.elapsedRealtime()

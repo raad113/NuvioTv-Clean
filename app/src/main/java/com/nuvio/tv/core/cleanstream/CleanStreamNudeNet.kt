@@ -122,6 +122,15 @@ object CleanStreamNudeNet {
     }
 
     /** A new film starts: failed frames from the last one don't count against it. */
+    /**
+     * One thread, the caller's (a low-priority thread of its own): by default ONNX Runtime
+     * used every core at once, which the owner felt as a lagging film (build 218, 4K Dolby Vision).
+     */
+    private fun quietOptions() = OrtSession.SessionOptions().apply {
+        setIntraOpNumThreads(1)
+        setInterOpNumThreads(1)
+    }
+
     fun startNewTitle() {
         frameFailuresInRow = 0
     }
@@ -137,7 +146,7 @@ object CleanStreamNudeNet {
             }
             session ?: runCatching {
                 val bytes = context.applicationContext.assets.open("nudenet/320n.onnx").use { it.readBytes() }
-                guard(context) { OrtEnvironment.getEnvironment().createSession(bytes, OrtSession.SessionOptions()) }
+                guard(context) { OrtEnvironment.getEnvironment().createSession(bytes, quietOptions()) }
             }.onFailure {
                 failed = true
                 lastError = "model load: ${it.javaClass.simpleName}: ${it.message?.take(200)}"
@@ -344,7 +353,7 @@ object CleanStreamNudeNet {
                 val file = bigFile(context)
                 if (file.length() < BIG_MIN_BYTES) return@synchronized null
                 // Loaded from the file (not into memory first): it is about 100 MB
-                guard(context) { OrtEnvironment.getEnvironment().createSession(file.absolutePath, OrtSession.SessionOptions()) }
+                guard(context) { OrtEnvironment.getEnvironment().createSession(file.absolutePath, quietOptions()) }
             }.onFailure {
                 bigFailed = true
                 // A damaged file: delete it so the next app start downloads it again

@@ -278,7 +278,7 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiCacheScan(reader: Cl
             }
             is CleanStreamCacheFrameReader.Result.Frame -> {
                 missesInRow = 0
-                val scores = withContext(Dispatchers.Default) { scoreCleanStreamAiPicture(result.bitmap) }
+                val scores = withContext(cleanAiDispatcher) { scoreCleanStreamAiPicture(result.bitmap) }
                 result.bitmap.recycle()
                 val readMs = SystemClock.elapsedRealtime() - started
                 reads++
@@ -329,7 +329,7 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiScreenScan() {
             continue
         }
         copyFails = 0
-        val scores = withContext(Dispatchers.Default) { scoreCleanStreamAiPicture(bitmap) }
+        val scores = withContext(cleanAiDispatcher) { scoreCleanStreamAiPicture(bitmap) }
         bitmap.recycle()
         if (scores == null) {
             if (CleanStreamSceneModel.loadFailed) {
