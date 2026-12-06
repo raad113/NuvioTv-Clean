@@ -74,6 +74,18 @@ private const val SCREEN_BLUR_TAIL_MS = 15_000L
 /** From the screen: one check a second while playing. */
 private const val SCREEN_STEP_MS = 1_000L
 
+/**
+ * From the screen, within [SCREEN_FAST_FOR_MS] of a flagged picture: two checks a second, so
+ * the blur comes back sooner after a cutaway (it was 1-2 s late, Troy 6:00, build 227), when
+ * a check takes less than [SCREEN_FAST_MAX_CHECK_MS] on this TV.
+ */
+private const val SCREEN_FAST_STEP_MS = 500L
+private const val SCREEN_FAST_FOR_MS = 30_000L
+private const val SCREEN_FAST_MAX_CHECK_MS = 350L
+
+/** From the screen: the blur lifts after clean pictures over at least this long (as at one a second). */
+private const val SCREEN_MIN_CLEAN_MS = 1_000L
+
 /** Called on each progress tick (only while Nuvio Clean is on). */
 internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) {
     cleanAiScanPositionMs = positionMs
@@ -91,6 +103,17 @@ internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) 
         startCleanStreamAiScan()
     }
     processCleanStreamTeach(positionMs)
+    refreshCleanStreamAiBlur(positionMs)
+}
+
+/**
+ * Blurs or unblurs the picture at [positionMs]. Runs on each progress tick, and from the
+ * screen also as soon as a picture is scored (waiting for the next tick made the blur up to
+ * half a second later).
+ */
+private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
+    val config = CleanStreamSettings.current
+    if (!config.aiScenesEnabled) return
     val allowed = cleanAiAllowedKinds(config)
     // Scenes the viewer said were not nudity stay unblurred
     val notScenes = synchronized(cleanAiNotScenes) { cleanAiNotScenes.toList() }
@@ -111,7 +134,7 @@ internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) 
             // From the screen: every flagged kind not allowed, shot by shot; the newest part
             // stays until two clean pictures in a row are seen
             val kinds = AiSceneKind.entries.toSet() - allowed
-            CleanStreamSceneRules.blurSpans(frames, near, kinds, openEnded = true, tailMs = SCREEN_BLUR_TAIL_MS)
+            CleanStreamSceneRules.blurSpans(frames, near, kinds, openEnded = true, tailMs = SCREEN_BLUR_TAIL_MS, minCleanMs = SCREEN_MIN_CLEAN_MS)
                 .any { (a, b) -> positionMs >= a && positionMs < b }
         } else {
             // From the disk cache: nudity, shot by shot (lifted for cutaways), with the safety margin
@@ -407,10 +430,15 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiCacheScan(reader: Cl
 private suspend fun PlayerRuntimeController.runCleanStreamAiScreenScan() {
     var copyFails = 0
     var warned = false
+    var checkMs = Long.MAX_VALUE
+    var lastFlaggedAt = Long.MIN_VALUE / 2
     while (kotlinx.coroutines.currentCoroutineContext().isActive) {
-        delay(SCREEN_STEP_MS)
+        // Faster near a scene, if this TV checks quickly enough
+        val fast = checkMs < SCREEN_FAST_MAX_CHECK_MS && cleanAiScanPositionMs - lastFlaggedAt < SCREEN_FAST_FOR_MS
+        delay(if (fast) SCREEN_FAST_STEP_MS else SCREEN_STEP_MS)
         if (!cleanAiScanPlaying) continue
-        val position = cleanAiScanPositionMs
+        val started = SystemClock.elapsedRealtime()
+        val position = currentPlaybackPositionMs() ?: cleanAiScanPositionMs
         val bitmap = grabCleanStreamFrame(FRAME_HEIGHT)
         if (bitmap == null) {
             copyFails++
@@ -432,7 +460,11 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiScreenScan() {
             }
             continue
         }
+        checkMs = SystemClock.elapsedRealtime() - started
         addCleanStreamAiPicture(position, scores)
+        if (CleanStreamSceneRules.THRESHOLDS.any { (k, t) -> (scores.scores[k] ?: 0f) >= t }) lastFlaggedAt = position
+        // Blur (or unblur) straight away, at where the film is now
+        refreshCleanStreamAiBlur(currentPlaybackPositionMs() ?: (position + checkMs))
     }
 }
 

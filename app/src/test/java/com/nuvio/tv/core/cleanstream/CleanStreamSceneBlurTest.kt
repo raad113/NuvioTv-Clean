@@ -40,4 +40,13 @@ class CleanStreamSceneBlurTest {
         assertEquals(emptyList<Pair<Long, Long>>(),
             CleanStreamSceneRules.blurSpans(f, CleanStreamSceneRules.scenes(f), setOf(AiSceneKind.KISSING)))
     }
+
+    @Test
+    fun fasterPicturesDontLiftTheBlurSooner() {
+        // From the screen near a scene: pictures every half second; the blur lifts only once
+        // clean pictures span at least a second
+        val f = frames(0f, 0.9f, 0.9f, 0.1f, 0.1f, 0.1f, 0.1f, stepMs = 500L)
+        val spans = CleanStreamSceneRules.blurSpans(f, CleanStreamSceneRules.scenes(f), nudity, minCleanMs = 1_000L)
+        assertEquals(listOf(1L to 1_500L), spans)
+    }
 }

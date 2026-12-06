@@ -269,7 +269,9 @@ kind the profile doesn't allow is **blurred** (nothing is skipped, no card) unti
 **Blur follows the shots** (`CleanStreamSceneRules.blurSpans`, both ways): it lifts after two clean pictures in a
 row (a cutaway, Troy 5:40 had been blurred whole) and one clean-looking picture keeps it (it had flickered,
 Troy 13:17). From the screen the newest blurred part stays until two clean pictures are seen (up to 15 s,
-`SCREEN_BLUR_TAIL_MS`); the filter scores on its own low-priority thread (`cleanAiSceneDispatcher`), because
+`SCREEN_BLUR_TAIL_MS`); within 30 s of a flagged picture the screen is checked twice a second (when a
+check takes under 350 ms) and the blur is updated as soon as a picture is scored (it came back 1-2 s late
+after cutaways, build 227), the blur still lifting only after clean pictures over at least 1 s (`minCleanMs`); the filter scores on its own low-priority thread (`cleanAiSceneDispatcher`), because
 waiting behind the NudeNet checks made the blur lift and come back (Troy 6:00, build 226). The report's
 "from the screen, because ..." gives the reason (`cacheOnlyWhyNot`).
 The sync report says "AI filter: from the disk cache" or "from the screen". Every picture is brightened

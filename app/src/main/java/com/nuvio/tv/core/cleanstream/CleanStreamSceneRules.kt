@@ -184,6 +184,8 @@ object CleanStreamSceneRules {
      * (from the screen: the newest picture is now), a part with no two clean pictures after
      * it yet lasts until [tailMs] after the newest picture; otherwise [tailMs] after its last
      * flagged picture, or at a single clean picture that ends the scene.
+     * [minCleanMs]: the two clean pictures must be at least this far apart, so faster
+     * pictures (from the screen near a scene) don't make the blur lift sooner.
      */
     fun blurSpans(
         frames: List<AiSceneFrame>,
@@ -191,6 +193,7 @@ object CleanStreamSceneRules {
         kinds: Set<AiSceneKind>,
         openEnded: Boolean = false,
         tailMs: Long = STEP_MS,
+        minCleanMs: Long = 0L,
     ): List<Pair<Long, Long>> {
         val sorted = frames.sortedBy { it.positionMs }
         fun flagged(f: AiSceneFrame) = kinds.any { k -> (f.scores[k] ?: 0f) >= THRESHOLDS.getValue(k) }
@@ -215,7 +218,8 @@ object CleanStreamSceneRules {
                 } else if (spanStart != null) {
                     cleanRun++
                     if (cleanRun == 1) firstCleanMs = f.positionMs
-                    if (cleanRun >= 2) {
+                    // Two clean pictures in a row, at least [minCleanMs] apart (pictures can come quickly)
+                    if (cleanRun >= 2 && f.positionMs - firstCleanMs >= minCleanMs) {
                         out += spanStart.coerceAtLeast(0L) to firstCleanMs
                         spanStart = null
                         cleanRun = 0
@@ -227,7 +231,7 @@ object CleanStreamSceneRules {
             val end = when {
                 // Only while this part reaches the newest picture (an older scene has ended)
                 openEnded && i >= sorted.size -> sorted.last().positionMs + tailMs
-                cleanRun == 1 -> firstCleanMs
+                cleanRun >= 1 -> firstCleanMs
                 else -> lastFlagMs + tailMs
             }
             out += open.coerceAtLeast(0L) to end
