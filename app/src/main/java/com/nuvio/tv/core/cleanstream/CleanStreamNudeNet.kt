@@ -6,6 +6,7 @@ import ai.onnxruntime.OrtSession
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
+import com.nuvio.tv.BuildConfig
 import java.nio.FloatBuffer
 
 /**
@@ -45,13 +46,67 @@ object CleanStreamNudeNet {
     @Volatile var frameFailuresInRow = 0
         private set
 
+    /*
+     * Safety step (build 187 closed the app at the first check): until the check has worked
+     * 3 times on this app version, a flag is written before each model load or run and
+     * cleared after it. Finding it still set means the app closed during the check, so the
+     * setting is turned off and a report is sent instead of crashing again.
+     */
+    private const val GUARD_PREFS = "cleanstream_ai_guard"
+    private const val KEY_RUNNING = "running"
+    private const val KEY_OK = "ok_runs_"
+    private const val OK_RUNS = 3
+
+    private fun guardPrefs(context: Context) =
+        context.applicationContext.getSharedPreferences(GUARD_PREFS, Context.MODE_PRIVATE)
+
+    private fun guarded(context: Context): Boolean =
+        guardPrefs(context).getInt(KEY_OK + BuildConfig.VERSION_CODE, 0) < OK_RUNS
+
+    private fun <T> guard(context: Context, block: () -> T): T {
+        if (!guarded(context)) return block()
+        val prefs = guardPrefs(context)
+        prefs.edit().putBoolean(KEY_RUNNING, true).commit()
+        // A Java error clears it too; only a real crash leaves it set
+        try {
+            return block()
+        } finally {
+            prefs.edit().putBoolean(KEY_RUNNING, false).commit()
+        }
+    }
+
+    private fun countGoodRun(context: Context) {
+        if (!guarded(context)) return
+        val prefs = guardPrefs(context)
+        val key = KEY_OK + BuildConfig.VERSION_CODE
+        prefs.edit().putInt(key, prefs.getInt(key, 0) + 1).apply()
+    }
+
+    /** True (once) when the app closed during the last check: the setting is turned off. */
+    private fun closedDuringLastCheck(context: Context): Boolean {
+        val prefs = guardPrefs(context)
+        if (!prefs.getBoolean(KEY_RUNNING, false)) return false
+        prefs.edit().putBoolean(KEY_RUNNING, false).commit()
+        runCatching { CleanStreamSettings.setAiHintsEnabled(false) }
+        CrashRecorder.recordHandled(
+            "AI scene check",
+            IllegalStateException("The app closed during the picture check; the AI setting was turned off"),
+        )
+        return true
+    }
+
     private fun session(context: Context): OrtSession? {
         if (failed) return null
         session?.let { return it }
         return synchronized(this) {
+            if (session == null && closedDuringLastCheck(context)) {
+                failed = true
+                lastError = "the app closed during the last picture check; setting turned off"
+                return@synchronized null
+            }
             session ?: runCatching {
                 val bytes = context.applicationContext.assets.open("nudenet/320n.onnx").use { it.readBytes() }
-                OrtEnvironment.getEnvironment().createSession(bytes, OrtSession.SessionOptions())
+                guard(context) { OrtEnvironment.getEnvironment().createSession(bytes, OrtSession.SessionOptions()) }
             }.onFailure {
                 failed = true
                 lastError = "model load: ${it.javaClass.simpleName}: ${it.message?.take(200)}"
@@ -90,7 +145,7 @@ object CleanStreamNudeNet {
             val env = OrtEnvironment.getEnvironment()
             val inputName = session.inputNames.first()
             OnnxTensor.createTensor(env, input, longArrayOf(1, 3, SIZE.toLong(), SIZE.toLong())).use { tensor ->
-                session.run(mapOf(inputName to tensor)).use { result ->
+                guard(context) { session.run(mapOf(inputName to tensor)) }.use { result ->
                     @Suppress("UNCHECKED_CAST")
                     val out = (result[0].value as Array<Array<FloatArray>>)[0] // [22][anchors]
                     decode(out, side, w, h)
@@ -101,7 +156,7 @@ object CleanStreamNudeNet {
             lastError = "frame: ${it.javaClass.simpleName}: ${it.message?.take(200)}"
             Log.w(TAG, "NudeNet failed on a frame: ${it.message}")
             CrashRecorder.recordHandled("AI scene check (frame)", it)
-        }.onSuccess { frameFailuresInRow = 0 }.getOrNull()
+        }.onSuccess { frameFailuresInRow = 0; countGoodRun(context) }.getOrNull()
     }
 
     private class Raw(val label: Int, val score: Float, val x: Float, val y: Float, val w: Float, val h: Float)
