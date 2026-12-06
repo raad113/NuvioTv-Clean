@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +23,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.tv.core.cleanstream.CleanText
@@ -34,7 +38,7 @@ import kotlinx.coroutines.isActive
  * (32 px wide) several times a second and stretched over the screen with a strong blur,
  * so movement and colours stay but nothing can be made out; the sound plays on. Until the
  * first copy arrives, or when the picture can't be copied (some players), the cover is a
- * plain dark screen.
+ * plain dark screen. The subtitle line is drawn on top, so it can still be read.
  */
 @Composable
 internal fun CleanStreamAiBlurOverlay(controller: PlayerRuntimeController, modifier: Modifier = Modifier) {
@@ -58,6 +62,25 @@ internal fun CleanStreamAiBlurOverlay(controller: PlayerRuntimeController, modif
             )
         }
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+        // The subtitle stays readable on the blur (the owner's request, December 2026): the
+        // player draws it under this cover, so the line on screen is drawn again on top
+        val cue by controller.subtitleCueTracker.state.collectAsState()
+        if (cue.visible && cue.text.isNotBlank()) {
+            BasicText(
+                text = cue.text,
+                style = TextStyle(
+                    color = Color.White,
+                    fontSize = 30.sp,
+                    textAlign = TextAlign.Center,
+                    shadow = Shadow(Color.Black, Offset(2f, 2f), 6f),
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 48.dp, end = 48.dp, bottom = 56.dp)
+                    .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
         BasicText(
             text = CleanText.t("Nuvio Clean · scene hidden", "Nuvio Clean · مشهد مخفي"),
             style = TextStyle(color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp),

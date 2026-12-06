@@ -275,7 +275,7 @@ wider than 1.9:1 is scored in 3 squares. The model files are not in the APK: dow
 nudity 0.5, sex 0.45) within 6 s are one scene, a single picture needs 0.75; a scene starts just after
 the last clean picture and ends at the next clean one; the safety margin is added. **Nudity is blurred**
 over the whole screen (the owner's choice; `CleanStreamAiBlurOverlay`: a 32 px live copy stretched and
-blurred, dark cover when it can't be copied; subtitles are covered too) on every profile that doesn't
+blurred, dark cover when it can't be copied; the subtitle line on screen is drawn again on top of it, from `subtitleCueTracker`, the owner's request) on every profile that doesn't
 allow nudity. **Kissing and sex** become unconfirmed `CleanSkip`s with `ai = true` (`cleanAiSceneSkips`,
 not overlapping the skip data): Skip kinds are skipped by themselves (children), Ask kinds get the
 scene card "Kissing · AI" (adults, the owner's choice); "✓ Right" sends it as the viewer's mark,
@@ -448,7 +448,8 @@ only) switches once to an Arabic add-on subtitle. Among subtitles in the
 preferred language, the one whose name best matches the video's release
 (2160p/4K, Remux, DV, group...) is picked; the subtitle menu lists them best match
 first (`rankedByRelease`). When AutoSync can't match a subtitle, the next best in
-the same language is tried (up to 2 more per video), and one that synced is
+the same language is tried (up to 2 more per video) and AutoSync runs on it too (before
+build 223 it was shown unsynced), and one that synced is
 remembered for that film and file and chosen first next time
 (`PlayerRuntimeControllerSubtitleBestMatch.kt`). Subtitle AutoSync is on by default.
 

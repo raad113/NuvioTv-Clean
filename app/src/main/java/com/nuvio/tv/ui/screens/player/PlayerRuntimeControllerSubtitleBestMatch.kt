@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.player
 
 import com.nuvio.tv.core.cleanstream.CleanText
 import com.nuvio.tv.domain.model.Subtitle
+import kotlinx.coroutines.launch
 
 /*
  * NuvioTv-Clean: subtitles that fit this copy of the film (the owner's request,
@@ -57,6 +58,15 @@ internal fun PlayerRuntimeController.onCleanStreamSubtitleSyncFailed() {
         val next = rankedByRelease(sameLanguage).firstOrNull { it.memoryId() !in cleanSubTried } ?: return
         cleanDiag("Subtitle: AutoSync couldn't match ${selected.id.take(30)}; trying ${next.id.take(30)}")
         selectAddonSubtitle(next)
+        // Sync the new one too (it was shown with its own timing before, December 2026). A
+        // moment later, so the run that just failed has finished before the next one starts.
+        val streamAtSwitch = currentStreamUrl
+        scope.launch {
+            kotlinx.coroutines.delay(500L)
+            if (currentStreamUrl == streamAtSwitch && _uiState.value.selectedAddonSubtitle?.memoryId() == next.memoryId()) {
+                runSelectedAutomaticSubtitleSync(next)
+            }
+        }
         showCleanStreamNotice(text = CleanText.t(
             "That subtitle didn't fit this version: trying the next best one",
             "تلك الترجمة لا تناسب هذه النسخة: تجربة الترجمة التالية الأنسب",
