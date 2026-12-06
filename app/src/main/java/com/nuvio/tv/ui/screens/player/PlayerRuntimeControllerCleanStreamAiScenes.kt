@@ -64,6 +64,9 @@ private const val TOO_SLOW_MS = 4_000L
 /** Cache misses in a row (at moments the player should have downloaded) before using the screen instead. */
 private const val MISSES_BEFORE_SCREEN = 15
 
+/** From the screen: the blur stays this long after the last flagged picture. */
+private const val SCREEN_BLUR_HOLD_MS = 4_000L
+
 /** From the screen: one check a second while playing. */
 private const val SCREEN_STEP_MS = 1_000L
 
@@ -89,8 +92,10 @@ internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) 
     val notScenes = synchronized(cleanAiNotScenes) { cleanAiNotScenes.toList() }
     val scenes = cleanAiScenes.filterNot { s -> notScenes.any { (a, b) -> s.startMs < b && a < s.endMs } }
     val blur = if (cleanAiScreenMode) {
-        // From the screen: every flagged kind not allowed is blurred while it lasts
-        scenes.any { it.kind !in allowed && positionMs >= it.startMs && positionMs < it.endMs }
+        // From the screen: every flagged kind not allowed is blurred while it lasts, and a few
+        // seconds more, so one clean-looking picture inside a scene doesn't lift the blur
+        // (it flickered on and off, Troy 13:17, December 2026)
+        scenes.any { it.kind !in allowed && positionMs >= it.startMs && positionMs < it.endMs + SCREEN_BLUR_HOLD_MS }
     } else {
         AiSceneKind.NUDITY !in allowed && CleanStreamSceneRules.blurAt(positionMs, scenes, config.marginMs)
     }
@@ -202,10 +207,11 @@ private fun PlayerRuntimeController.startCleanStreamAiScan() {
         val hasDuration = waitForCleanStreamDuration()
         val source = mediaSourceFactory.cacheOnlySource()
         val why = when {
-            source == null -> "this playback doesn't use the disk cache (HLS/DASH, live TV, not enough free space, or it was switched on during this film)"
+            source == null -> mediaSourceFactory.cacheOnlyWhyNot()
             !hasDuration -> "no running time (live stream)"
             else -> null
         }
+        var screenWhy = why
         if (why == null && source != null) {
             val reader = CleanStreamCacheFrameReader(appContext, source)
             try {
@@ -214,13 +220,16 @@ private fun PlayerRuntimeController.startCleanStreamAiScan() {
                     cleanDiag("AI filter: from the disk cache (up to what the player has downloaded)")
                     val reason = runCleanStreamAiCacheScan(reader)
                     if (reason == null) return@launchCleanStream
+                    screenWhy = "the disk cache stopped working: $reason"
                     cleanDiag("AI filter: the disk cache stopped working ($reason); using the screen instead")
                 } else {
+                    screenWhy = "the cache reader couldn't open the film: ${reader.lastError}"
                     cleanDiag("AI filter: the cache reader couldn't open the film (${reader.lastError}); using the screen instead")
                 }
             } catch (error: Throwable) {
                 // Any reader trouble (also a LinkageError from the player library) means: use the screen
                 if (error is kotlinx.coroutines.CancellationException) throw error
+                screenWhy = "cache reader error: ${error.javaClass.simpleName}"
                 cleanDiag("AI filter: cache reader error (${error.javaClass.simpleName}: ${error.message?.take(120)}); using the screen instead")
                 com.nuvio.tv.core.cleanstream.CrashRecorder.recordHandled("AI filter (cache reader)", RuntimeException(error))
             } finally {
@@ -233,7 +242,7 @@ private fun PlayerRuntimeController.startCleanStreamAiScan() {
         synchronized(cleanAiSceneFrames) { cleanAiSceneFrames.clear() }
         cleanAiScenes = emptyList()
         cleanAiScreenMode = true
-        cleanAiFilterWay = "from the screen"
+        cleanAiFilterWay = "from the screen, because ${screenWhy ?: "of an unknown reason"}"
         runCleanStreamAiScreenScan()
     }
 }

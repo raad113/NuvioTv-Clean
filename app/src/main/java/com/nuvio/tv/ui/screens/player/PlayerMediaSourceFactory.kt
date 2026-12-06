@@ -395,6 +395,20 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
      * no upstream: a read of data the player hasn't downloaded yet fails instead of going to the
      * network, and it never writes to the cache.
      */
+    /** NuvioTv-Clean: why [cacheOnlySource] gave nothing, for the sync report (AI filter). */
+    fun cacheOnlyWhyNot(): String {
+        val freeMb = runCatching { context.cacheDir.usableSpace / (1024L * 1024L) }.getOrDefault(-1L)
+        val url = currentVodCacheUrl.orEmpty().substringBefore('?').lowercase()
+        return when {
+            isVodCacheDisabled -> "the disk cache could not be created on this TV this time"
+            !vodCacheEnabled -> "the disk cache was off when this film started"
+            url.endsWith(".m3u8") || url.contains("/hls") -> "this stream is HLS (pieces, no single file)"
+            url.endsWith(".mpd") -> "this stream is DASH (pieces, no single file)"
+            !currentVodCacheActive -> "the disk cache didn't start for this film (free space on the TV: $freeMb MB)"
+            else -> "the disk cache isn't ready"
+        }
+    }
+
     fun cacheOnlySource(): CacheOnlySource? {
         if (!currentVodCacheActive) return null
         val url = currentVodCacheUrl ?: return null
