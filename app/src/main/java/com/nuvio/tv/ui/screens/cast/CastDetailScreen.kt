@@ -365,6 +365,9 @@ private fun CastDetailContent(
                                 if (rowFocusCount > 1 || pendingRestoreItemId != null) shownFilm = item
                             },
                             onRowFocusLost = { shownFilm = null },
+                            // Up from the row first brings the person back (the film's top
+                            // part has nothing to move to); a second Up reaches their photo
+                            onUpPressed = { if (shownFilm != null) { shownFilm = null; true } else false },
                             isItemWatched = isItemWatched
                         )
                     }
@@ -649,6 +652,7 @@ private fun FilmographyRow(
     onItemLongPress: (MetaPreview) -> Unit = {},
     onItemFocused: (MetaPreview) -> Unit = {},
     onRowFocusLost: () -> Unit = {},
+    onUpPressed: () -> Boolean = { false },
     isItemWatched: (MetaPreview) -> Boolean = { false }
 ) {
     val hasRequestedInitialFocus = remember(credits) { mutableStateOf(false) }
@@ -674,6 +678,9 @@ private fun FilmographyRow(
         modifier = Modifier
             .fillMaxWidth()
             .onFocusChanged { if (!it.hasFocus) onRowFocusLost() }
+            .onPreviewKeyEvent { event ->
+                event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp && onUpPressed()
+            }
             .focusRestorer { if (restorePending) restoreFocusRequester else firstItemFocusRequester },
         state = lazyListState,
         contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = NuvioTheme.spacing.xs),
