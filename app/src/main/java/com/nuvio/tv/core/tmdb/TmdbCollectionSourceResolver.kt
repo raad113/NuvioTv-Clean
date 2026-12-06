@@ -215,10 +215,20 @@ class TmdbCollectionSourceResolver @Inject constructor(
             TmdbCollectionSourceType.DIRECTOR -> body.crew.orEmpty()
                 .filter { it.job.equals("Director", ignoreCase = true) }
                 .mapNotNull { it.toPreview(source.mediaType) }
-            else -> body.cast.orEmpty().mapNotNull { it.toPreview(source.mediaType) }
+            // NuvioTv-Clean: no talk/news/reality guest spots or "Herself" appearances
+            else -> body.cast.orEmpty()
+                .filterNot { isSelfAppearance(it.character, it.genreIds) }
+                .mapNotNull { it.toPreview(source.mediaType) }
         }
             .distinctBy { "${it.apiType}:${it.id}" }
-            .sortedFor(source.sortBy)
+            .let { list ->
+                // NuvioTv-Clean: TMDB gives a person's credits in no useful order, so
+                // "popular" and "original" showed the films at random: newest first instead
+                if (source.sortBy == TmdbCollectionSort.POPULAR_DESC.value ||
+                    source.sortBy == TmdbCollectionSort.ORIGINAL.value || source.sortBy.isBlank()
+                ) list.sortedByDescending { it.released ?: it.releaseInfo ?: "" }
+                else list.sortedFor(source.sortBy)
+            }
         return row(
             source = source,
             page = 1,
@@ -326,6 +336,16 @@ class TmdbCollectionSourceResolver @Inject constructor(
             supportsSkip = hasMore,
             skipStep = 20
         )
+    }
+
+    /** NuvioTv-Clean: a guest spot on a talk, news or reality show, or "Herself"/"Himself". */
+    private fun isSelfAppearance(character: String?, genreIds: List<Int>?): Boolean {
+        if (genreIds != null && genreIds.any { it == 10763 || it == 10764 || it == 10767 }) return true
+        val role = character?.trim()?.lowercase().orEmpty()
+        if (role.isEmpty()) return false
+        return role == "self" || role == "herself" || role == "himself" || role == "themselves" ||
+            role.startsWith("self ") || role.startsWith("self -") || role.startsWith("self (") ||
+            role.startsWith("herself ") || role.startsWith("himself ")
     }
 
     private fun List<MetaPreview>.sortedFor(sortBy: String): List<MetaPreview> {

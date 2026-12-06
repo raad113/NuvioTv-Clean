@@ -3046,7 +3046,6 @@ private fun OverlayButton(
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = maxLines,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center
         )
