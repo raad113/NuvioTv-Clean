@@ -254,8 +254,11 @@ children's profile needs the parent PIN). **No second connection** (the owner's 
 debrid connection limits, it can stop the film). While the switch is on, the player's disk cache
 (`SimpleCache` in `PlayerMediaSourceFactory`, off by default) is on for each playback
 (`vodCacheEnabled = viewer's setting || aiScenesEnabled`; the viewer's own setting is never changed).
-`CleanStreamCacheFrameReader`, a paused ExoPlayer of its own (own thread, **software decoders only** so
-the film keeps the TV's decoder, audio and text off, ImageReader YUV), opens the film through
+`CleanStreamCacheFrameReader`, a paused ExoPlayer of its own (own thread, **software decoders first** so
+the film keeps the TV's decoder, audio and text off, ImageReader YUV; when the software decoder can't decode
+the film, e.g. 4K Dolby Vision "Decoder failed: c2.android.hevc.decoder" in build 227, the TV's own decoder is
+tried (Dolby Vision read as its HEVC picture); an error in the film's player while it is used turns that off
+for good on this TV, `cleanstream_ai_reader`/`hardware_disturbed`), opens the film through
 `cacheOnlySource()`: a `CacheDataSource` with no upstream (Media3 puts `PlaceholderDataSource` there),
 so it can only read what the player already downloaded and never touches the network. It opens at the playing position
 (at 0:00 it failed after every resume: "PlaceholderDataSource cannot be opened", build 226), with 3 tries 5 s apart. It decodes one
@@ -270,7 +273,8 @@ kind the profile doesn't allow is **blurred** (nothing is skipped, no card) unti
 row (a cutaway, Troy 5:40 had been blurred whole) and one clean-looking picture keeps it (it had flickered,
 Troy 13:17). From the screen the newest blurred part stays until two clean pictures are seen (up to 15 s,
 `SCREEN_BLUR_TAIL_MS`); within 30 s of a flagged picture the screen is checked twice a second (when a
-check takes under 350 ms) and the blur is updated as soon as a picture is scored (it came back 1-2 s late
+check takes under 350 ms; the wait counts from the last check's start, so slow checks don't stretch it;
+the report gives "N ms each" and "picture back at") and the blur is updated as soon as a picture is scored (it came back 1-2 s late
 after cutaways, build 227), the blur still lifting only after clean pictures over at least 1 s (`minCleanMs`); the filter scores on its own low-priority thread (`cleanAiSceneDispatcher`), because
 waiting behind the NudeNet checks made the blur lift and come back (Troy 6:00, build 226). The report's
 "from the screen, because ..." gives the reason (`cacheOnlyWhyNot`).

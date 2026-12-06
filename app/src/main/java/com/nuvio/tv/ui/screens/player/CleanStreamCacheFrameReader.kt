@@ -33,7 +33,8 @@ import kotlin.coroutines.resume
  * A small paused ExoPlayer of its own, on its own thread, opens the stream through a
  * cache-only data source (PlayerMediaSourceFactory.cacheOnlySource: no upstream), so it
  * never touches the network and can only read what the film's player already downloaded.
- * Only software decoders are used, so the TV's video decoder stays with the film; audio and
+ * Software decoders are used first, so the TV's video decoder stays with the film; only when
+ * they can't decode the film is the TV's own decoder tried (see [open]). Audio and
  * subtitles are switched off. Each picture is a seek (to the next key frame, or exact) whose
  * first frame lands in an ImageReader; it is turned into a small RGB bitmap here.
  *
@@ -65,13 +66,28 @@ internal class CleanStreamCacheFrameReader(
     @Volatile var lastError: String? = null
         private set
 
-    /** Opens the stream from the cache; false (with [lastError]) when it can't. */
-    suspend fun open(startPositionMs: Long = 0L): Boolean = withContext(dispatcher) {
+    /** The reader uses the TV's (hardware) video decoder, not a software one. */
+    @Volatile var usesHardware: Boolean = false
+        private set
+
+    /**
+     * Opens the stream from the cache; false (with [lastError]) when it can't. Software
+     * decoders by default; with [hardware], the TV's own decoders (used only when the
+     * software one can't decode the film, e.g. 4K Dolby Vision: "Decoder failed:
+     * c2.android.hevc.decoder", build 227). Dolby Vision is read as its HEVC picture.
+     */
+    suspend fun open(startPositionMs: Long = 0L, hardware: Boolean = false): Boolean = withContext(dispatcher) {
         playerError = null
-        val softwareOnly = MediaCodecSelector { mimeType, secure, tunneling ->
-            MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling).filter { it.softwareOnly }
+        usesHardware = hardware
+        val selector = MediaCodecSelector { mimeType, secure, tunneling ->
+            if (mimeType == androidx.media3.common.MimeTypes.VIDEO_DOLBY_VISION) {
+                emptyList() // the player then uses an HEVC/AVC decoder for the picture
+            } else {
+                MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
+                    .filter { if (hardware) !it.softwareOnly else it.softwareOnly }
+            }
         }
-        val renderers = DefaultRenderersFactory(context).setMediaCodecSelector(softwareOnly)
+        val renderers = DefaultRenderersFactory(context).setMediaCodecSelector(selector)
         // A small buffer: the reader only ever needs the picture it seeks to
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(1_000, 2_000, 250, 500)

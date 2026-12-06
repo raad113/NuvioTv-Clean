@@ -71,6 +71,12 @@ private const val MISSES_BEFORE_SCREEN = 15
  */
 private const val SCREEN_BLUR_TAIL_MS = 15_000L
 
+/** The cache reader's notes on this TV. */
+private const val READER_PREFS = "cleanstream_ai_reader"
+
+/** The TV's decoder was used by the reader while the film's player had an error: never again. */
+private const val KEY_HARDWARE_DISTURBED = "hardware_disturbed"
+
 /** From the screen: one check a second while playing. */
 private const val SCREEN_STEP_MS = 1_000L
 
@@ -150,6 +156,7 @@ private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
             cleanDiag("AI filter: blurred from ${formatDiagTime(positionMs)}" +
                 (s?.let { " (${it.kind.id} ${formatDiagTime(it.startMs)}-${formatDiagTime(it.endMs)}, score %.2f)".format(java.util.Locale.US, it.peak) } ?: ""))
         }
+        if (!blur) cleanDiag("AI filter: picture back at ${formatDiagTime(positionMs)}")
         // Adults get a card to say it was wrong; children's profiles don't
         val ask = blur && config.skipWithButton
         _uiState.update { it.copy(cleanAiBlur = blur, cleanAiBlurAsk = ask) }
@@ -274,17 +281,28 @@ private fun PlayerRuntimeController.startCleanStreamAiScan() {
                 // Opened where the film is playing now: the start of the film is not in the cache
                 // after a resume (build 226: "PlaceholderDataSource cannot be opened"). Two more
                 // tries a few seconds apart, while the player downloads more.
+                // When the software decoder can't decode the film (4K Dolby Vision, build 227),
+                // the TV's own decoder is tried, unless it once disturbed the film on this TV
+                val readerPrefs = appContext.getSharedPreferences(READER_PREFS, android.content.Context.MODE_PRIVATE)
+                val hardwareAllowed = !readerPrefs.getBoolean(KEY_HARDWARE_DISTURBED, false)
+                var hardware = false
                 var opened = false
                 for (attempt in 1..3) {
-                    if (reader.open(startPositionMs = cleanAiScanPositionMs)) { opened = true; break }
-                    if (attempt < 3) {
-                        reader.closePlayer()
+                    if (reader.open(startPositionMs = cleanAiScanPositionMs, hardware = hardware)) { opened = true; break }
+                    reader.closePlayer()
+                    if (attempt == 3) break
+                    val decoderFailed = reader.lastError.orEmpty().contains("decod", ignoreCase = true)
+                    if (decoderFailed && !hardware && hardwareAllowed) {
+                        cleanDiag("AI filter: the software decoder can't read this film (${reader.lastError}); trying the TV's video decoder")
+                        hardware = true
+                    } else {
                         delay(5_000L)
                     }
                 }
                 if (opened) {
-                    cleanAiFilterWay = "from the disk cache"
-                    cleanDiag("AI filter: from the disk cache (up to what the player has downloaded)")
+                    val how = if (reader.usesHardware) " with the TV's video decoder" else ""
+                    cleanAiFilterWay = "from the disk cache$how"
+                    cleanDiag("AI filter: from the disk cache$how (up to what the player has downloaded)")
                     val reason = runCleanStreamAiCacheScan(reader)
                     if (reason == null) return@launchCleanStream
                     screenWhy = "the disk cache stopped working: $reason"
@@ -358,6 +376,13 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiCacheScan(reader: Cl
     var reads = 0
     var readMsTotal = 0L
     while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+        // Safety: with the TV's decoder, an error in the film's own player stops the reader for
+        // good on this TV (the film comes first)
+        if (reader.usesHardware && !_uiState.value.error.isNullOrBlank()) {
+            context.applicationContext.getSharedPreferences(READER_PREFS, android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_HARDWARE_DISTURBED, true).apply()
+            return "the film's player had an error while the reader used the TV's decoder (not used again on this TV)"
+        }
         val position = cleanAiScanPositionMs
         val resumed = CleanStreamSceneRules.resumeFrom(cursor, position)
         if (resumed != cursor) {
@@ -431,13 +456,20 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiScreenScan() {
     var copyFails = 0
     var warned = false
     var checkMs = Long.MAX_VALUE
+    var screenChecks = 0
+    var lastStarted = 0L
+    var screenMsTotal = 0L
     var lastFlaggedAt = Long.MIN_VALUE / 2
     while (kotlinx.coroutines.currentCoroutineContext().isActive) {
         // Faster near a scene, if this TV checks quickly enough
         val fast = checkMs < SCREEN_FAST_MAX_CHECK_MS && cleanAiScanPositionMs - lastFlaggedAt < SCREEN_FAST_FOR_MS
-        delay(if (fast) SCREEN_FAST_STEP_MS else SCREEN_STEP_MS)
+        // The wait counts from the last check's start: a slow check (about 1.6 s on a TV also
+        // running the editors' NudeNet check) had made pictures come only every 2 s or more
+        val step = if (fast) SCREEN_FAST_STEP_MS else SCREEN_STEP_MS
+        delay((step - (SystemClock.elapsedRealtime() - lastStarted)).coerceIn(100L, step))
         if (!cleanAiScanPlaying) continue
         val started = SystemClock.elapsedRealtime()
+        lastStarted = started
         val position = currentPlaybackPositionMs() ?: cleanAiScanPositionMs
         val bitmap = grabCleanStreamFrame(FRAME_HEIGHT)
         if (bitmap == null) {
@@ -461,6 +493,9 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiScreenScan() {
             continue
         }
         checkMs = SystemClock.elapsedRealtime() - started
+        screenChecks++
+        screenMsTotal += checkMs
+        cleanAiAvgReadMs = screenMsTotal / screenChecks
         addCleanStreamAiPicture(position, scores)
         if (CleanStreamSceneRules.THRESHOLDS.any { (k, t) -> (scores.scores[k] ?: 0f) >= t }) lastFlaggedAt = position
         // Blur (or unblur) straight away, at where the film is now
