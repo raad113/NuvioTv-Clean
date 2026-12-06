@@ -1,0 +1,38 @@
+# NuvioTv-Clean: publishes the AI scene filter's model (TinyCLIP, MIT) from the temporary branch
+# scene-model-files to the pre-release "scene-model-1", where the app downloads it and checks
+# its size and SHA-256 (CleanStreamSceneModel). The tag is not a version number, so the in-app
+# updater ignores it, and it is never marked "latest".
+name: Publish scene model
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: scene-model-files
+          sparse-checkout: scene-model
+      - name: Check and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: scene-model-1
+        run: |
+          set -euo pipefail
+          cd scene-model
+          echo "a491b82849217173ef6e730448f72a79b8d5d84592e06653d739df69393b3cf9  scene_encoder.onnx" > expected.sha256
+          echo "7691fbae32dc7db5bb2bfa26acc21fd01fce5dcac8dbb7bf58c75c544db35438  scene_head.json" >> expected.sha256
+          echo "583acc0d9c74def18ec24e56964421bf1fac1fa2d60451e75e6681d5ae58a3f6  TINYCLIP_LICENSE.txt" >> expected.sha256
+          sha256sum -c expected.sha256
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target ccr-ec2cc868-lz49fa \
+              --prerelease --latest=false \
+              --title "AI model: scene filter (TinyCLIP)" \
+              --notes "Model for the app's \"Find scenes with AI (test)\" switch (TinyCLIP, MIT licence). Downloaded by the app and checked by SHA-256. Not an app release."
+          fi
+          gh release upload "$TAG" scene_encoder.onnx scene_head.json TINYCLIP_LICENSE.txt --clobber --repo "$GITHUB_REPOSITORY"
