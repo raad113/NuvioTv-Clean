@@ -38,6 +38,8 @@ data class MetaDetailsUiState(
     val episodeProgressMap: Map<Pair<Int, Int>, WatchProgress> = emptyMap(),
     val trailerUrl: String? = null,
     val trailerAudioUrl: String? = null,
+    // NuvioTv-Clean: a YouTube link to open when the trailer can't be played in the app
+    val trailerFallbackUrl: String? = null,
     val isTrailerPlaying: Boolean = false,
     val isBackgroundTrailerPlaying: Boolean = false,
     val pauseBackgroundTrailerOnScroll: Boolean = true,

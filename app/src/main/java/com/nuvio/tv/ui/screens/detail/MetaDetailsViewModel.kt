@@ -2897,10 +2897,18 @@ class MetaDetailsViewModel @Inject constructor(
             }
             val url = source?.videoUrl
             val audioUrl = source?.audioUrl
+            // NuvioTv-Clean: when the trailer can't be played in the app (often for older
+            // films), keep a YouTube link so the trailer button still shows and opens YouTube
+            val fallbackUrl = if (url != null) null else {
+                (meta.trailerYtIds.firstOrNull() ?: meta.trailers.firstNotNullOfOrNull { it.ytId?.trim()?.takeIf(String::isNotBlank) })
+                    ?.let { "https://www.youtube.com/watch?v=$it" }
+                    ?: runCatching { trailerService.getExternalTrailerUrl(tmdbId = tmdbId, type = meta.apiType) }.getOrNull()
+            }
 
             _uiState.update { state ->
                 if (state.trailerUrl == url &&
                     state.trailerAudioUrl == audioUrl &&
+                    state.trailerFallbackUrl == fallbackUrl &&
                     !state.isTrailerLoading
                 ) {
                     state
@@ -2908,6 +2916,7 @@ class MetaDetailsViewModel @Inject constructor(
                     state.copy(
                         trailerUrl = url,
                         trailerAudioUrl = audioUrl,
+                        trailerFallbackUrl = fallbackUrl,
                         isTrailerLoading = false
                     )
                 }
@@ -2980,7 +2989,10 @@ class MetaDetailsViewModel @Inject constructor(
 
     private fun handleTrailerButtonClick() {
         val state = _uiState.value
-        if (state.trailerUrl.isNullOrBlank()) return
+        if (state.trailerUrl.isNullOrBlank()) {
+            state.trailerFallbackUrl?.takeIf { it.isNotBlank() }?.let(::openExternalTrailer)
+            return
+        }
         if (!AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
             openExternalTrailer(state.trailerUrl)
             return

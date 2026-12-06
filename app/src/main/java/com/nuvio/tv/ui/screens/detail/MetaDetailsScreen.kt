@@ -989,6 +989,7 @@ fun MetaDetailsScreen(
                     showTrailerControls = uiState.showTrailerControls,
                     hideLogoDuringTrailer = uiState.hideLogoDuringTrailer,
                     trailerButtonEnabled = uiState.trailerButtonEnabled,
+                    trailerFallbackAvailable = !uiState.trailerFallbackUrl.isNullOrBlank(),
                     isSharedTrailerOverlayVisible = uiState.isSharedTrailerOverlayVisible,
                     isSharedTrailerLoading = uiState.isSharedTrailerLoading,
                     sharedTrailerUrl = uiState.sharedTrailerUrl,
@@ -1278,6 +1279,7 @@ private fun MetaDetailsContent(
     showTrailerControls: Boolean,
     hideLogoDuringTrailer: Boolean,
     trailerButtonEnabled: Boolean,
+    trailerFallbackAvailable: Boolean = false,
     isSharedTrailerOverlayVisible: Boolean,
     isSharedTrailerLoading: Boolean,
     sharedTrailerUrl: String?,
@@ -2502,7 +2504,8 @@ private fun MetaDetailsContent(
                         hideMetaInfoImdb = !showStandardOverallRatings,
                         tmdbRating = tmdbRating.takeIf { showStandardOverallRatings },
                         showFullReleaseDate = showFullReleaseDate,
-                        trailerAvailable = trailerButtonEnabled && !trailerUrl.isNullOrBlank(),
+                        // NuvioTv-Clean: also shown when only a YouTube link was found (opens in YouTube)
+                        trailerAvailable = trailerButtonEnabled && (!trailerUrl.isNullOrBlank() || trailerFallbackAvailable),
                         onTrailerClick = onTrailerButtonClick,
                         showRandomEpisodeButton = showRandomEpisodeButton,
                         onRandomEpisodeClick = {

@@ -168,6 +168,8 @@ fun MoreLikeThisSection(
                         onLongPress = { onItemLongPress(item) },
                         posterCardStyle = landscapeStyle,
                         showLabel = true,
+                        // NuvioTv-Clean: the whole name on up to two lines (it was cut off)
+                        fullLabel = true,
                         imageCrossfade = true,
                         isWatched = isItemWatched(item),
                         focusRequester = focusRequester,
