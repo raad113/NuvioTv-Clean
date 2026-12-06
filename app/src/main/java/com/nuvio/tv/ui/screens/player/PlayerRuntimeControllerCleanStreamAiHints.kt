@@ -44,6 +44,20 @@ internal val cleanAiDispatcher by lazy {
         }, "cleanstream-ai-check").apply { isDaemon = true }
     }.asCoroutineDispatcher()
 }
+
+/**
+ * The AI scene filter's own low-priority thread: sharing [cleanAiDispatcher] with the NudeNet
+ * hints, its pictures waited behind 2-7 s checks and the blur from the screen lifted and came
+ * back (Troy 6:00, build 226).
+ */
+internal val cleanAiSceneDispatcher by lazy {
+    java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+        Thread({
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            task.run()
+        }, "cleanstream-ai-scenes").apply { isDaemon = true }
+    }.asCoroutineDispatcher()
+}
 private const val FRAME_WIDTH = 320
 
 /** Called on each progress tick. */

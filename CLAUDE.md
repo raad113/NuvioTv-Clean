@@ -257,7 +257,8 @@ debrid connection limits, it can stop the film). While the switch is on, the pla
 `CleanStreamCacheFrameReader`, a paused ExoPlayer of its own (own thread, **software decoders only** so
 the film keeps the TV's decoder, audio and text off, ImageReader YUV), opens the film through
 `cacheOnlySource()`: a `CacheDataSource` with no upstream (Media3 puts `PlaceholderDataSource` there),
-so it can only read what the player already downloaded and never touches the network. It decodes one
+so it can only read what the player already downloaded and never touches the network. It opens at the playing position
+(at 0:00 it failed after every resume: "PlaceholderDataSource cannot be opened", build 226), with 3 tries 5 s apart. It decodes one
 key frame every 2 s of film (`NEXT_SYNC`; exact frames in between when key frames are more than 5 s
 apart and reading keeps up), never past the main player's buffered position minus 5 s, up to 60 s
 ahead of the screen; data not in the cache = wait and retry, never fetch; a seek restarts it.
@@ -267,7 +268,9 @@ cache misses in a row, over 4 s a picture): the picture on screen is copied once
 kind the profile doesn't allow is **blurred** (nothing is skipped, no card) until the picture is clean.
 **Blur follows the shots** (`CleanStreamSceneRules.blurSpans`, both ways): it lifts after two clean pictures in a
 row (a cutaway, Troy 5:40 had been blurred whole) and one clean-looking picture keeps it (it had flickered,
-Troy 13:17). The report's
+Troy 13:17). From the screen the newest blurred part stays until two clean pictures are seen (up to 15 s,
+`SCREEN_BLUR_TAIL_MS`); the filter scores on its own low-priority thread (`cleanAiSceneDispatcher`), because
+waiting behind the NudeNet checks made the blur lift and come back (Troy 6:00, build 226). The report's
 "from the screen, because ..." gives the reason (`cacheOnlyWhyNot`).
 The sync report says "AI filter: from the disk cache" or "from the screen". Every picture is brightened
 first when dark (`brightenCleanStreamFrame`, as for NudeNet; "brightened N"). Pictures are 224 px high; TinyCLIP ViT-40M/32 (MIT, int8 ONNX, `CleanStreamSceneModel`) gives an

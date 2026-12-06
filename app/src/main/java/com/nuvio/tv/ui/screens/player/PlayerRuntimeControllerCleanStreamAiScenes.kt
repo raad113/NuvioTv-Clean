@@ -64,8 +64,12 @@ private const val TOO_SLOW_MS = 4_000L
 /** Cache misses in a row (at moments the player should have downloaded) before using the screen instead. */
 private const val MISSES_BEFORE_SCREEN = 15
 
-/** From the screen: until two clean pictures in a row are seen, the blur lasts this long past the newest picture. */
-private const val SCREEN_BLUR_TAIL_MS = 2_500L
+/**
+ * From the screen: the newest blurred part stays until two clean pictures in a row are seen
+ * (at most this long past the newest picture, in case pictures stop coming). A short time
+ * made the blur lift whenever a picture came late (Troy 6:00, build 226).
+ */
+private const val SCREEN_BLUR_TAIL_MS = 15_000L
 
 /** From the screen: one check a second while playing. */
 private const val SCREEN_STEP_MS = 1_000L
@@ -226,7 +230,18 @@ private fun PlayerRuntimeController.startCleanStreamAiScan() {
         if (why == null && source != null) {
             val reader = CleanStreamCacheFrameReader(appContext, source)
             try {
-                if (reader.open()) {
+                // Opened where the film is playing now: the start of the film is not in the cache
+                // after a resume (build 226: "PlaceholderDataSource cannot be opened"). Two more
+                // tries a few seconds apart, while the player downloads more.
+                var opened = false
+                for (attempt in 1..3) {
+                    if (reader.open(startPositionMs = cleanAiScanPositionMs)) { opened = true; break }
+                    if (attempt < 3) {
+                        reader.closePlayer()
+                        delay(5_000L)
+                    }
+                }
+                if (opened) {
                     cleanAiFilterWay = "from the disk cache"
                     cleanDiag("AI filter: from the disk cache (up to what the player has downloaded)")
                     val reason = runCleanStreamAiCacheScan(reader)
@@ -338,7 +353,7 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiCacheScan(reader: Cl
             }
             is CleanStreamCacheFrameReader.Result.Frame -> {
                 missesInRow = 0
-                val scores = withContext(cleanAiDispatcher) { scoreCleanStreamAiPicture(result.bitmap) }
+                val scores = withContext(cleanAiSceneDispatcher) { scoreCleanStreamAiPicture(result.bitmap) }
                 result.bitmap.recycle()
                 val readMs = SystemClock.elapsedRealtime() - started
                 reads++
@@ -389,7 +404,7 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiScreenScan() {
             continue
         }
         copyFails = 0
-        val scores = withContext(cleanAiDispatcher) { scoreCleanStreamAiPicture(bitmap) }
+        val scores = withContext(cleanAiSceneDispatcher) { scoreCleanStreamAiPicture(bitmap) }
         bitmap.recycle()
         if (scores == null) {
             if (CleanStreamSceneModel.loadFailed) {

@@ -216,7 +216,8 @@ object CleanStreamSceneModel {
                 val loadedHead = head ?: loadHead(context).also { head = it }
                 val loadedSession = session ?: guard(context) {
                     val options = OrtSession.SessionOptions().apply {
-                        // Two threads: leave the other cores to the player
+                        // Two threads (on the filter's own low-priority thread, which they
+                        // inherit): leave the other cores to the player
                         setIntraOpNumThreads(2)
                     }
                     OrtEnvironment.getEnvironment().createSession(File(d, ENCODER).absolutePath, options)

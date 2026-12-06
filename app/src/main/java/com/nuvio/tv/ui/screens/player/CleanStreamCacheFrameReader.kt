@@ -66,7 +66,8 @@ internal class CleanStreamCacheFrameReader(
         private set
 
     /** Opens the stream from the cache; false (with [lastError]) when it can't. */
-    suspend fun open(): Boolean = withContext(dispatcher) {
+    suspend fun open(startPositionMs: Long = 0L): Boolean = withContext(dispatcher) {
+        playerError = null
         val softwareOnly = MediaCodecSelector { mimeType, secure, tunneling ->
             MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling).filter { it.softwareOnly }
         }
@@ -96,7 +97,9 @@ internal class CleanStreamCacheFrameReader(
         val item = MediaItem.Builder().setUri(source.url).apply {
             source.cacheKey?.let { setCustomCacheKey(it) }
         }.build()
-        p.setMediaItem(item)
+        // Where the film plays now: the player downloaded that part (and the file's header and
+        // index), not necessarily the start of the film
+        p.setMediaItem(item, startPositionMs.coerceAtLeast(0L))
         p.prepare()
         val ready = withTimeoutOrNull(15_000L) { awaitReadyOrError(p) } ?: false
         if (!ready) {
@@ -251,6 +254,14 @@ internal class CleanStreamCacheFrameReader(
 
     private fun describe(error: PlaybackException): String =
         "${error.errorCodeName}: ${(error.cause?.message ?: error.message)?.take(100)}"
+
+    /** Closes the player only (after a failed [open]), so [open] can be tried again. */
+    suspend fun closePlayer() = withContext(dispatcher) {
+        runCatching { player?.release() }
+        player = null
+        runCatching { reader?.close() }
+        reader = null
+    }
 
     fun release() {
         handler.post {
