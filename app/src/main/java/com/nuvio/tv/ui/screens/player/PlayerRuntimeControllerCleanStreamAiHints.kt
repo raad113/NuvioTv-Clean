@@ -53,6 +53,7 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
         cleanAiColourSum.fill(0L)
         cleanAiColourFrames = 0
         cleanAiBigLooks = 0
+        cleanAiBrightened = 0
         cleanAiBigMsTotal = 0L
         cleanAiBigBest = 0f
         cleanAiBigBestLabel = null
@@ -92,7 +93,12 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
                         cleanAiColourSum[0] += colour[0]; cleanAiColourSum[1] += colour[1]; cleanAiColourSum[2] += colour[2]
                         cleanAiColourFrames++
                     }
-                    val boxes = withContext(Dispatchers.Default) { CleanStreamNudeNet.detectTiled(context, bitmap) }
+                    // Dark scenes (and some 4K Dolby Vision copies) come out nearly black: brighten
+                    // them first, or the check sees nothing (Troy: 46 of 52 frames dark, build 211)
+                    val lit = withContext(Dispatchers.Default) { brightenCleanStreamFrame(bitmap) }
+                    if (lit !== bitmap) cleanAiBrightened++
+                    val boxes = withContext(Dispatchers.Default) { CleanStreamNudeNet.detectTiled(context, lit) }
+                    if (lit !== bitmap) lit.recycle()
                     bitmap.recycle()
                     val nudeNet = com.nuvio.tv.core.cleanstream.CleanStreamNudeNet
                     if (boxes == null) {
@@ -147,6 +153,7 @@ private fun PlayerRuntimeController.sendCleanStreamAiHints(key: String) {
         cleanDiag("AI hints: $cleanAiChecks checks, ${count["nudity"] ?: 0} nudity, ${count["sex"] ?: 0} sex, ${count["kissing"] ?: 0} kissing" +
             " · seen: faces in $cleanAiFaceFrames, dark $cleanAiDarkFrames, exposed parts in $cleanAiExposedFrames" +
             (if (cleanAiColourFrames > 0) ", colour R${cleanAiColourSum[0] / cleanAiColourFrames} G${cleanAiColourSum[1] / cleanAiColourFrames} B${cleanAiColourSum[2] / cleanAiColourFrames}" else "") +
+            ", brightened $cleanAiBrightened" +
             ", big model ${CleanStreamNudeNet.bigState}" +
             (if (cleanAiBigLooks > 0) " (${cleanAiBigLooks} looks, ${cleanAiBigMsTotal / cleanAiBigLooks} ms each, best " +
                 (cleanAiBigBestLabel?.let { "%.2f %s at %s".format(java.util.Locale.US, cleanAiBigBest, it.lowercase(), formatDiagTime(cleanAiBigBestAtMs)) } ?: "none") + ")" else "") +
@@ -279,18 +286,20 @@ private suspend fun PlayerRuntimeController.cleanStreamBigLook(
             val w = frame.width
             val h = frame.height
             val started = SystemClock.elapsedRealtime()
+            val lit = brightenCleanStreamFrame(frame)
             val boxes = if (w > h) {
                 val centre = ((suspicious.x + suspicious.w / 2) * w).toInt()
                 val left = (centre - h / 2).coerceIn(0, w - h)
-                val part = Bitmap.createBitmap(frame, left, 0, h, h)
+                val part = Bitmap.createBitmap(lit, left, 0, h, h)
                 try {
                     CleanStreamNudeNet.detectBig(context, part)?.map { b -> b.copy(x = (left + b.x * h) / w, w = b.w * h / w) }
                 } finally {
-                    if (part !== frame) part.recycle()
+                    if (part !== lit) part.recycle()
                 }
             } else {
-                CleanStreamNudeNet.detectBig(context, frame)
+                CleanStreamNudeNet.detectBig(context, lit)
             }
+            if (lit !== frame) lit.recycle()
             if (boxes != null) {
                 cleanAiBigLooks++
                 cleanAiBigMsTotal += SystemClock.elapsedRealtime() - started
@@ -323,6 +332,42 @@ private fun PlayerRuntimeController.noteCleanStreamAiFrame(positionMs: Long, box
     // Something that may be nudity (even a weak score): look again in 1 s instead of 3 s,
     // so a short scene still gets the 2 frames the rules need
     cleanAiNextStepMs = if (exposed != null) 1_000L else CleanStreamAiHintRules.FRAME_STEP_MS
+}
+
+/**
+ * A dark frame made brighter for the check: when the brightest parts (98th percentile) are
+ * below 180 of 255, every pixel is multiplied so they reach about 180 (at most 6 times).
+ * Returns the same bitmap when it is bright enough, or a new one.
+ */
+private fun brightenCleanStreamFrame(bitmap: Bitmap): Bitmap {
+    val w = bitmap.width
+    val h = bitmap.height
+    if (w <= 0 || h <= 0) return bitmap
+    val values = ArrayList<Int>(64 * 36)
+    val stepX = maxOf(1, w / 64)
+    val stepY = maxOf(1, h / 36)
+    var y = 0
+    while (y < h) {
+        var x = 0
+        while (x < w) {
+            val p = bitmap.getPixel(x, y)
+            values += maxOf((p shr 16) and 0xFF, (p shr 8) and 0xFF, p and 0xFF)
+            x += stepX
+        }
+        y += stepY
+    }
+    if (values.isEmpty()) return bitmap
+    values.sort()
+    val high = values[(values.size * 98 / 100).coerceAtMost(values.lastIndex)]
+    // Already bright enough, or truly black (nothing to bring out)
+    if (high >= 180 || high < 4) return bitmap
+    val gain = (180f / high).coerceAtMost(6f)
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val paint = android.graphics.Paint().apply {
+        colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setScale(gain, gain, gain, 1f) })
+    }
+    android.graphics.Canvas(out).drawBitmap(bitmap, 0f, 0f, paint)
+    return out
 }
 
 /** Average red, green and blue (0-255) of the copied frame, from a grid of points. */

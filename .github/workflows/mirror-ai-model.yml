@@ -1,0 +1,35 @@
+# NuvioTv-Clean: copies NudeNet's big model (640m.onnx, AGPL-3.0) into a pre-release of this
+# repository, so editors' TVs download it from here (the TV got only 45 KB from NudeNet's own
+# release link, build 211). The tag is not a version number, so the in-app updater ignores it,
+# and it is never marked "latest" (Stable and the Downloader code are not affected).
+name: Mirror AI model
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and publish 640m.onnx
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ai-model-nudenet-640m
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o 640m.onnx https://github.com/notAI-tech/NudeNet/releases/download/v3.4-weights/640m.onnx
+          size=$(stat -c %s 640m.onnx)
+          echo "Size: $size bytes"
+          [ "$size" -gt 50000000 ] || { echo "Too small"; exit 1; }
+          sha256sum 640m.onnx | tee 640m.onnx.sha256
+          curl -fL -o LICENSE-NudeNet.txt https://raw.githubusercontent.com/notAI-tech/NudeNet/v3/LICENSE || true
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease --latest=false \
+              --title "AI model: NudeNet 640m (for the editors' AI check)" \
+              --notes "NudeNet 640m (AGPL-3.0, github.com/notAI-tech/NudeNet), downloaded by the app on editors' TVs. Not an app release."
+          fi
+          gh release upload "$TAG" 640m.onnx 640m.onnx.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+          [ -s LICENSE-NudeNet.txt ] && gh release upload "$TAG" LICENSE-NudeNet.txt --clobber --repo "$GITHUB_REPOSITORY" || true

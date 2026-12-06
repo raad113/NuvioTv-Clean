@@ -647,6 +647,7 @@ class PlayerRuntimeController(
     internal val cleanAiColourSum = LongArray(3)
     // NuvioTv-Clean: the big model's second looks, for the sync report
     @Volatile internal var cleanAiBigLooks: Int = 0
+    @Volatile internal var cleanAiBrightened: Int = 0
     @Volatile internal var cleanAiBigMsTotal: Long = 0L
     @Volatile internal var cleanAiBigBest: Float = 0f
     @Volatile internal var cleanAiBigBestLabel: String? = null

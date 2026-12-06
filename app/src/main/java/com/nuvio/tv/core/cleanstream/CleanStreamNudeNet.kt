@@ -244,7 +244,11 @@ object CleanStreamNudeNet {
     /* -------------------------------------------------------------------------------- */
 
     private const val BIG_SIZE = 640
-    private const val BIG_URL = "https://github.com/notAI-tech/NudeNet/releases/download/v3.4-weights/640m.onnx"
+    /** Our own copy first (Mirror AI model workflow), then NudeNet's release. */
+    private val BIG_URLS = listOf(
+        "https://github.com/raad113/nuviotv-clean/releases/download/ai-model-nudenet-640m/640m.onnx",
+        "https://github.com/notAI-tech/NudeNet/releases/download/v3.4-weights/640m.onnx",
+    )
     private const val BIG_MIN_BYTES = 50_000_000L
     private const val BIG_RETRY_MS = 10 * 60_000L
 
@@ -274,15 +278,20 @@ object CleanStreamNudeNet {
         bigState = "downloading"
         Thread({
             val part = java.io.File(file.parentFile, "640m.onnx.part")
+            val errors = mutableListOf<String>()
+            for (url in BIG_URLS) {
             try {
                 file.parentFile?.mkdirs()
-                val conn = (java.net.URL(BIG_URL).openConnection() as java.net.HttpURLConnection).apply {
+                val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
                     connectTimeout = 20_000
                     readTimeout = 60_000
                     instanceFollowRedirects = true
                 }
                 try {
                     if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
+                    // A web page instead of the file (a sign-in or block page, a VPN's page)
+                    val type = conn.contentType.orEmpty()
+                    if (type.startsWith("text/")) error("got a web page ($type) from ${conn.url.host}")
                     val total = conn.contentLengthLong
                     var done = 0L
                     conn.inputStream.use { input ->
@@ -304,14 +313,18 @@ object CleanStreamNudeNet {
                 } finally {
                     conn.disconnect()
                 }
+                break
             } catch (t: Throwable) {
                 part.delete()
-                bigRetryAt = System.currentTimeMillis() + BIG_RETRY_MS
-                bigState = "download failed: ${t.javaClass.simpleName}: ${t.message?.take(120)}"
-                Log.w(TAG, "Big NudeNet model download failed: ${t.message}")
-            } finally {
-                bigDownloading = false
+                errors += "${java.net.URL(url).host}: ${t.message?.take(100)}"
             }
+            }
+            if (!bigOnDisk) {
+                bigRetryAt = System.currentTimeMillis() + BIG_RETRY_MS
+                bigState = "download failed: ${errors.joinToString(" / ")}"
+                Log.w(TAG, "Big NudeNet model download failed: $errors")
+            }
+            bigDownloading = false
         }, "nudenet-640m-download").start()
     }
 
