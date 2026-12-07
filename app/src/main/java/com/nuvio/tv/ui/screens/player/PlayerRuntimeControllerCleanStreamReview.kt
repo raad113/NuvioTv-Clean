@@ -45,10 +45,18 @@ data class CleanStreamReviewPrompt(
     val validating: Boolean = false,
     /** AI nudity on an adult's "Ask": "Hide it" (blur the rest) instead of Skip. */
     val hideInstead: Boolean = false,
+    /**
+     * "Right" or "Not a scene" was just pressed: for a few seconds the card offers "↩ Undo"
+     * before anything is sent (a press meant for the card before can land on the new one).
+     */
+    val sent: CleanStreamAnswer? = null,
 )
 
 /** The viewer's answer on the scene card. */
-enum class CleanStreamAnswer { SKIP, KEEP, CONFIRM, WRONG, NOT_A_SCENE, WRONG_TIME, GO_BACK, DISMISS }
+enum class CleanStreamAnswer { SKIP, KEEP, CONFIRM, WRONG, NOT_A_SCENE, WRONG_TIME, GO_BACK, DISMISS, UNDO }
+
+/** How long "Confirmed · ↩ Undo" waits before the answer is sent. */
+private const val UNDO_SHOW_MS = 6_000L
 
 /** How long "Skipped · Go back · Wrong" stays after Skip. */
 private const val AFTER_SKIP_SHOW_MS = 6_000L
@@ -67,6 +75,8 @@ internal fun PlayerRuntimeController.trackCleanStreamAsk(positionMs: Long, offse
     val current = _uiState.value.cleanReview
     // "Skipped · Go back · Wrong" stays for its few seconds whatever plays now
     if (current?.skipped == true) return
+    // So does "↩ Undo" after Right or Not a scene
+    if (current?.sent != null) return
     val config = com.nuvio.tv.core.cleanstream.CleanStreamSettings.current
     // Validation mode (editors, adults): every scene, whatever "What to skip" says, and disputed ones too
     val validating = config.cleanValidating()
@@ -126,6 +136,12 @@ private fun PlayerRuntimeController.showCleanStreamAfterScene(prompt: CleanStrea
 /** The viewer answered on the scene card. */
 internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStreamAnswer) {
     val prompt = _uiState.value.cleanReview ?: return
+    // The "↩ Undo" card: Undo brings the question back, ✕ or Back sends the answer now
+    if (prompt.sent != null) {
+        cleanReviewJob?.cancel()
+        if (answer == CleanStreamAnswer.UNDO) undoCleanStreamAnswer() else commitPendingCleanStreamAnswer()
+        return
+    }
     // "Wrong": ask what was wrong, keep the card
     if (answer == CleanStreamAnswer.WRONG) {
         // Keep the question open until answered (also after a skip)
@@ -147,11 +163,57 @@ internal fun PlayerRuntimeController.answerCleanStreamReview(answer: CleanStream
         cleanDiag("AI filter: viewer chose to hide ${formatDiagTime(prompt.startMs)}-${formatDiagTime(prompt.endMs)}")
         return
     }
-    // "Not a scene" about AI nudity: it is not blurred again in this playback
+    // "Right" and "Not a scene" wait a few seconds with "↩ Undo" before they are sent
+    if (answer == CleanStreamAnswer.CONFIRM || answer == CleanStreamAnswer.NOT_A_SCENE) {
+        offerCleanStreamUndo(prompt, answer)
+        return
+    }
+    sendCleanStreamAnswer(prompt, answer)
+}
+
+private fun PlayerRuntimeController.offerCleanStreamUndo(prompt: CleanStreamReviewPrompt, answer: CleanStreamAnswer) {
+    // "Not a scene" about AI nudity: the picture comes back at once (put back by Undo)
     if (answer == CleanStreamAnswer.NOT_A_SCENE && prompt.hideInstead) {
         cleanAiNotScenes += prompt.startMs to prompt.endMs
         if (_uiState.value.cleanAiBlur) _uiState.update { it.copy(cleanAiBlur = false, cleanAiBlurAsk = false) }
     }
+    cleanPendingAnswer = prompt to answer
+    _uiState.update { it.copy(cleanReview = prompt.copy(sent = answer, wrongChoice = false, skipped = false, hidden = false)) }
+    cleanReviewJob = launchCleanStream("cleanstream review") {
+        delay(UNDO_SHOW_MS)
+        commitPendingCleanStreamAnswer()
+    }
+}
+
+/** Send the answer waiting on the "↩ Undo" card now (time is up, ✕, Back, a new title, leaving). */
+internal fun PlayerRuntimeController.commitPendingCleanStreamAnswer() {
+    val (prompt, answer) = cleanPendingAnswer ?: return
+    cleanPendingAnswer = null
+    _uiState.update { if (it.cleanReview?.sent != null) it.copy(cleanReview = null) else it }
+    sendCleanStreamAnswer(prompt, answer)
+}
+
+/** "↩ Undo": nothing is sent and the question comes back. */
+private fun PlayerRuntimeController.undoCleanStreamAnswer() {
+    val (prompt, answer) = cleanPendingAnswer ?: run {
+        _uiState.update { it.copy(cleanReview = null) }
+        return
+    }
+    cleanPendingAnswer = null
+    if (answer == CleanStreamAnswer.NOT_A_SCENE && prompt.hideInstead) {
+        cleanAiNotScenes -= prompt.startMs to prompt.endMs // the blur returns at its next check
+    }
+    cleanDiag("Scene card: ${if (answer == CleanStreamAnswer.CONFIRM) "Right" else "Not a scene"} undone (${prompt.label})")
+    val question = prompt.copy(sent = null, wrongChoice = false)
+    if (!question.ask) showCleanStreamAfterScene(question)
+    else {
+        cleanAskDone -= prompt.segmentId
+        _uiState.update { it.copy(cleanReview = question) }
+    }
+}
+
+/** Act on a final answer: teach the AI, send the vote or mark, thank the viewer. */
+private fun PlayerRuntimeController.sendCleanStreamAnswer(prompt: CleanStreamReviewPrompt, answer: CleanStreamAnswer) {
     // Editors' answers also teach the AI (embeddings only; PlayerRuntimeControllerCleanStreamTeach)
     if (answer == CleanStreamAnswer.CONFIRM || answer == CleanStreamAnswer.NOT_A_SCENE) {
         val scene = (cleanSkips + cleanPending + cleanAiSceneSkips(withNudity = true)).firstOrNull { it.cardId() == prompt.segmentId }

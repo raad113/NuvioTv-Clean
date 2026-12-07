@@ -1820,7 +1820,11 @@ fun PlayerScreen(
                         viewModel.onCleanStreamReview(answer)
                         // "Wrong" keeps the card open with its two choices
                         // "Wrong" and "Skip" keep the card open (with "Go back / Wrong" after a skip)
-                        if (answer != CleanStreamAnswer.WRONG && answer != CleanStreamAnswer.SKIP) runCatching { containerFocusRequester.requestFocus() }
+                        // "Right" and "Not a scene" keep it open with "↩ Undo"; Undo brings the question back
+                        val keepsCard = answer == CleanStreamAnswer.WRONG || answer == CleanStreamAnswer.SKIP ||
+                            answer == CleanStreamAnswer.UNDO ||
+                            (review.sent == null && (answer == CleanStreamAnswer.CONFIRM || answer == CleanStreamAnswer.NOT_A_SCENE))
+                        if (!keepsCard) runCatching { containerFocusRequester.requestFocus() }
                     },
                     modifier = cleanCardPlace,
                 )

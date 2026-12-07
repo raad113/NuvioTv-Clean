@@ -262,6 +262,8 @@ class PlayerRuntimeController(
 
     fun stopAndRelease() {
         leavePartyPlayback()
+        // NuvioTv-Clean: an answer still waiting on the scene card's "Undo" is sent now
+        runCatching { commitPendingCleanStreamAnswer() }
         // Cache counters only reach the card on a natural finish, so capture them when the user exits too.
         val diagnostics = lastPlaybackDiagnosticsForReport
         if (diagnostics.timestampMs > 0L) {
@@ -733,6 +735,8 @@ class PlayerRuntimeController(
     internal val cleanAskAnswered: MutableSet<String> = mutableSetOf()
     internal var cleanReviewLastPos: Long? = null
     internal var cleanReviewJob: kotlinx.coroutines.Job? = null
+    /** An answer waiting on the scene card's "↩ Undo" (sent after a few seconds). */
+    internal var cleanPendingAnswer: Pair<CleanStreamReviewPrompt, CleanStreamAnswer>? = null
     internal var cleanAnchors: List<com.nuvio.tv.core.cleanstream.DialogueAnchor> = emptyList()
     internal var cleanAnchorCuesKey: String? = null
     internal var cleanAnchorCues: List<com.nuvio.tv.core.cleanstream.SubtitleProfanity.Cue> = emptyList()

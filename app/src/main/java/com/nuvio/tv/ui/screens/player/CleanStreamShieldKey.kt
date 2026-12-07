@@ -135,6 +135,8 @@ private fun Modifier.glassPanel(shape: androidx.compose.ui.graphics.Shape): Modi
     )
     .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f))), shape)
 
+private const val GLASS_BUTTON_ARM_MS = 1_000L
+
 /**
  * A small pill-shaped glass button: almost clear, a thin light edge, and only a
  * little brighter (no colour) when focused, so it never distracts from the film.
@@ -146,16 +148,24 @@ private fun GlassButton(
     modifier: Modifier = Modifier,
 ) {
     var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // A new button ignores OK for its first second: a press meant for the card that was
+    // there before (or a quick double press) must not answer the new question
+    var armed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(GLASS_BUTTON_ARM_MS)
+        armed = true
+    }
     val shape = RoundedCornerShape(50)
     Box(
         modifier = modifier
+            .graphicsLayer { alpha = if (armed) 1f else 0.55f }
             .background(Color.White.copy(alpha = if (focused) 0.22f else 0.06f), shape)
             .border(if (focused) 1.5.dp else 1.dp, if (focused) GlassEdgeFocused else GlassEdge, shape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(
                 interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null,
-                onClick = onClick,
+                onClick = { if (armed) onClick() },
             )
             .padding(horizontal = 12.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
@@ -482,12 +492,14 @@ internal fun CleanStreamReviewPanel(
     // After "Wrong", the focus moves to the new first button
     // Selected as soon as it shows (and again when its buttons change), so left and
     // right move between its buttons instead of seeking; Back gives the remote back
-    androidx.compose.runtime.LaunchedEffect(prompt.segmentId, prompt.ask, prompt.wrongChoice, prompt.skipped) {
+    androidx.compose.runtime.LaunchedEffect(prompt.segmentId, prompt.ask, prompt.wrongChoice, prompt.skipped, prompt.sent) {
         kotlinx.coroutines.delay(50) // let the buttons appear first
         runCatching { focusRequester.requestFocus() }
     }
     val shape = RoundedCornerShape(14.dp)
     val state = when {
+        prompt.sent == CleanStreamAnswer.CONFIRM -> CleanText.t("you said Right", "قلت صحيح")
+        prompt.sent != null -> CleanText.t("you said Not a scene", "قلت ليس مشهداً")
         prompt.wrongChoice -> CleanText.t("What is wrong?", "ما الخطأ؟")
         prompt.skipped -> CleanText.t("skipped", "تم التخطي")
         !prompt.ask -> CleanText.t("Was it right?", "هل كان صحيحاً؟")
@@ -522,6 +534,10 @@ internal fun CleanStreamReviewPanel(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val first = Modifier.focusRequester(focusRequester)
             when {
+                prompt.sent != null -> {
+                    // Sent in a few seconds; Undo brings the question back
+                    GlassButton(CleanText.t("↩ Undo", "↩ تراجع"), { onAnswer(CleanStreamAnswer.UNDO) }, first)
+                }
                 prompt.wrongChoice -> {
                     GlassButton(CleanText.t("Not a scene", "ليس مشهداً"), { onAnswer(CleanStreamAnswer.NOT_A_SCENE) }, first)
                     GlassButton(CleanText.t("Wrong time", "توقيت خاطئ"), { onAnswer(CleanStreamAnswer.WRONG_TIME) })

@@ -93,6 +93,7 @@ internal fun PlayerRuntimeController.fetchCleanStreamSkips(id: String?, season: 
     }
     val requestKey = "$contentKey|${config.serverUrl}|${config.levels.values.joinToString { it.key }}"
     if (requestKey == cleanSkipsKey) return
+    commitPendingCleanStreamAnswer() // the previous title's answer, before its scenes are cleared
     cleanSkipsKey = requestKey
     cleanContentKey = contentKey
     cleanSkips = emptyList()

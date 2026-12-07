@@ -123,6 +123,11 @@ closes. While a scene plays: **Skip · Don't skip · ✕**. After Skip, for 6 s:
 **↩ Go back · ✗ Wrong · ✕**. After a watched scene, for 15 s: **✓ Right ·
 ✗ Wrong · ✕**. Wrong asks "Not a scene / Wrong time" (Wrong time opens the
 timing panel). Viewers only judge a scene after seeing it.
+"✓ Right" and "Not a scene" are sent only after 6 s: meanwhile the card shows "you said Right ·
+↩ Undo · ✕" (Undo brings the question back; ✕, Back, a new title or leaving sends it now,
+`cleanPendingAnswer`). Every card button ignores OK for its first second (shown dimmed,
+`GLASS_BUTTON_ARM_MS`): the owner pressed OK meant for "Not a scene" on the blur card just as
+it changed to "Right / Wrong" (December 2026).
 
 **Children's profiles ("skip by itself").** Every flagged scene, unconfirmed
 ones too, is skipped silently with a short "Skipped a scene". No card and no
