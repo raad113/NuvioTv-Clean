@@ -710,6 +710,8 @@ class PlayerRuntimeController(
     internal var cleanEmbeddedCheckedAt: Long = 0L
     @Volatile internal var cleanEmbeddedBusy: Boolean = false
     internal var cleanAiHintsPausedNoted: Boolean = false
+    // Pictures the look-ahead reader got twice (the previous picture again), skipped as unknown
+    @Volatile internal var cleanAiSamePictures: Int = 0
     // Skips as the server sent them, before lining them up with this copy of the film
     internal var cleanSkipsRaw: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()
     internal var cleanPendingRaw: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()

@@ -29,7 +29,7 @@ class CleanStreamSceneRulesTest {
         assertTrue(CleanStreamSceneRules.scenes(listOf(f(10), f(12, kiss = 0.6f), f(14))).isEmpty())
 
     @Test fun oneSurePictureIsAScene() =
-        assertEquals(1, CleanStreamSceneRules.scenes(listOf(f(10), f(12, nude = 0.9f), f(14))).size)
+        assertEquals(1, CleanStreamSceneRules.scenes(listOf(f(10), f(12, nude = 0.97f), f(14))).size)
 
     @Test fun shortCleanBreakKeepsOneScene() {
         // A clean picture in the middle (a cut to a face) does not split the scene
@@ -45,12 +45,21 @@ class CleanStreamSceneRulesTest {
     }
 
     @Test fun firstPictureStartsOneStepEarlier() {
-        val s = CleanStreamSceneRules.scenes(listOf(f(30, nude = 0.9f), f(32))).single()
+        val s = CleanStreamSceneRules.scenes(listOf(f(30, nude = 0.97f), f(32))).single()
         assertEquals(28_000L, s.startMs)
     }
 
+    @Test fun oneNudityPictureNeedsToBeVerySure() {
+        // A bare-chested fighter scored 0.91 on one picture (Troy 10:13)
+        assertEquals(0, CleanStreamSceneRules.scenes(listOf(f(10), f(12, nude = 0.91f), f(14))).size)
+        // Two pictures over the line still make a scene
+        assertEquals(1, CleanStreamSceneRules.scenes(listOf(f(10), f(12, nude = 0.6f), f(14, nude = 0.6f), f(16))).size)
+        // One sure sex picture is still enough
+        assertEquals(1, CleanStreamSceneRules.scenes(listOf(f(10), f(12, sex = 0.91f), f(14))).size)
+    }
+
     @Test fun kindsAreSeparate() {
-        val scenes = CleanStreamSceneRules.scenes(listOf(f(10), f(12, kiss = 0.9f, nude = 0.9f), f(14)))
+        val scenes = CleanStreamSceneRules.scenes(listOf(f(10), f(12, kiss = 0.9f, nude = 0.97f), f(14)))
         assertEquals(setOf(AiSceneKind.KISSING, AiSceneKind.NUDITY), scenes.map { it.kind }.toSet())
     }
 

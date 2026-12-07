@@ -273,7 +273,10 @@ and the reader is tried again every minute, up to 8 rounds (`READER_ROUNDS`; the
 the film (build 229 tried once while the player was still loading: "PlaceholderDataSource cannot be opened"). With the TV's
 decoder the pictures are never read straight from memory (build 231 closed with a native crash on a Google
 TV Streamer doing that): the decoder draws into a `SurfaceTexture` and OpenGL draws it 224 px high and reads
-it back (`CleanStreamGlFrameGrabber`, works with any decoder format, 10-bit too). A flag is kept while the
+it back (`CleanStreamGlFrameGrabber`, works with any decoder format, 10-bit too). A picture exactly the same as the one
+before (a late picture of the previous read) is waited out for 2 s, then skipped as unknown, never counted
+as clean (`Result.Same`; Troy build 243 had runs of three identical scores and the blur lifted inside the
+scene at 7:13); the report says "N repeated picture(s) skipped". A flag is kept while the
 TV's decoder is in use (`hardware_running`); found set at the next reader start with an Android crash record
 since = never again on this TV (`hardware_disturbed`) and an error report. Software pictures that won't come
 as 8-bit are read as P010 (Android 13+, `useP010`); the report names the reader's decoder and how pictures are
@@ -311,7 +314,8 @@ wider than 1.9:1 is scored in 3 squares. The model files are not in the APK: dow
 `scene-model-1` release (not a version tag, so the updater and "Promote to stable" ignore it; never
 "latest") and checked by size and SHA-256; rebuild with `tools/make_scene_model.py`. Rules in
 `CleanStreamSceneRules` (pure Kotlin, tested): a kind's pictures over its threshold (kissing 0.5,
-nudity 0.5, sex 0.45) within 6 s are one scene, a single picture needs 0.75; a scene starts just after
+nudity 0.5, sex 0.45) within 6 s are one scene, a single picture needs 0.75 (nudity 0.95, `SINGLE_FRAME_NUDITY_SCORE`:
+a bare-chested fighter scored 0.91 on one picture, Troy 10:13, build 243); a scene starts just after
 the last clean picture and ends at the next clean one; the safety margin is added. **Nudity is blurred**
 over the whole screen (the owner's choice; `CleanStreamAiBlurOverlay`: a 32 px live copy stretched and
 blurred, dark cover when it can't be copied; the subtitle line on screen is drawn again on top of it, from `subtitleCueTracker`, the owner's request) on every profile that doesn't

@@ -60,6 +60,17 @@ object CleanStreamSceneRules {
     /** A scene seen on one picture only must be this sure (otherwise one odd picture would skip). */
     const val SINGLE_FRAME_SCORE = 0.75f
 
+    /**
+     * Nudity seen on one picture only must be surer still: a bare-chested fighter scored 0.91
+     * on one picture and the fight was blurred (Troy 10:13, build 243). Real nudity shows on
+     * several pictures, or comes with a sex score.
+     */
+    const val SINGLE_FRAME_NUDITY_SCORE = 0.95f
+
+    /** The score one picture alone needs for [kind] to count as a scene. */
+    fun singleFrameScore(kind: AiSceneKind): Float =
+        if (kind == AiSceneKind.NUDITY) SINGLE_FRAME_NUDITY_SCORE else SINGLE_FRAME_SCORE
+
     /** Pictures of the same kind this close together make one scene. */
     const val JOIN_MS = 6_000L
 
@@ -129,7 +140,7 @@ object CleanStreamSceneRules {
                     }
                     j++
                 }
-                if (count >= 2 || peak >= SINGLE_FRAME_SCORE) {
+                if (count >= 2 || peak >= singleFrameScore(kind)) {
                     val firstMs = sorted[first].positionMs
                     val lastMs = sorted[last].positionMs
                     val before = sorted.getOrNull(first - 1)?.positionMs

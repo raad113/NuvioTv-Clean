@@ -51,7 +51,14 @@ internal class CleanStreamCacheFrameReader(
         object NotCached : Result()
         /** Something else went wrong (decoder, picture format, timeout). */
         class Failed(val reason: String) : Result()
+        /**
+         * The TV's decoder gave the previous picture again, not this moment's: nothing is known
+         * about this moment (it must not count as a clean picture).
+         */
+        object Same : Result()
     }
+
+    private var lastSignature: IntArray? = null
 
     private val thread = HandlerThread("cleanstream-ai-reader").apply { start() }
     private val handler = Handler(thread.looper)
@@ -250,11 +257,60 @@ internal class CleanStreamCacheFrameReader(
         }
         if (!drawn) return Result.Failed("no picture within 8 s")
         return try {
-            val bitmap = g.read(height, aspect) ?: return Result.Failed("picture: OpenGL couldn't read it")
+            var bitmap = g.read(height, aspect) ?: return Result.Failed("picture: OpenGL couldn't read it")
+            // NuvioTv-Clean: the same picture as last time means a late picture from the previous
+            // read was taken for this one. In Troy (build 243) runs of three pictures 2-3 s apart
+            // had exactly the same scores, and a nudity shot at 7:13 was scored as the clean shot
+            // before it, so the blur lifted. Wait briefly for this moment's own picture; if none
+            // comes, this moment stays unknown instead of "clean".
+            var signature = signatureOf(bitmap)
+            if (lastSignature?.contentEquals(signature) == true) {
+                val seen = g.framesDrawn
+                withTimeoutOrNull(2_000L) {
+                    while (g.framesDrawn <= seen && playerError == null) {
+                        suspendCancellableCoroutine<Unit> { cont ->
+                            imageWaiter = { if (cont.isActive) cont.resume(Unit) }
+                            cont.invokeOnCancellation { imageWaiter = null }
+                        }
+                        imageWaiter = null
+                    }
+                }
+                if (g.framesDrawn > seen) {
+                    g.read(height, aspect)?.let { again ->
+                        bitmap.recycle()
+                        bitmap = again
+                        signature = signatureOf(again)
+                    }
+                }
+                if (lastSignature?.contentEquals(signature) == true) {
+                    bitmap.recycle()
+                    return Result.Same
+                }
+            }
+            lastSignature = signature
             Result.Frame(p.currentPosition, bitmap)
         } catch (error: Exception) {
             Result.Failed("picture: ${error.javaClass.simpleName}: ${error.message?.take(100)}")
         }
+    }
+
+    /** A sample of the picture's pixels (every 8th in each direction), to spot a repeated picture. */
+    private fun signatureOf(bitmap: Bitmap): IntArray {
+        val step = 8
+        val w = bitmap.width
+        val h = bitmap.height
+        val out = IntArray(((w + step - 1) / step) * ((h + step - 1) / step))
+        var i = 0
+        var y = 0
+        while (y < h) {
+            var x = 0
+            while (x < w) {
+                out[i++] = bitmap.getPixel(x, y)
+                x += step
+            }
+            y += step
+        }
+        return out
     }
 
     private suspend fun awaitImage(): Image? {

@@ -123,6 +123,7 @@ internal fun PlayerRuntimeController.fetchCleanStreamSkips(id: String?, season: 
     cleanSubtitleMutes = emptyList()
     cleanEmbeddedMutesStream = null
     cleanAiHintsPausedNoted = false
+    cleanAiSamePictures = 0
     cleanEmbeddedMutes = emptyList()
     releaseCleanStreamMute()
     cleanHintsStarted = false

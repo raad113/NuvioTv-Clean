@@ -577,6 +577,11 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiCacheScan(
                 if (missesInRow >= MISSES_BEFORE_SCREEN) return "$missesInRow reads in a row were not in the cache"
                 delay(2_000L)
             }
+            is CleanStreamCacheFrameReader.Result.Same -> {
+                // The previous picture again: this moment stays unknown (not clean), move on
+                cleanAiSamePictures++
+                if (exactAt == null) cursor += CleanStreamSceneRules.STEP_MS
+            }
             is CleanStreamCacheFrameReader.Result.Failed -> {
                 failuresInRow++
                 if (failuresInRow == 1) cleanDiag("AI filter: a picture couldn't be read (${result.reason})")
@@ -730,6 +735,7 @@ internal fun PlayerRuntimeController.cleanAiScenesSummary(): String {
     val byKind = scenes.groupingBy { it.kind.id }.eachCount()
     return "AI filter: ${cleanAiFilterWay ?: "starting"}; ${cleanAiSceneFrames.size} pictures checked" +
         (if (cleanAiAvgReadMs > 0) " ($cleanAiAvgReadMs ms each)" else "") +
+        (if (cleanAiSamePictures > 0) ", $cleanAiSamePictures repeated picture(s) skipped" else "") +
         ", brightened $cleanAiSceneBrightened; ${byKind["kissing"] ?: 0} kissing, ${byKind["nudity"] ?: 0} nudity, ${byKind["sex"] ?: 0} sex" +
         "; AI head ${CleanStreamSceneModel.headVersion.let { if (it > 0) "trained version $it" else "first (from written descriptions, v${CleanStreamSceneModel.firstHeadName})" }}" + cleanStreamTeachSummary()
 }
