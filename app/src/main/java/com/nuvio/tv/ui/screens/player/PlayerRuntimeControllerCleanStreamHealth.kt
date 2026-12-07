@@ -76,8 +76,18 @@ internal fun PlayerRuntimeController.cleanStreamHealthLine(): String {
     val ahead = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000
     val dropped = cleanDroppedPictures()
     return "Playback: video $video, ready ahead ${ahead} s, loading pauses $cleanBufferingCount (${cleanBufferingTotalMs / 1000} s in total)" +
-        (if (dropped >= 0) ", dropped pictures $dropped" else "")
+        (if (dropped >= 0) ", dropped pictures $dropped" else "") + cleanStreamSoundPart(player)
 }
+
+/** The sound: its format, the audio delay in use (and its parts) and where it plays, for the report. */
+private fun PlayerRuntimeController.cleanStreamSoundPart(player: androidx.media3.exoplayer.ExoPlayer): String = runCatching {
+    val a = player.audioFormat
+    val format = a?.let { "${it.sampleMimeType ?: it.codecs ?: "?"} ${it.channelCount} ch" } ?: "unknown"
+    val parts = audioDelayParts
+    val route = currentAudioOutputRoute?.let { (if (it.isBluetooth) "Bluetooth " else if (it.isUsb) "USB " else "") + it.label.take(40) } ?: "unknown"
+    "; sound $format, audio delay ${_uiState.value.audioDelayMs} ms (device ${parts.deviceMs}, stream ${parts.streamMs}, " +
+        "this film ${parts.sessionAdjustMs}), out $route"
+}.getOrDefault("")
 
 private const val STALL_MS = 20_000L
 
