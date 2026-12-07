@@ -292,7 +292,10 @@ the report gives "N ms each" and "picture back at") and the blur is updated as s
 after cutaways, build 227), the blur still lifting only after clean pictures over at least 1 s (`minCleanMs`); the filter scores on its own low-priority thread (`cleanAiSceneDispatcher`), because
 waiting behind the NudeNet checks made the blur lift and come back (Troy 6:00, build 226). The report's
 "from the screen, because ..." gives the reason (`cacheOnlyWhyNot`).
-The sync report says "AI filter: from the disk cache" or "from the screen". Every picture is brightened
+From the disk cache the blur is also woken exactly at its next start or end within 3 s
+(`timeCleanStreamAiBlur`), not only on progress ticks (about a second late, Troy 6:00, build 236);
+"blurred from X (planned from Y)" shows any delay, and the report lists every picture of the last
+4 minutes with its kissing/nudity/sex scores ("AI pictures", * = over its line). The sync report says "AI filter: from the disk cache" or "from the screen". Every picture is brightened
 first when dark (`brightenCleanStreamFrame`, as for NudeNet; "brightened N"). Pictures are 224 px high; TinyCLIP ViT-40M/32 (MIT, int8 ONNX, `CleanStreamSceneModel`) gives an
 embedding, the head (`scene_head.json`, text prompts per class) gives safe/kissing/nudity/sex scores;
 wider than 1.9:1 is scored in 3 squares. The model files are not in the APK: downloaded once from the

@@ -735,6 +735,8 @@ class PlayerRuntimeController(
     internal val cleanAskAnswered: MutableSet<String> = mutableSetOf()
     internal var cleanReviewLastPos: Long? = null
     internal var cleanReviewJob: kotlinx.coroutines.Job? = null
+    internal var cleanAiBlurTimer: kotlinx.coroutines.Job? = null
+    internal var cleanAiBlurTimerAt: Long = -1L
     /** An answer waiting on the scene card's "↩ Undo" (sent after a few seconds). */
     internal var cleanPendingAnswer: Pair<CleanStreamReviewPrompt, CleanStreamAnswer>? = null
     internal var cleanAnchors: List<com.nuvio.tv.core.cleanstream.DialogueAnchor> = emptyList()

@@ -124,6 +124,24 @@ internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) 
 }
 
 /**
+ * Wakes [refreshCleanStreamAiBlur] exactly at the next blur start or end within 3 s, so the blur
+ * doesn't wait for the next progress tick (it came about a second late, Troy 6:00, build 236).
+ */
+private fun PlayerRuntimeController.timeCleanStreamAiBlur(positionMs: Long, spans: List<Pair<Long, Long>>) {
+    val next = spans.flatMap { listOf(it.first, it.second) }.filter { it > positionMs }.minOrNull()
+    if (next == null || next - positionMs > 3_000L || !_uiState.value.isPlaying) return
+    if (cleanAiBlurTimerAt == next && cleanAiBlurTimer?.isActive == true) return
+    cleanAiBlurTimer?.cancel()
+    cleanAiBlurTimerAt = next
+    val speed = _uiState.value.playbackSpeed.takeIf { it > 0f } ?: 1f
+    cleanAiBlurTimer = launchCleanStream("cleanstream ai blur timer") {
+        delay(((next - positionMs) / speed).toLong().coerceAtLeast(0L))
+        val now = currentPlaybackPositionMs() ?: return@launchCleanStream
+        refreshCleanStreamAiBlur(now.coerceAtLeast(next))
+    }
+}
+
+/**
  * Blurs or unblurs the picture at [positionMs]. Runs on each progress tick, and from the
  * screen also as soon as a picture is scored (waiting for the next tick made the blur up to
  * half a second later).
@@ -144,6 +162,7 @@ private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
     // "Follow What to skip" with nudity on "Ask": only the scenes the viewer chose "Hide it" for
     val hides = synchronized(cleanAiHideScenes) { cleanAiHideScenes.toList() }
     val blurNear = if (config.cleanNudityAsks()) near.filter { s -> hides.any { (a, b) -> s.startMs < b && a < s.endMs } } else near
+    var plannedFrom: Long? = null
     val blur = if (near.isEmpty() || validating) {
         // Validation mode (editors, adults' profiles): the picture is never blurred
         false
@@ -157,9 +176,14 @@ private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
                 .any { (a, b) -> positionMs >= a && positionMs < b }
         } else {
             // From the disk cache: shot by shot (lifted for cutaways), with the safety margin
-            blurKinds.isNotEmpty() && blurNear.isNotEmpty() &&
+            val spans = if (blurKinds.isEmpty() || blurNear.isEmpty()) emptyList() else
                 CleanStreamSceneRules.blurSpans(frames, blurNear, blurKinds)
-                    .any { (a, b) -> positionMs >= a - config.marginMs && positionMs < b + config.marginMs }
+                    .map { (a, b) -> (a - config.marginMs) to (b + config.marginMs) }
+            val span = spans.firstOrNull { (a, b) -> positionMs >= a && positionMs < b }
+            plannedFrom = span?.first
+            // Progress ticks come only every so often: be on time for the next start or end
+            timeCleanStreamAiBlur(positionMs, spans)
+            span != null
         }
     }
     if (_uiState.value.cleanAiBlur != blur) {
@@ -167,6 +191,7 @@ private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
             cleanAiBlurStartedAt = positionMs
             val s = scenes.firstOrNull { positionMs >= it.startMs - config.marginMs && positionMs < it.endMs + config.marginMs }
             cleanDiag("AI filter: blurred from ${formatDiagTime(positionMs)}" +
+                (plannedFrom?.let { " (planned from ${formatDiagTime(it)})" } ?: "") +
                 (s?.let { " (${it.kind.id} ${formatDiagTime(it.startMs)}-${formatDiagTime(it.endMs)}, score %.2f)".format(java.util.Locale.US, it.peak) } ?: ""))
         }
         if (!blur) cleanDiag("AI filter: picture back at ${formatDiagTime(positionMs)}")

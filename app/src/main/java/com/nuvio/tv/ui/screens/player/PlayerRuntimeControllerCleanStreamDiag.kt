@@ -58,6 +58,25 @@ internal fun PlayerRuntimeController.sendCleanStreamSyncReport() {
         appendLine("Validation mode: ${if (config.cleanValidating()) "on" else if (config.validationMode) "on, but not on this profile (children's profile or no editor key)" else "off"}; AI scenes here: ${when { config.cleanValidating() -> "cards only" ; config.cleanAiBlursAll() -> "blurred (test mode)" ; config.skipWithButton -> "follow What to skip" + (if (config.cleanNudityAsks()) ", nudity card" else "") ; else -> "kissing/sex skipped, nudity blurred" }}; test the AI alone: ${if (config.cleanAiAlone()) "on (marked scenes left out)" else if (config.aiAloneTest) "on, but not here (needs the AI switch, an editor key and an adults' profile)" else "off"}")
         appendLine("${cleanAiScenesSummary()} (setting ${if (config.aiScenesEnabled) "on" else "off"})${com.nuvio.tv.core.cleanstream.CleanStreamSceneModel.lastError?.let { ", last error: $it" } ?: ""}")
         cleanAiScenes.take(15).forEach { s -> appendLine("  AI ${s.kind.id} ${formatDiagTime(s.startMs)} - ${formatDiagTime(s.endMs)} score %.2f".format(java.util.Locale.US, s.peak)) }
+        // Every picture's scores over the last 4 minutes (and a minute ahead), so a scene's timing and
+        // a wrong kind can be checked picture by picture: k = kissing, n = nudity, s = sex (0-100)
+        run {
+            val now = currentPlaybackPositionMs() ?: 0L
+            val pics = synchronized(cleanAiSceneFrames) { cleanAiSceneFrames.toList() }
+                .filter { it.positionMs in (now - 240_000L)..(now + 60_000L) }
+                .sortedBy { it.positionMs }
+            if (pics.isNotEmpty()) {
+                appendLine("AI pictures (time  kissing nudity sex, 0-100; * = over its line):")
+                pics.takeLast(180).forEach { f ->
+                    fun v(k: com.nuvio.tv.core.cleanstream.AiSceneKind, tag: String): String {
+                        val x = f.scores[k] ?: 0f
+                        val over = x >= (com.nuvio.tv.core.cleanstream.CleanStreamSceneRules.THRESHOLDS[k] ?: 1f)
+                        return "$tag${(x * 100).toInt()}${if (over) "*" else ""}"
+                    }
+                    appendLine("  ${formatDiagTime(f.positionMs)}  ${v(com.nuvio.tv.core.cleanstream.AiSceneKind.KISSING, "k")} ${v(com.nuvio.tv.core.cleanstream.AiSceneKind.NUDITY, "n")} ${v(com.nuvio.tv.core.cleanstream.AiSceneKind.SEX, "s")}")
+                }
+            }
+        }
         appendLine("This TV's timing adjustment: ${cleanContentKey?.let { CleanStreamSettings.titleOffset(it) } ?: "none"}  Global offset: ${config.offsetMs}")
         appendLine("Placed skips (start, end):")
         (cleanSkips + cleanPending).sortedBy { it.startMs }.take(40).forEach { s ->
