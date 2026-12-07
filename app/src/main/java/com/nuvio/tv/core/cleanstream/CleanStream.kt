@@ -216,7 +216,15 @@ data class CleanStreamSkips(
     val savedAtMs: Long? = null,
     /** For a failure: why, in a few words (for the sync report). */
     val failure: String? = null,
+    /** Scenes other TVs' AI found on this title, each on the copy it was seen on (blurred on every TV). */
+    val aiScenes: List<SharedAiScene> = emptyList(),
 )
+
+/**
+ * A scene another TV's AI found (shared by the server, December 2026): [startMs]-[endMs] on the
+ * copy with fingerprint [refId]; [kind] is "kissing", "sex" or "nudity".
+ */
+data class SharedAiScene(val refId: String, val startMs: Long, val endMs: Long, val kind: String)
 
 /** A line of dialogue (as quoted, maybe censored) heard at [timeMs] in the skip data's copy. */
 data class DialogueAnchor(val timeMs: Long, val text: String)
@@ -696,7 +704,30 @@ object CleanStreamClient {
                 DialogueAnchor(t, text)
             }
         }.orEmpty(),
+        aiScenes = json.optJSONArray("aiScenes")?.let { a ->
+            (0 until minOf(a.length(), 200)).mapNotNull { i ->
+                val o = a.optJSONObject(i) ?: return@mapNotNull null
+                val refId = o.optString("refId").takeIf { it.matches(Regex("^[0-9a-f]{16}$")) } ?: return@mapNotNull null
+                val kind = o.optString("kind").takeIf { it == "kissing" || it == "sex" || it == "nudity" } ?: return@mapNotNull null
+                val start = o.optLong("startMs", -1L).takeIf { it >= 0 } ?: return@mapNotNull null
+                val end = o.optLong("endMs", -1L).takeIf { it > start } ?: return@mapNotNull null
+                SharedAiScene(refId, start, end, kind)
+            }
+        }.orEmpty(),
     )
+
+    /**
+     * "Not a scene" about a scene another TV's AI found. An editor's answer removes it for
+     * everyone at once; a viewer's counts as one vote (two remove it). True when it was removed.
+     */
+    suspend fun reportAiSceneWrong(serverUrl: String, contentId: String, scene: SharedAiScene): Boolean =
+        withContext(Dispatchers.IO) {
+            val id = URLEncoder.encode(contentId, "UTF-8")
+            val payload = JSONObject().put("refId", scene.refId).put("startMs", scene.startMs).put("endMs", scene.endMs)
+            val body = request("POST", "${serverUrl.trimEnd('/')}/api/ai-scenes/$id/wrong", payload.toString())
+                ?: return@withContext false
+            runCatching { JSONObject(body).optBoolean("removed") }.getOrDefault(false)
+        }
 
     /**
      * Confirm ("up") or report ("down") a skip.

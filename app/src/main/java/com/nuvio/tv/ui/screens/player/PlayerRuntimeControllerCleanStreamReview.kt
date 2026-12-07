@@ -306,6 +306,11 @@ private fun PlayerRuntimeController.sendCleanStreamAnswer(prompt: CleanStreamRev
             )
         }
     }
+    // "Wrong" about a scene another TV's AI found: reported (an editor's answer removes it for everyone)
+    if (!right && scene != null && scene.ai) {
+        val shift = CleanStreamSettings.current.offsetMs
+        reportCleanStreamSharedAiWrong(scene.startMs + shift, scene.endMs + shift)
+    }
     val ids = scene?.ids.orEmpty()
     // Where it played on this copy, sent with this copy's fingerprint
     val offset = CleanStreamSettings.current.offsetMs

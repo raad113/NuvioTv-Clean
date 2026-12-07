@@ -339,6 +339,17 @@ version, other versions' scores are not used; "Not a scene" ranges too). The nex
 them first, so the blur from the screen is on time (`timeCleanStreamAiBlur`); switching between screen and disk
 cache keeps them. The AI's scenes also go to `POST /api/hints` (`source: "ai"`, note "AI scene filter, score
 N"; replaces that copy's AI list) for an editor to turn into real scenes. Report: "N remembered from an earlier viewing".
+**Shared AI scenes (the owner's choice, December 2026: every TV, every profile, even with the AI off).**
+The AI scenes TVs send as hints come back to every TV with the skip list (`aiScenes`, each with the
+refId of the copy it was seen on; `PlayerRuntimeControllerCleanStreamAiShared.kt`). Each TV places
+them on its own copy: the same copy as they are, another version by subtitle timing
+(`CleanStreamAligner.transformAt`), else by frame rate, else as they are when the lengths differ by
+1.5 s at most; a scene that can't be placed is left out (retried every 30 s for 5 min while this
+copy's timing loads). They are blurred from start to end with the margin, known ahead (adults: every
+kind not allowed; children: nudity blurred, kissing/sex skipped; validation mode: nothing), and show
+on the progress bar. "Not a scene" on the blur card or "✗ Wrong" on the card stops one for this
+playback and sends `POST /api/ai-scenes/:id/wrong`: an editor's answer removes it for everyone, else
+two TVs. Sync report: "Shared AI scenes: ...".
 **Validation mode (editors, December 2026, the owner's approach A).** Settings > Nuvio Clean > Editors,
 "Validation mode (editors)", whole TV, off by default, shown only with an editor key. In effect only on
 adults' profiles (`skipWithButton`; `CleanStreamConfig.cleanValidating()`); children's profiles keep skipping

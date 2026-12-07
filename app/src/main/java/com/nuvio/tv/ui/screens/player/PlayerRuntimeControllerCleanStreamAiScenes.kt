@@ -124,7 +124,9 @@ internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) 
     cleanAiScanPlaying = _uiState.value.isPlaying
     val config = CleanStreamSettings.current
     if (!config.aiScenesEnabled) {
-        stopCleanStreamAiScenes()
+        if (cleanAiScanStream != null || cleanAiScenes.isNotEmpty()) stopCleanStreamAiScenes()
+        // Scenes other TVs' AI found are blurred on every TV, even with the AI off here
+        refreshCleanStreamAiBlur(positionMs)
         return
     }
     val stream = currentStreamUrl
@@ -163,11 +165,13 @@ private fun PlayerRuntimeController.timeCleanStreamAiBlur(positionMs: Long, span
  */
 private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
     val config = CleanStreamSettings.current
-    if (!config.aiScenesEnabled) return
+    val shared = cleanSharedAiScenesNow()
+    if (!config.aiScenesEnabled && shared.isEmpty() && !_uiState.value.cleanAiBlur) return
     val allowed = cleanAiAllowedKinds(config)
     // Scenes the viewer said were not nudity stay unblurred
     val notScenes = synchronized(cleanAiNotScenes) { cleanAiNotScenes.toList() }
-    val scenes = cleanAiScenes.filterNot { s -> notScenes.any { (a, b) -> s.startMs < b && a < s.endMs } }
+    val scenes = (if (config.aiScenesEnabled) cleanAiScenes else emptyList())
+        .filterNot { s -> notScenes.any { (a, b) -> s.startMs < b && a < s.endMs } }
     // Only scenes near the screen, so the pictures are looked at only when it matters
     val near = scenes.filter { positionMs >= it.startMs - 30_000L && positionMs < it.endMs + 30_000L }
     val validating = config.cleanValidating()
@@ -178,7 +182,17 @@ private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
     val hides = synchronized(cleanAiHideScenes) { cleanAiHideScenes.toList() }
     val blurNear = if (config.cleanNudityAsks()) near.filter { s -> hides.any { (a, b) -> s.startMs < b && a < s.endMs } } else near
     var plannedFrom: Long? = null
-    val blur = if (near.isEmpty() || validating) {
+    // Scenes other TVs' AI found are known ahead: blurred exactly from start to end (with the
+    // safety margin), whatever this TV's own AI sees
+    val sharedSpans = if (validating) emptyList() else {
+        val kinds = blurKinds
+        val list = if (config.cleanNudityAsks()) shared.filter { s ->
+            s.kind != AiSceneKind.NUDITY || hides.any { (a, b) -> s.startMs < b && a < s.endMs }
+        } else shared
+        list.filter { it.kind in kinds }.map { (it.startMs - config.marginMs) to (it.endMs + config.marginMs) }
+    }
+    val sharedSpan = sharedSpans.firstOrNull { (a, b) -> positionMs >= a && positionMs < b }
+    val ownBlur = if (near.isEmpty() || validating) {
         // Validation mode (editors, adults' profiles): the picture is never blurred
         false
     } else {
@@ -189,7 +203,7 @@ private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
             val kinds = AiSceneKind.entries.toSet() - allowed
             val spans = CleanStreamSceneRules.blurSpans(frames, near, kinds, openEnded = true, tailMs = SCREEN_BLUR_TAIL_MS, minCleanMs = SCREEN_MIN_CLEAN_MS)
             // Pictures remembered from an earlier viewing are known ahead: be on time for them
-            if (cleanAiSavedPositions.isNotEmpty()) timeCleanStreamAiBlur(positionMs, spans)
+            if (cleanAiSavedPositions.isNotEmpty() || sharedSpans.isNotEmpty()) timeCleanStreamAiBlur(positionMs, spans + sharedSpans)
             spans.any { (a, b) -> positionMs >= a && positionMs < b }
         } else {
             // From the disk cache: shot by shot (lifted for cutaways), with the safety margin
@@ -206,17 +220,21 @@ private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
             val span = spans.firstOrNull { (a, b) -> positionMs >= a && positionMs < b }
             plannedFrom = span?.first
             // Progress ticks come only every so often: be on time for the next start or end
-            timeCleanStreamAiBlur(positionMs, spans)
+            timeCleanStreamAiBlur(positionMs, spans + sharedSpans)
             span != null
         }
     }
+    if (sharedSpans.isNotEmpty() && near.isEmpty()) timeCleanStreamAiBlur(positionMs, sharedSpans)
+    if (!ownBlur && sharedSpan != null) plannedFrom = sharedSpan.first
+    val blur = ownBlur || sharedSpan != null
     if (_uiState.value.cleanAiBlur != blur) {
         if (blur) {
             cleanAiBlurStartedAt = positionMs
-            val s = scenes.firstOrNull { positionMs >= it.startMs - config.marginMs && positionMs < it.endMs + config.marginMs }
+            val s = (scenes + shared).firstOrNull { positionMs >= it.startMs - config.marginMs && positionMs < it.endMs + config.marginMs }
             cleanDiag("AI filter: blurred from ${formatDiagTime(positionMs)}" +
                 (plannedFrom?.let { " (planned from ${formatDiagTime(it)})" } ?: "") +
-                (s?.let { " (${it.kind.id} ${formatDiagTime(it.startMs)}-${formatDiagTime(it.endMs)}, score %.2f)".format(java.util.Locale.US, it.peak) } ?: ""))
+                (s?.let { " (${it.kind.id} ${formatDiagTime(it.startMs)}-${formatDiagTime(it.endMs)}, " +
+                    (if (it in shared) "from another TV)" else "score %.2f)".format(java.util.Locale.US, it.peak)) } ?: ""))
         }
         if (!blur) cleanDiag("AI filter: picture back at ${formatDiagTime(positionMs)}")
         // Adults get a card to say it was wrong; children's profiles don't
@@ -235,12 +253,15 @@ internal fun PlayerRuntimeController.answerCleanStreamBlurCard(notNudity: Boolea
     if (!notNudity) return
     val position = currentPlaybackPositionMs() ?: return
     val margin = CleanStreamSettings.current.marginMs
-    val hit = cleanAiScenes.filter { position >= it.startMs - margin - 2_000L && position < it.endMs + margin + 2_000L }
+    val hit = (cleanAiScenes + cleanSharedAiScenesNow())
+        .filter { position >= it.startMs - margin - 2_000L && position < it.endMs + margin + 2_000L }
     val start = hit.minOfOrNull { it.startMs } ?: (cleanAiBlurStartedAt ?: position)
     val end = hit.maxOfOrNull { it.endMs } ?: (position + 2_000L)
     cleanAiNotScenes += start to end
     cleanDiag("AI filter: viewer said not nudity at ${formatDiagTime(position)} (${formatDiagTime(start)}-${formatDiagTime(end)})")
     teachCleanStream(com.nuvio.tv.core.cleanstream.CleanStreamSceneTeaching.SAFE, "not_a_scene", start, end)
+    // A scene another TV's AI found: reported (an editor's answer removes it for everyone)
+    reportCleanStreamSharedAiWrong(start, end)
     _uiState.update { it.copy(cleanAiBlur = false) }
 }
 
@@ -312,10 +333,15 @@ private fun cleanAiAllowedKinds(config: CleanStreamConfig): Set<AiSceneKind> {
  * [withNudity], nudity scenes are included too (for hiding scrub pictures and the bar).
  */
 internal fun PlayerRuntimeController.cleanAiSceneSkips(withNudity: Boolean = false, forActions: Boolean = false): List<CleanSkip> {
-    val scenes = cleanAiScenes
-    if (scenes.isEmpty() || cleanAiScreenMode) return emptyList()
     val config = CleanStreamSettings.current
-    if (!config.aiScenesEnabled) return emptyList()
+    // This TV's own AI scenes (from the disk cache only), and the ones other TVs' AI found,
+    // which are known ahead on every TV (a shared scene this TV's AI found too is left out)
+    val own = if (cleanAiScreenMode || !config.aiScenesEnabled) emptyList() else cleanAiScenes
+    val shared = cleanSharedAiScenesNow().filterNot { s ->
+        own.any { o -> o.kind == s.kind && o.startMs < s.endMs && s.startMs < o.endMs }
+    }
+    val scenes = own + shared
+    if (scenes.isEmpty()) return emptyList()
     // Adults' profiles blur AI scenes instead: none to skip or ask about ([forActions])
     if (forActions && config.cleanAiBlursAll()) return emptyList()
     val known = (cleanSkips + cleanPending).filter { it.channel != "audio" }

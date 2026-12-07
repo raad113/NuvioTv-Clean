@@ -672,6 +672,15 @@ class PlayerRuntimeController(
     internal var cleanAiCardQuietUntilMs: Long = 0L
     internal val cleanAiDismissed: MutableList<Pair<Long, Long>> = java.util.Collections.synchronizedList(mutableListOf())
     @Volatile internal var cleanAiWarned: Boolean = false
+    // AI scenes other TVs found, placed on this copy (PlayerRuntimeControllerCleanStreamAiShared.kt)
+    @Volatile internal var cleanSharedAiRaw: List<com.nuvio.tv.core.cleanstream.SharedAiScene> = emptyList()
+    /** Placed on this copy, each with the shared scene it came from (to report it wrong). */
+    @Volatile internal var cleanSharedAi: List<Pair<com.nuvio.tv.core.cleanstream.AiScene, com.nuvio.tv.core.cleanstream.SharedAiScene>> = emptyList()
+    internal var cleanSharedAiJob: kotlinx.coroutines.Job? = null
+    /** Shared scenes the viewer said were wrong in this playback (keys of the placed scenes). */
+    internal val cleanSharedAiWrong: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
+    /** How the shared scenes were placed, for the sync report. */
+    @Volatile internal var cleanSharedAiHow: String? = null
     // AI scenes found ahead of playback (PlayerRuntimeControllerCleanStreamAiScenes.kt)
     internal var cleanAiScanStream: String? = null
     internal var cleanAiScanJob: kotlinx.coroutines.Job? = null

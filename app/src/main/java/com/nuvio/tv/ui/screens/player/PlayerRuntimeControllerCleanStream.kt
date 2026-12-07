@@ -87,6 +87,7 @@ internal fun PlayerRuntimeController.fetchCleanStreamSkips(id: String?, season: 
         cleanSkipsRaw = emptyList()
         cleanPendingRaw = emptyList()
         cleanSkipsKey = null
+        useCleanStreamSharedAi(emptyList())
         cleanContentKey = null
         recomputeMergedSkipIntervals()
         return
@@ -101,6 +102,7 @@ internal fun PlayerRuntimeController.fetchCleanStreamSkips(id: String?, season: 
     cleanSkipsRaw = emptyList()
     cleanPendingRaw = emptyList()
     cleanAlignKey = null
+    useCleanStreamSharedAi(emptyList())
     cleanAlignJob?.cancel() // an alignment for the previous title must not land on this one
     cleanAlignJob = null
     cleanDisabledIds.clear()
@@ -228,6 +230,8 @@ private fun PlayerRuntimeController.useCleanStreamSkips(
     cleanAnchors = result.anchors
     cleanMatchedCorrectionMs = null
     cleanAlignKey = null
+    // Scenes other TVs' AI found, lined up with this copy and blurred (or skipped on children's profiles)
+    useCleanStreamSharedAi(result.aiScenes)
     recomputeMergedSkipIntervals()
 }
 
