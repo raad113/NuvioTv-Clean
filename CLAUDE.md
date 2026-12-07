@@ -315,10 +315,12 @@ while a scene plays, names it ("Scene: Nudity · AI", "Kissing · confirmed / ma
 while it plays (`hidden = validating`) and after it asks ✓ Right · ✗ Wrong · ✕ as usual (answers sent and teach
 the AI). AI scenes found from the screen (not the disk cache) get no card, only no blur. Sync report:
 "Validation mode: ...".
-**AI nudity on adults follows "What to skip".** Skip = blurred as above; Ask (`cleanNudityAsks()`) = no blur,
-the scene card "Nudity · AI · Hide it · Not a scene · ✕" (`hideInstead`): Hide it blurs the rest of that scene
-(`cleanAiHideScenes`), Not a scene keeps it unblurred and teaches the AI; ✓ Right afterwards sends a Nudity mark.
-From the screen, Ask kinds are still blurred (it can't look ahead), with the blur card.
+**AI scenes on adults are blurred (the owner's choice, build 233: "I liked it to test what I see").** On
+adults' profiles (not in validation mode, `cleanAiBlursAll()`) every AI kind not allowed (kissing, sex, nudity)
+is blurred shot by shot, from the disk cache too, whether set to Skip or Ask, with the blur card; AI scenes are
+never skipped or carded there (`cleanAiSceneSkips(forActions = true)` is empty). Children's profiles: AI
+kissing/sex skipped, nudity blurred. (Build 228's "Hide it" card for nudity on Ask, `hideInstead`, is no longer
+reached: `cleanNudityAsks()` is false.)
 **Teaching the AI (December 2026, the owner's choices: editors only, new versions used automatically).**
 On TVs with an editor key, while the AI scene filter runs, each picture's embeddings (one per square
 part, one byte per number) are kept (newest 900, `cleanTeachFrames`). Examples go to `POST /api/teach`

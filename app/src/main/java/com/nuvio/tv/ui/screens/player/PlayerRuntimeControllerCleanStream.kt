@@ -344,7 +344,7 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     val candidates = com.nuvio.tv.core.cleanstream.CleanStreamRules.candidates(
         skipsByThemselves = true,
         confirmed = cleanSkips,
-        pending = cleanPending + cleanAiSceneSkips(),
+        pending = cleanPending + cleanAiSceneSkips(forActions = true),
     ).filterNot {
         (validating && it.channel != "audio") ||
             com.nuvio.tv.core.cleanstream.CleanStreamRules.asks(it, config.askKinds, config.skipWithButton)

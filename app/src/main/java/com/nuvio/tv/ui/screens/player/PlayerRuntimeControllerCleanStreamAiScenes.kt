@@ -138,10 +138,9 @@ private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
     // Only scenes near the screen, so the pictures are looked at only when it matters
     val near = scenes.filter { positionMs >= it.startMs - 30_000L && positionMs < it.endMs + 30_000L }
     val validating = config.cleanValidating()
-    val nudityAsks = config.cleanNudityAsks()
-    // Adults with nudity on "Ask": only the scenes they chose "Hide it" for are blurred
-    val hides = synchronized(cleanAiHideScenes) { cleanAiHideScenes.toList() }
-    val nudityNear = if (nudityAsks) near.filter { s -> hides.any { (a, b) -> s.startMs < b && a < s.endMs } } else near
+    // Adults' profiles: every AI kind not allowed is blurred (the owner's choice, build 233: "I liked it
+    // to test what I see"); children's profiles: nudity blurred, kissing and sex skipped
+    val blurKinds = if (config.cleanAiBlursAll()) AiSceneKind.entries.toSet() - allowed else setOf(AiSceneKind.NUDITY) - allowed
     val blur = if (near.isEmpty() || validating) {
         // Validation mode (editors, adults' profiles): the picture is never blurred
         false
@@ -154,9 +153,9 @@ private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
             CleanStreamSceneRules.blurSpans(frames, near, kinds, openEnded = true, tailMs = SCREEN_BLUR_TAIL_MS, minCleanMs = SCREEN_MIN_CLEAN_MS)
                 .any { (a, b) -> positionMs >= a && positionMs < b }
         } else {
-            // From the disk cache: nudity, shot by shot (lifted for cutaways), with the safety margin
-            AiSceneKind.NUDITY !in allowed && nudityNear.isNotEmpty() &&
-                CleanStreamSceneRules.blurSpans(frames, nudityNear, setOf(AiSceneKind.NUDITY))
+            // From the disk cache: shot by shot (lifted for cutaways), with the safety margin
+            blurKinds.isNotEmpty() &&
+                CleanStreamSceneRules.blurSpans(frames, near, blurKinds)
                     .any { (a, b) -> positionMs >= a - config.marginMs && positionMs < b + config.marginMs }
         }
     }
@@ -216,9 +215,15 @@ internal fun PlayerRuntimeController.stopCleanStreamAiScenes() {
 internal fun CleanStreamConfig.cleanValidating(): Boolean =
     validationMode && editorKey.isNotBlank() && skipWithButton
 
-/** Adults' profiles with nudity on "Ask": AI nudity gets the scene card ("Hide it") instead of the blur. */
-internal fun CleanStreamConfig.cleanNudityAsks(): Boolean =
-    skipWithButton && CleanStreamFilterChoices.Kind.NUDITY.name in askKinds
+/**
+ * Adults' profiles (not in validation mode): AI scenes of every kind not allowed are blurred,
+ * whether the kind is on Skip or Ask, never skipped or asked about with the scene card (the
+ * owner's choice, build 233). Children's profiles skip AI kissing and sex and blur nudity.
+ */
+internal fun CleanStreamConfig.cleanAiBlursAll(): Boolean = skipWithButton && !cleanValidating()
+
+/** AI nudity gets the scene card ("Hide it") instead of the blur: no longer used (adults blur everything). */
+internal fun CleanStreamConfig.cleanNudityAsks(): Boolean = false
 
 /** The kinds this profile allows ("Allow" in What to skip): no AI action for them. */
 private fun cleanAiAllowedKinds(config: CleanStreamConfig): Set<AiSceneKind> {
@@ -239,11 +244,13 @@ private fun cleanAiAllowedKinds(config: CleanStreamConfig): Set<AiSceneKind> {
  * Kinds the profile allows and scenes already in the skip data are left out. With
  * [withNudity], nudity scenes are included too (for hiding scrub pictures and the bar).
  */
-internal fun PlayerRuntimeController.cleanAiSceneSkips(withNudity: Boolean = false): List<CleanSkip> {
+internal fun PlayerRuntimeController.cleanAiSceneSkips(withNudity: Boolean = false, forActions: Boolean = false): List<CleanSkip> {
     val scenes = cleanAiScenes
     if (scenes.isEmpty() || cleanAiScreenMode) return emptyList()
     val config = CleanStreamSettings.current
     if (!config.aiScenesEnabled) return emptyList()
+    // Adults' profiles blur AI scenes instead: none to skip or ask about ([forActions])
+    if (forActions && config.cleanAiBlursAll()) return emptyList()
     val known = (cleanSkips + cleanPending).filter { it.channel != "audio" }
         .map { (it.startMs + config.offsetMs) to (it.endMs + config.offsetMs) }
     val allowed = cleanAiAllowedKinds(config)
