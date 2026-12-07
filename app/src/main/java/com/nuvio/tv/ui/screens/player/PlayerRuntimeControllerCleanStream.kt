@@ -121,6 +121,8 @@ internal fun PlayerRuntimeController.fetchCleanStreamSkips(id: String?, season: 
     _uiState.update { it.copy(cleanStreamMarking = false, cleanStreamMarkStartMs = null) }
     cleanSubtitleSourceKey = null
     cleanSubtitleMutes = emptyList()
+    cleanEmbeddedMutesStream = null
+    cleanEmbeddedMutes = emptyList()
     releaseCleanStreamMute()
     cleanHintsStarted = false
 
@@ -323,6 +325,7 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     checkShownSubtitleLanguage()
     val config = CleanStreamSettings.current
     refreshCleanStreamSubtitleMutes(config)
+    refreshCleanStreamEmbeddedMutes(config)
     maybeAlignCleanStreamSkips()
     if (!config.enabled) {
         releaseCleanStreamMute()
@@ -366,6 +369,9 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     // Strong language found in the subtitles (already at on-screen times, delay included)
     val subtitleMute: CleanSkip? = if (config.subtitleMuteEnabled) {
         cleanSubtitleMutes.firstOrNull {
+            positionMs >= it.startMs - SUBTITLE_MUTE_PAD_MS &&
+                positionMs < it.endMs + SUBTITLE_MUTE_PAD_MS
+        } ?: cleanEmbeddedMutes.firstOrNull { // or in the video's own subtitles
             positionMs >= it.startMs - SUBTITLE_MUTE_PAD_MS &&
                 positionMs < it.endMs + SUBTITLE_MUTE_PAD_MS
         } ?: cleanAiMuteAt(positionMs) // or a swear word the speech sync heard in the audio
@@ -451,7 +457,14 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
     // when that is not English, an English one for the words actually spoken
     val shown = state.selectedAddonSubtitle
     val english = cleanEnglishSubtitle()?.takeIf { it.url != shown?.url }
-    if (shown == null && english == null) return
+    if (shown == null && english == null) {
+        // NuvioTv-Clean: said once, so the sync report shows why only the video's own subtitles are used
+        if (cleanSubtitleSourceKey != "none|$currentStreamUrl") {
+            cleanSubtitleSourceKey = "none|$currentStreamUrl"
+            cleanDiag("Mutes: no add-on subtitle shown and no English subtitle found online; using the video's own subtitles")
+        }
+        return
+    }
     val sync = shown?.let { cleanSubtitleSync(it.url) }
     // The subtitle delay is part of the key: mutes are stored at the times they happen on screen
     // ...and this copy's timing once known (read by the skip alignment), so the English

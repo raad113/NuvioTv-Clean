@@ -701,6 +701,14 @@ class PlayerRuntimeController(
     internal var cleanImportantNoticeUntil: Long = 0L
     internal var cleanSubtitleMutes: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()
     internal var cleanSubtitleSourceKey: String? = null
+    // NuvioTv-Clean: mutes from the video's own English/Arabic subtitle text (CleanStreamEmbeddedMutes)
+    @Volatile internal var cleanEmbeddedMutes: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()
+    internal var cleanEmbeddedMutesStream: String? = null
+    internal val cleanEmbeddedSeen: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+    internal var cleanEmbeddedTracks: String = ""
+    internal var cleanEmbeddedWords: String? = null
+    internal var cleanEmbeddedCheckedAt: Long = 0L
+    @Volatile internal var cleanEmbeddedBusy: Boolean = false
     // Skips as the server sent them, before lining them up with this copy of the film
     internal var cleanSkipsRaw: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()
     internal var cleanPendingRaw: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()

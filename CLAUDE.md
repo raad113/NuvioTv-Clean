@@ -205,7 +205,11 @@ nothing is asked yet (`CleanStreamStarterAddons`).
 **Muting.** Strong language comes from the skip data (including unconfirmed;
 the server only sends word mutes when the Language filter isn't Off, so its
 default is High), from the shown subtitle, and from an English subtitle fetched in
-the background (OpenSubtitles' Stremio add-on) and placed on this copy. On by
+the background (OpenSubtitles' Stremio add-on) and placed on this copy, and from the video's own English/Arabic subtitle tracks
+(their text as the player loads the film ahead of the screen, AutoSync's `EmbeddedSubtitleCueStore`;
+video times, no lining up, nothing extra downloaded; `...CleanStreamEmbeddedMutes.kt`). Before
+December 2026 a built-in subtitle on screen with no English subtitle online (a new episode,
+Nocturne S1E7) muted nothing. On by
 default for every profile. A "safety margin" setting (default 1 s) pads skips
 and mutes.
 

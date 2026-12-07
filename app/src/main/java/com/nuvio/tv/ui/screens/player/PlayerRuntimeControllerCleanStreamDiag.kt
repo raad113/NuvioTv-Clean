@@ -53,7 +53,7 @@ internal fun PlayerRuntimeController.sendCleanStreamSyncReport() {
         appendLine(cleanStreamHealthLine())
         appendLine("Local fingerprint: ${cleanLocalRef?.let { "${it.kind}, ${it.cues.size} lines" } ?: "none"}")
         appendLine("Skips: ${cleanSkipsRaw.size} confirmed, ${cleanPendingRaw.size} unconfirmed, anchors ${cleanAnchors.size}, corrections ${cleanCorrections.size}")
-        appendLine("Mutes ready: ${cleanSubtitleMutes.size}  AI mutes (heard): ${cleanAiMutes.size}  Words heard: ${runCatching { com.nuvio.tv.ui.screens.player.audiosync.AudioSyncFallback.heardWords(this@sendCleanStreamSyncReport).size }.getOrDefault(0)}  Mute setting: ${config.subtitleMuteEnabled}  Skip button: ${config.skipWithButton}")
+        appendLine("Mutes ready: ${cleanSubtitleMutes.size}  From the video's own subtitles: ${cleanEmbeddedMutes.size}  AI mutes (heard): ${cleanAiMutes.size}  Words heard: ${runCatching { com.nuvio.tv.ui.screens.player.audiosync.AudioSyncFallback.heardWords(this@sendCleanStreamSyncReport).size }.getOrDefault(0)}  Mute setting: ${config.subtitleMuteEnabled}  Skip button: ${config.skipWithButton}")
         appendLine("AI hints: setting ${if (config.aiHintsEnabled) "on" else "off"}, editor key ${if (config.editorKey.isBlank()) "none" else "yes"}, player ${if (isUsingMpvEngine()) "mpv" else "normal"}, checks $cleanAiChecks, picture copy failed $cleanAiGrabFails, frames kept ${cleanAiFrames.size}${if (cleanAiDisabled) ", turned off (model couldn't run)" else ""}${com.nuvio.tv.core.cleanstream.CleanStreamNudeNet.lastError?.let { ", last error: $it" } ?: ""}")
         appendLine("Validation mode: ${if (config.cleanValidating()) "on" else if (config.validationMode) "on, but not on this profile (children's profile or no editor key)" else "off"}; AI scenes here: ${when { config.cleanValidating() -> "cards only" ; config.cleanAiBlursAll() -> "blurred (test mode)" ; config.skipWithButton -> "follow What to skip" + (if (config.cleanNudityAsks()) ", nudity card" else "") ; else -> "kissing/sex skipped, nudity blurred" }}; test the AI alone: ${if (config.cleanAiAlone()) "on (marked scenes left out)" else if (config.aiAloneTest) "on, but not here (needs the AI switch, an editor key and an adults' profile)" else "off"}")
         appendLine("${cleanAiScenesSummary()} (setting ${if (config.aiScenesEnabled) "on" else "off"})${com.nuvio.tv.core.cleanstream.CleanStreamSceneModel.lastError?.let { ", last error: $it" } ?: ""}")
@@ -84,6 +84,8 @@ internal fun PlayerRuntimeController.sendCleanStreamSyncReport() {
         }
         appendLine("First mutes:")
         cleanSubtitleMutes.take(15).forEach { m -> appendLine("  ${formatDiagTime(m.startMs)} - ${formatDiagTime(m.endMs)}") }
+        if (cleanEmbeddedMutes.isNotEmpty()) appendLine("First mutes from the video's own subtitles:")
+        cleanEmbeddedMutes.take(15).forEach { m -> appendLine("  ${formatDiagTime(m.startMs)} - ${formatDiagTime(m.endMs)}") }
         appendLine("Steps:")
     }
     val steps = synchronized(cleanDiagLines) { cleanDiagLines.joinToString("\n") }
