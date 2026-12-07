@@ -418,7 +418,19 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         val mine = key?.let { k -> runCatching { cache.getCachedSpans(k).sumOf { it.length } }.getOrDefault(-1L) } ?: -1L
         val keys = runCatching { cache.keys.toList() }.getOrDefault(emptyList())
         val total = runCatching { cache.cacheSpace }.getOrDefault(-1L)
-        return "disk cache: ${mb(mine)} MB under this film's name, ${keys.size} file(s), ${mb(total)} MB in all, " +
+        // Where the cached parts are (the reader needs the file's start, its header)
+        val parts = key?.let { k ->
+            runCatching {
+                cache.getCachedSpans(k).sortedBy { it.position }.fold(mutableListOf<LongArray>()) { acc, sp ->
+                    val last = acc.lastOrNull()
+                    if (last != null && sp.position <= last[1]) last[1] = maxOf(last[1], sp.position + sp.length)
+                    else acc += longArrayOf(sp.position, sp.position + sp.length)
+                    acc
+                }.take(4).joinToString(", ") { "${mb(it[0])}-${mb(it[1])} MB" }
+            }.getOrNull()
+        }
+        return "disk cache: ${mb(mine)} MB under this film's name" + (parts?.let { " (at $it)" } ?: "") +
+            ", ${keys.size} file(s), ${mb(total)} MB in all, " +
             "written ${mb(vodCacheWriteCounters.bytesWritten.get())} MB, skipped by the player ${vodCacheIgnoredCount} time(s)" +
             (if (currentVodCacheKey != null) ", own key" else "")
     }
@@ -521,6 +533,8 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         // Larger fragments mean fewer files to create, index and delete, which is the part of cache
         // upkeep that competes with playback reads on slow storage.
         private const val VOD_CACHE_FRAGMENT_BYTES = 8L * 1024L * 1024L
+        /** NuvioTv-Clean: the first bytes of a file are never trimmed (header; see trimBehindPlayhead). */
+        private const val VOD_CACHE_KEEP_HEAD_BYTES = 16L * 1024L * 1024L
 
         // Bytes kept behind the playhead, roughly 120s at 66 Mbps; anything older is only reachable
         // by a seek longer than the back buffer already covers, so keeping it just evicts other titles.
@@ -887,6 +901,10 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                     return
                 }
                 for (span in spans) {
+                    // NuvioTv-Clean: the start of the file (the film's header) is kept: the AI reader
+                    // can't open the film without it ("PlaceholderDataSource cannot be opened" in
+                    // every round after a resume, Troy, build 252)
+                    if (span.position < VOD_CACHE_KEEP_HEAD_BYTES) continue
                     if (span.position + span.length > cutoff) break
                     try {
                         val trimmed = span.length
