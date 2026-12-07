@@ -341,7 +341,14 @@ private fun PlayerRuntimeController.startCleanStreamAiScan() {
         // tried again every minute (build 229 tried once at the start, while the player was
         // still loading, and used the screen for the whole film)
         for (round in 1..READER_ROUNDS) {
-            val reason = tryCleanStreamCacheReader(appContext, source, round) ?: return@launchCleanStream
+            // Asked again each round (the player may have started the film again under another
+            // address); every second round, also the cache file holding the most data, in case
+            // the player stored the film under another name (build 236: all rounds failed)
+            val fresh = mediaSourceFactory.cacheOnlySource() ?: source
+            val fullest = if (round % 2 == 0) mediaSourceFactory.cacheOnlySourceFullest() else null
+            if (fullest != null) cleanDiag("AI filter: trying the cache file with the most data")
+            val reason = tryCleanStreamCacheReader(appContext, fullest ?: fresh, round) ?: return@launchCleanStream
+            cleanDiag("AI filter: ${mediaSourceFactory.cacheOnlyState()}")
             useCleanStreamScreen(reason.removePrefix(NO_RETRY))
             if (round == READER_ROUNDS || reason.startsWith(NO_RETRY)) break
             withTimeoutOrNull(READER_RETRY_MS) { runCleanStreamAiScreenScan() }

@@ -264,7 +264,7 @@ the film keeps the TV's decoder, audio and text off, ImageReader YUV; when the s
 the film, e.g. 4K Dolby Vision "Decoder failed: c2.android.hevc.decoder" in build 227, the TV's own decoder is
 tried (Dolby Vision read as its HEVC picture); an error in the film's player while it is used turns that off
 for good on this TV, `cleanstream_ai_reader`/`hardware_disturbed`); when the reader can't open the film, the screen is used meanwhile
-and the reader is tried again every minute, up to 8 rounds (`READER_ROUNDS`), not when no decoder can read
+and the reader is tried again every minute, up to 8 rounds (`READER_ROUNDS`; the source is asked for again each round, every second round the cache file holding the most data is tried, `cacheOnlySourceFullest`, and a failed round logs what the cache holds, `cacheOnlyState`; build 236 failed all rounds), not when no decoder can read
 the film (build 229 tried once while the player was still loading: "PlaceholderDataSource cannot be opened"). With the TV's
 decoder the pictures are never read straight from memory (build 231 closed with a native crash on a Google
 TV Streamer doing that): the decoder draws into a `SurfaceTexture` and OpenGL draws it 224 px high and reads

@@ -70,6 +70,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
 
     @Volatile private var currentVodCacheUrl: String? = null
     @Volatile private var currentVodCacheResolvedUrl: String? = null
+    @Volatile private var vodCacheIgnoredCount = 0
     @Volatile private var currentVodCacheActive: Boolean = false
     // NuvioTv-Clean: the cache key of the stream now playing (null = its url), for the AI scene reader
     @Volatile private var currentVodCacheKey: String? = null
@@ -409,6 +410,35 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         }
     }
 
+    /** NuvioTv-Clean: what the disk cache holds, for the sync report when the AI reader can't open the film. */
+    fun cacheOnlyState(): String {
+        val cache = synchronized(vodCacheLock) { sharedSimpleCache } ?: return "no disk cache"
+        fun mb(b: Long) = b / (1024L * 1024L)
+        val key = currentVodCacheKey ?: currentVodCacheUrl
+        val mine = key?.let { k -> runCatching { cache.getCachedSpans(k).sumOf { it.length } }.getOrDefault(-1L) } ?: -1L
+        val keys = runCatching { cache.keys.toList() }.getOrDefault(emptyList())
+        val total = runCatching { cache.cacheSpace }.getOrDefault(-1L)
+        return "disk cache: ${mb(mine)} MB under this film's name, ${keys.size} file(s), ${mb(total)} MB in all, " +
+            "written ${mb(vodCacheWriteCounters.bytesWritten.get())} MB, skipped by the player ${vodCacheIgnoredCount} time(s)" +
+            (if (currentVodCacheKey != null) ", own key" else "")
+    }
+
+    /**
+     * NuvioTv-Clean: like [cacheOnlySource] but read under the name of the file holding the most
+     * data, when that isn't this film's own name (the player may have stored it under another
+     * address, e.g. after a redirect). Null when there is no such file (at least 20 MB).
+     */
+    fun cacheOnlySourceFullest(): CacheOnlySource? {
+        val own = cacheOnlySource() ?: return null
+        val cache = synchronized(vodCacheLock) { sharedSimpleCache } ?: return null
+        val ownKey = own.cacheKey ?: own.url
+        val best = runCatching {
+            cache.keys.toList().map { k -> k to cache.getCachedSpans(k).sumOf { it.length } }.maxByOrNull { it.second }
+        }.getOrNull() ?: return null
+        if (best.first == ownKey || best.second < 20L * 1024L * 1024L) return null
+        return own.copy(cacheKey = best.first)
+    }
+
     fun cacheOnlySource(): CacheOnlySource? {
         if (!currentVodCacheActive) return null
         val url = currentVodCacheUrl ?: return null
@@ -440,6 +470,7 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
                 }
 
                 override fun onCacheIgnored(reason: Int) {
+                    vodCacheIgnoredCount++ // NuvioTv-Clean: for the AI reader's report
                     Log.w(LOG_TAG, "VOD_CACHE: read bypassed the cache, reason=$reason")
                 }
             })
