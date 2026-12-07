@@ -292,7 +292,10 @@ the report gives "N ms each" and "picture back at") and the blur is updated as s
 after cutaways, build 227), the blur still lifting only after clean pictures over at least 1 s (`minCleanMs`); the filter scores on its own low-priority thread (`cleanAiSceneDispatcher`), because
 waiting behind the NudeNet checks made the blur lift and come back (Troy 6:00, build 226). The report's
 "from the screen, because ..." gives the reason (`cacheOnlyWhyNot`).
-From the disk cache the blur is also woken exactly at its next start or end within 3 s
+From the disk cache the newest blurred part is open-ended too (stays until clean pictures come, at most
+15 s past the newest picture), and blurred parts at most 12 s apart with no picture at all between them are
+joined (`BRIDGE_MS`; a clean picture in between keeps the gap): with sparse key frames on a 4K Dolby Vision
+copy the reader saw one picture every 2.8 s and the blur lifted inside Troy's scene (build 238). From the disk cache the blur is also woken exactly at its next start or end within 3 s
 (`timeCleanStreamAiBlur`), not only on progress ticks (about a second late, Troy 6:00, build 236);
 "blurred from X (planned from Y)" shows any delay, and the report lists every picture of the last
 4 minutes with its kissing/nudity/sex scores ("AI pictures", * = over its line). The sync report says "AI filter: from the disk cache" or "from the screen". Every picture is brightened

@@ -49,4 +49,31 @@ class CleanStreamSceneBlurTest {
         val spans = CleanStreamSceneRules.blurSpans(f, CleanStreamSceneRules.scenes(f), nudity, minCleanMs = 1_000L)
         assertEquals(listOf(1L to 1_500L), spans)
     }
+
+    private fun at(vararg pairs: Pair<Long, Float>) = pairs.map { (t, v) -> AiSceneFrame(t, mapOf(AiSceneKind.SEX to v)) }
+
+    @Test
+    fun aGapWithNoPictureInTheMiddleOfAScenStaysBlurred() {
+        // Troy 6:49-7:09 (build 238): sparse key frames, 10 s without a picture between two sure ones
+        val f = at(0L to 0.07f, 7_200L to 0.97f, 17_600L to 0.99f, 20_100L to 0.05f, 24_300L to 0.04f)
+        val spans = CleanStreamSceneRules.blurSpans(f, CleanStreamSceneRules.scenes(f), setOf(AiSceneKind.SEX))
+        assertEquals(1, spans.size)
+        assertEquals(20_100L, spans[0].second)
+    }
+
+    @Test
+    fun aCleanPictureInTheGapStillLiftsTheBlur() {
+        val f = at(0L to 0.07f, 7_200L to 0.97f, 10_000L to 0.03f, 12_000L to 0.03f, 17_600L to 0.99f, 20_100L to 0.05f, 24_300L to 0.04f)
+        val spans = CleanStreamSceneRules.blurSpans(f, CleanStreamSceneRules.scenes(f), setOf(AiSceneKind.SEX))
+        assertEquals(2, spans.size)
+    }
+
+    @Test
+    fun readingBehindKeepsTheNewestPartOpen() {
+        // From the disk cache with the reader just behind: the newest picture is flagged, so the
+        // blur stays until clean pictures come (it flickered off and on, Troy 7:29, build 238)
+        val f = at(0L to 0.05f, 2_400L to 0.97f, 4_700L to 0.97f)
+        val spans = CleanStreamSceneRules.blurSpans(f, CleanStreamSceneRules.scenes(f), setOf(AiSceneKind.SEX), openEnded = true, tailMs = 15_000L)
+        assertEquals(listOf(1L to 19_700L), spans)
+    }
 }

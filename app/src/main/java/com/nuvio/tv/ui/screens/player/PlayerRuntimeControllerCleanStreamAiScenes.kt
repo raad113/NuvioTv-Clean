@@ -177,7 +177,10 @@ private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
         } else {
             // From the disk cache: shot by shot (lifted for cutaways), with the safety margin
             val spans = if (blurKinds.isEmpty() || blurNear.isEmpty()) emptyList() else
-                CleanStreamSceneRules.blurSpans(frames, blurNear, blurKinds)
+                // Open-ended like from the screen: when reading falls behind (slow TV, sparse key
+                // frames), the newest flagged part stays blurred until clean pictures come
+                // (it went off and on at Troy 7:29, build 238)
+                CleanStreamSceneRules.blurSpans(frames, blurNear, blurKinds, openEnded = true, tailMs = SCREEN_BLUR_TAIL_MS)
                     .map { (a, b) -> (a - config.marginMs) to (b + config.marginMs) }
             val span = spans.firstOrNull { (a, b) -> positionMs >= a && positionMs < b }
             plannedFrom = span?.first

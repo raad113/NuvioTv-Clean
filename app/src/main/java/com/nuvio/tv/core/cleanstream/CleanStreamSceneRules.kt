@@ -236,8 +236,26 @@ object CleanStreamSceneRules {
             }
             out += open.coerceAtLeast(0L) to end
         }
-        return out.sortedBy { it.first }
+        // Bridge a gap with no picture at all between two blurred parts (sparse key frames: the
+        // blur lifted for 4 s in the middle of a scene, Troy 6:59, build 238); a clean picture
+        // in between keeps the gap (a real cutaway)
+        val merged = mutableListOf<Pair<Long, Long>>()
+        for (span in out.sortedBy { it.first }) {
+            val last = merged.lastOrNull()
+            val gapClean = last != null && sorted.any { f ->
+                !flagged(f) && f.positionMs >= last.second - tailMs && f.positionMs < span.first
+            }
+            if (last != null && span.first <= last.second + BRIDGE_MS && !gapClean) {
+                merged[merged.size - 1] = last.first to maxOf(last.second, span.second)
+            } else {
+                merged += span
+            }
+        }
+        return merged
     }
+
+    /** Blurred parts at most this far apart, with no picture between them, become one. */
+    const val BRIDGE_MS = 12_000L
 
     /** True while [positionMs] is inside a nudity scene (with [marginMs] each side): blur. */
     fun blurAt(positionMs: Long, scenes: List<AiScene>, marginMs: Long): Boolean =
