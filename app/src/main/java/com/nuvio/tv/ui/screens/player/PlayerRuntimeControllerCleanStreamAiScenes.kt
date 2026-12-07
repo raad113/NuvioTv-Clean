@@ -410,7 +410,8 @@ private suspend fun PlayerRuntimeController.tryCleanStreamCacheReader(
                 )
             }
         }
-        val hardwareAllowed = !readerPrefs.getBoolean(KEY_HARDWARE_DISTURBED, false)
+        // ...and not again in a playback where sharing it made the film drop pictures
+        val hardwareAllowed = !readerPrefs.getBoolean(KEY_HARDWARE_DISTURBED, false) && !cleanAiHardwareDrops
         var hardware = false
         var opened = false
         val errors = mutableListOf<String>()
@@ -456,14 +457,22 @@ private suspend fun PlayerRuntimeController.tryCleanStreamCacheReader(
         cleanAiFilterWay = "from the disk cache$how"
         cleanDiag("AI filter: from the disk cache$how (up to what the player has downloaded; decoder ${reader.decoderName ?: "?"})")
         var noted = false
-        val reason = runCleanStreamAiCacheScan(reader) {
-            // The first picture read: say how (decoder, 8 or 10 bit), for the sync report
-            if (!noted) {
-                noted = true
-                cleanDiag("AI filter: first picture read ahead (decoder ${reader.decoderName ?: "?"}, ${reader.pictureFormat})")
+        // Watched by the playback-health check: dropped pictures stop the reader (see Health)
+        cleanAiReaderOnHardware = reader.usesHardware
+        val reason = try {
+            runCleanStreamAiCacheScan(reader) {
+                // The first picture read: say how (decoder, 8 or 10 bit), for the sync report
+                if (!noted) {
+                    noted = true
+                    cleanDiag("AI filter: first picture read ahead (decoder ${reader.decoderName ?: "?"}, ${reader.pictureFormat})")
+                }
             }
+        } finally {
+            cleanAiReaderOnHardware = false
         } ?: return null
         cleanDiag("AI filter: the disk cache stopped working ($reason); using the screen instead")
+        // The film suffered from sharing the TV's decoder: no more tries in this playback
+        if (cleanAiHardwareDrops && reader.usesHardware) return NO_RETRY + "the disk cache stopped working: $reason"
         return "the disk cache stopped working: $reason"
     } catch (error: Throwable) {
         // Any reader trouble (also a LinkageError from the player library) means: use the screen
@@ -551,6 +560,10 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiCacheScan(
             context.applicationContext.getSharedPreferences(READER_PREFS, android.content.Context.MODE_PRIVATE)
                 .edit().putBoolean(KEY_HARDWARE_DISTURBED, true).apply()
             return "the film's player had an error while the reader used the TV's decoder (not used again on this TV)"
+        }
+        // The film dropped too many pictures while sharing the TV's decoder (see Health)
+        if (reader.usesHardware && cleanAiHardwareDrops) {
+            return "the film dropped pictures while the reader used the TV's decoder"
         }
         val position = cleanAiScanPositionMs
         val resumed = CleanStreamSceneRules.resumeFrom(cursor, position)

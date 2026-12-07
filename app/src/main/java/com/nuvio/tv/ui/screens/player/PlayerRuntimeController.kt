@@ -712,6 +712,11 @@ class PlayerRuntimeController(
     internal var cleanAiHintsPausedNoted: Boolean = false
     // Pictures the look-ahead reader got twice (the previous picture again), skipped as unknown
     @Volatile internal var cleanAiSamePictures: Int = 0
+    // The AI reader is using the TV's video decoder now / the film dropped too many pictures meanwhile
+    @Volatile internal var cleanAiReaderOnHardware: Boolean = false
+    @Volatile internal var cleanAiHardwareDrops: Boolean = false
+    internal var cleanDropWindowAt: Long = 0L
+    internal var cleanDropWindowStart: Int = 0
     // Skips as the server sent them, before lining them up with this copy of the film
     internal var cleanSkipsRaw: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()
     internal var cleanPendingRaw: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()

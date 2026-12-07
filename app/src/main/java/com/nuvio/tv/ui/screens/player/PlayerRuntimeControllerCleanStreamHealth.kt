@@ -32,7 +32,41 @@ internal fun PlayerRuntimeController.trackCleanStreamPlaybackHealth() {
         cleanStallCounted = false
         cleanDiag("Loading pause #$cleanBufferingCount ended after ${waited / 100 / 10.0} s")
     }
+    watchCleanStreamDroppedPictures(player, now)
 }
+
+/** Pictures the film's video decoder had to drop so far (late pictures), or -1. */
+internal fun PlayerRuntimeController.cleanDroppedPictures(): Int =
+    runCatching { _exoPlayer?.videoDecoderCounters?.let { it.ensureUpdated(); it.droppedBufferCount } }.getOrNull() ?: -1
+
+/**
+ * NuvioTv-Clean: while the AI reader shares the TV's video decoder, the film must not suffer.
+ * Many dropped pictures in a short time mean the decoder can't keep up with both, and picture
+ * and sound drift apart (Troy, build 246, 4K Dolby Vision on a MediaTek TV): the reader then
+ * stops using the TV's decoder for this playback ([cleanAiHardwareDrops]).
+ */
+private fun PlayerRuntimeController.watchCleanStreamDroppedPictures(player: androidx.media3.exoplayer.ExoPlayer, now: Long) {
+    if (!cleanAiReaderOnHardware || cleanAiHardwareDrops) {
+        cleanDropWindowAt = 0L
+        return
+    }
+    if (player.playbackState != Player.STATE_READY || !player.isPlaying) return
+    val dropped = cleanDroppedPictures().takeIf { it >= 0 } ?: return
+    if (cleanDropWindowAt == 0L || now - cleanDropWindowAt > DROP_WINDOW_MS || dropped < cleanDropWindowStart) {
+        cleanDropWindowAt = now
+        cleanDropWindowStart = dropped
+        return
+    }
+    val inWindow = dropped - cleanDropWindowStart
+    if (inWindow >= DROPS_TOO_MANY) {
+        cleanAiHardwareDrops = true
+        cleanDiag("AI filter: the film dropped $inWindow pictures in ${(now - cleanDropWindowAt) / 1000} s while the reader used the TV's decoder (picture and sound can drift apart); the reader stops using it")
+    }
+}
+
+/** Dropped pictures within [DROP_WINDOW_MS] that stop the AI reader from using the TV's decoder. */
+private const val DROPS_TOO_MANY = 20
+private const val DROP_WINDOW_MS = 30_000L
 
 /** One line for the report header: the video's size and the pauses so far. */
 internal fun PlayerRuntimeController.cleanStreamHealthLine(): String {
@@ -40,7 +74,9 @@ internal fun PlayerRuntimeController.cleanStreamHealthLine(): String {
     val f = player.videoFormat
     val video = f?.let { "${it.width}x${it.height} ${it.sampleMimeType ?: ""} ${if (it.bitrate > 0) "${it.bitrate / 1_000_000.0} Mbit/s" else "bitrate unknown"}" } ?: "unknown"
     val ahead = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000
-    return "Playback: video $video, ready ahead ${ahead} s, loading pauses $cleanBufferingCount (${cleanBufferingTotalMs / 1000} s in total)"
+    val dropped = cleanDroppedPictures()
+    return "Playback: video $video, ready ahead ${ahead} s, loading pauses $cleanBufferingCount (${cleanBufferingTotalMs / 1000} s in total)" +
+        (if (dropped >= 0) ", dropped pictures $dropped" else "")
 }
 
 private const val STALL_MS = 20_000L
