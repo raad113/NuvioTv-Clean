@@ -267,7 +267,7 @@ debrid connection limits, it can stop the film). While the switch is on, the pla
 `CleanStreamCacheFrameReader`, a paused ExoPlayer of its own (own thread, **software decoders first** so
 the film keeps the TV's decoder, audio and text off, ImageReader YUV; when the software decoder can't decode
 the film, e.g. 4K Dolby Vision "Decoder failed: c2.android.hevc.decoder" in build 227, the TV's own decoder is
-tried (Dolby Vision read as its HEVC picture); an error in the film's player while it is used turns that off
+tried (Dolby Vision read as its HEVC picture; **switched off since build 248**, `READER_TV_DECODER_ENABLED = false`: sound and picture drifted apart on Troy with only 6 dropped pictures, so such films use the screen); an error in the film's player while it is used turns that off
 for good on this TV, `cleanstream_ai_reader`/`hardware_disturbed`); when the reader can't open the film, the screen is used meanwhile
 and the reader is tried again every minute, up to 8 rounds (`READER_ROUNDS`; the source is asked for again each round, every second round the cache file holding the most data is tried, `cacheOnlySourceFullest`, and a failed round logs what the cache holds, `cacheOnlyState`; build 236 failed all rounds), not when no decoder can read
 the film (build 229 tried once while the player was still loading: "PlaceholderDataSource cannot be opened"). With the TV's

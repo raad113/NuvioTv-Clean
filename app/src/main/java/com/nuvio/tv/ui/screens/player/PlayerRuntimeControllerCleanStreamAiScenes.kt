@@ -77,6 +77,14 @@ private const val READER_RETRY_MS = 60_000L
 /** Marks a reader failure that trying again won't fix (no decoder can read the film). */
 private const val NO_RETRY = "no-retry:"
 
+/**
+ * NuvioTv-Clean: the reader may use the TV's own video decoder (films the software decoder
+ * can't read, e.g. 4K Dolby Vision). Switched off since build 248: sharing the decoder with
+ * the film made sound and picture drift apart on a MediaTek TV (Troy, builds 246-247) although
+ * the film dropped only 6 pictures, so the drop guard never saw it. Such films use the screen.
+ */
+private const val READER_TV_DECODER_ENABLED = false
+
 /** The cache reader's notes on this TV. */
 private const val READER_PREFS = "cleanstream_ai_reader"
 
@@ -411,7 +419,8 @@ private suspend fun PlayerRuntimeController.tryCleanStreamCacheReader(
             }
         }
         // ...and not again in a playback where sharing it made the film drop pictures
-        val hardwareAllowed = !readerPrefs.getBoolean(KEY_HARDWARE_DISTURBED, false) && !cleanAiHardwareDrops
+        val hardwareAllowed = READER_TV_DECODER_ENABLED &&
+            !readerPrefs.getBoolean(KEY_HARDWARE_DISTURBED, false) && !cleanAiHardwareDrops
         var hardware = false
         var opened = false
         val errors = mutableListOf<String>()
@@ -445,6 +454,9 @@ private suspend fun PlayerRuntimeController.tryCleanStreamCacheReader(
             // No decoder on this TV can read the film: trying again won't help
             val decodersFailed = errors.isNotEmpty() && errors.all { it.contains("decod", ignoreCase = true) } &&
                 (hardware || !hardwareAllowed)
+            if (decodersFailed && !READER_TV_DECODER_ENABLED) {
+                cleanDiag("AI filter: the TV's own decoder is not used for reading ahead (it made sound and picture drift apart); using the screen")
+            }
             return (if (decodersFailed) NO_RETRY else "") + "the cache reader couldn't open the film ($round tries): $tried"
         }
         val how = if (reader.usesHardware) " with the TV's video decoder" else ""
