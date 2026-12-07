@@ -215,6 +215,13 @@ internal fun PlayerRuntimeController.stopCleanStreamAiScenes() {
  * Validation mode is in effect: the editor switched it on, the TV has an editor key and the
  * profile is an adult's (`skipWithButton`). Children's profiles ignore it.
  */
+/**
+ * "Test the AI alone" (editors, adults' profiles, AI switch on): the skip data's scenes are left
+ * out, as on a film nobody has marked, so only the AI hides scenes. Word mutes still apply.
+ */
+internal fun CleanStreamConfig.cleanAiAlone(): Boolean =
+    aiAloneTest && aiScenesEnabled && editorKey.isNotBlank() && skipWithButton
+
 internal fun CleanStreamConfig.cleanValidating(): Boolean =
     validationMode && editorKey.isNotBlank() && skipWithButton
 

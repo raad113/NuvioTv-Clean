@@ -92,6 +92,8 @@ data class CleanStreamConfig(
      * the owner's choice, default); false = follow What to skip (skipped, the scene card, or blurred).
      */
     val aiBlurAll: Boolean = true,
+    /** Editors' test: play films as if nobody had marked them, so only the AI hides scenes. */
+    val aiAloneTest: Boolean = false,
     /** The welcome sound with the welcome animation after a correct PIN (on by default). */
     val welcomeSound: Boolean = true,
     /** Which welcome sound: "logo" (default), "chime" or "off" (CleanStreamWelcomeSound). */
@@ -254,6 +256,7 @@ object CleanStreamSettings {
     private const val KEY_AI_HINTS = "ai_hints_enabled"
     private const val KEY_VALIDATION = "validation_mode"
     private const val KEY_AI_BLUR_ALL = "ai_blur_all"
+    private const val KEY_AI_ALONE = "ai_alone_test"
     private const val KEY_AI_SCENES = "ai_scenes_enabled"
     private const val KEY_WELCOME_SOUND = "welcome_sound"
     private const val KEY_WELCOME_SOUND_STYLE = "welcome_sound_style"
@@ -306,6 +309,7 @@ object CleanStreamSettings {
             aiScenesEnabled = p.getBoolean(KEY_AI_SCENES, false),
             validationMode = p.getBoolean(KEY_VALIDATION, false),
             aiBlurAll = p.getBoolean(KEY_AI_BLUR_ALL, true),
+            aiAloneTest = p.getBoolean(KEY_AI_ALONE, false),
             welcomeSound = p.getBoolean(KEY_WELCOME_SOUND, true),
             // The new "logo reveal" sound unless the viewer chose another (December 2026)
             welcomeSoundStyle = p.getString(KEY_WELCOME_SOUND_STYLE, null)
@@ -326,6 +330,11 @@ object CleanStreamSettings {
     fun setAiHintsEnabled(enabled: Boolean) {
         prefs?.edit()?.putBoolean(KEY_AI_HINTS, enabled)?.apply()
         state.value = state.value.copy(aiHintsEnabled = enabled)
+    }
+
+    fun setAiAloneTest(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_AI_ALONE, enabled)?.apply()
+        state.value = state.value.copy(aiAloneTest = enabled)
     }
 
     fun setAiBlurAll(enabled: Boolean) {

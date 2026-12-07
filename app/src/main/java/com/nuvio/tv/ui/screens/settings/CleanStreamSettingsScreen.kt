@@ -388,6 +388,21 @@ fun CleanStreamSettingsContent(
                                 modifier = Modifier
                             )
                         }
+                        item(key = "cleanstream_ai_alone_test") {
+                            SettingsToggleRow(
+                                title = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                    "Test the AI alone (editors)",
+                                    "اختبار الذكاء الاصطناعي وحده (للمحررين)",
+                                ),
+                                subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                    "On adults' profiles films play as if nobody had marked them: marked scenes are not skipped, so you see only what the AI hides. Word mutes still apply. Needs Find scenes with AI. Children's profiles are not affected",
+                                    "في ملفات الكبار تُعرض الأفلام كأن أحداً لم يحدد مشاهدها: لا تُتخطى المشاهد المحددة، فترى فقط ما يخفيه الذكاء الاصطناعي. كتم الكلمات يبقى. يحتاج «إيجاد المشاهد بالذكاء الاصطناعي». ملفات الأطفال لا تتأثر",
+                                ),
+                                checked = config.aiAloneTest,
+                                onToggle = { CleanStreamSettings.setAiAloneTest(!config.aiAloneTest) },
+                                modifier = Modifier
+                            )
+                        }
                     }
                 }
                 SettingsVerticalScrollIndicators(state = listState)

@@ -328,6 +328,10 @@ kissing/sex skipped, nudity blurred. Setting "AI scenes on adults' profiles" (wh
 default "Blur them (test mode)"): "Follow What to skip" brings back build 232's behaviour on adults: Skip
 kinds skipped, Ask kinds carded ("Kissing · AI"), and AI nudity on Ask gets the "Hide it" card
 (`cleanNudityAsks()`, `hideInstead`; blurred only after Hide it, `cleanAiHideScenes`).
+"Test the AI alone (editors)" (Settings > Nuvio Clean > Editors, whole TV, off by default; in effect only
+with the AI switch on, an editor key and an adults' profile, `cleanAiAlone()`): films play as if nobody had
+marked them (the skip data's scenes are dropped in `useCleanStreamSkips`, word mutes kept), so the owner
+sees only what the AI hides. Applies from the next time a film starts.
 **Teaching the AI (December 2026, the owner's choices: editors only, new versions used automatically).**
 On TVs with an editor key, while the AI scene filter runs, each picture's embeddings (one per square
 part, one byte per number) are kept (newest 900, `cleanTeachFrames`). Examples go to `POST /api/teach`

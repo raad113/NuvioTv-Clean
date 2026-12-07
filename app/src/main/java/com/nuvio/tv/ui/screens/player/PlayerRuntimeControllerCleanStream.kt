@@ -204,16 +204,20 @@ private fun PlayerRuntimeController.useCleanStreamSkips(
     result: com.nuvio.tv.core.cleanstream.CleanStreamSkips,
 ) {
     cleanSkipsSource = result.source
-    val skips = result.skips
+    // Editors' "Test the AI alone": as if nobody had marked this film (word mutes stay)
+    val aiAlone = CleanStreamSettings.current.cleanAiAlone()
+    val skips = if (aiAlone) result.skips.filter { it.channel == "audio" } else result.skips
+    val pendingScenes = if (aiAlone) result.pending.filter { it.channel == "audio" } else result.pending
+    if (aiAlone) cleanDiag("Test the AI alone: ${result.skips.size + result.pending.size - skips.size - pendingScenes.size} marked scene(s) left out, only the AI hides scenes")
     // Used as they are until they are lined up with this copy (maybeAlignCleanStreamSkips)
     cleanSkipsRaw = skips
-    cleanPendingRaw = result.pending
+    cleanPendingRaw = pendingScenes
     // Until the alignment has finished (it needs this copy's subtitles, which take a
     // little while), scenes without a fingerprint are moved by the shift learned the
     // last time this copy played, or else by the timing fix others shared
     val early = cleanStreamProvisionalShift(contentKey, result.corrections)
     cleanSkips = skips.map { it.shiftedIfUnplaced(early) }
-    cleanPending = result.pending.map { it.shiftedIfUnplaced(early) }
+    cleanPending = pendingScenes.map { it.shiftedIfUnplaced(early) }
     if (early != null) cleanDiag("Before alignment: scenes without a fingerprint moved ${early / 100 / 10.0} s (learned or shared)")
     cleanCorrections = result.corrections
     cleanAnchors = result.anchors
