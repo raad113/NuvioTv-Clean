@@ -276,7 +276,10 @@ TV Streamer doing that): the decoder draws into a `SurfaceTexture` and OpenGL dr
 it back (`CleanStreamGlFrameGrabber`, works with any decoder format, 10-bit too). A picture exactly the same as the one
 before (a late picture of the previous read) is waited out for 2 s, then skipped as unknown, never counted
 as clean (`Result.Same`; Troy build 243 had runs of three identical scores and the blur lifted inside the
-scene at 7:13); the report says "N repeated picture(s) skipped". A flag is kept while the
+scene at 7:13); the report says "N repeated picture(s) skipped". While the reader uses the TV's
+decoder, 20 dropped pictures of the film within 30 s stop it for that playback (screen instead, no more
+rounds; `cleanAiHardwareDrops`, `...CleanStreamHealth.kt`): the owner saw sound and picture drift apart
+(Troy, build 246); the report's "Playback:" line gives "dropped pictures N". A flag is kept while the
 TV's decoder is in use (`hardware_running`); found set at the next reader start with an Android crash record
 since = never again on this TV (`hardware_disturbed`) and an error report. Software pictures that won't come
 as 8-bit are read as P010 (Android 13+, `useP010`); the report names the reader's decoder and how pictures are
