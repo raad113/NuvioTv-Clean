@@ -300,7 +300,7 @@ Troy 13:17). From the screen the newest blurred part stays until two clean pictu
 `SCREEN_BLUR_TAIL_MS`); within 30 s of a flagged picture the screen is checked twice a second (when a
 check takes under 350 ms; the wait counts from the last check's start, so slow checks don't stretch it;
 the report gives "N ms each" and "picture back at") and the blur is updated as soon as a picture is scored (it came back 1-2 s late
-after cutaways, build 227), the blur still lifting only after clean pictures over at least 6 s (`minCleanMs`, `SCREEN_MIN_CLEAN_MS`; 1 s until build 242 let
+after cutaways, build 227), the blur still lifting only after clean pictures over at least 3 s (`minCleanMs`, `SCREEN_MIN_CLEAN_MS`; 6 s in builds 243-248 was too long after a scene, the owner said; 1 s until build 242 let
 one or two clean-looking pictures inside Troy's scene show it again for a few seconds); the filter scores on its own low-priority thread (`cleanAiSceneDispatcher`), because
 waiting behind the NudeNet checks made the blur lift and come back (Troy 6:00, build 226). The report's
 "from the screen, because ..." gives the reason (`cacheOnlyWhyNot`).
