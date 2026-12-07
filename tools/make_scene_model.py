@@ -68,6 +68,23 @@ PROMPTS = {
         "a man exercising at the gym",
         "a bodybuilder posing",
         "a shirtless man on a beach",
+        # Added December 2026 (head v3): everyday look-alikes (a bikini scored 32 as nudity).
+        # Left out on test: an evening dress (a nude painting lost its score), faces close in
+        # conversation (took real kisses), massage, sunbathing, lying in bed, sleeping.
+        "two people hugging each other",
+        "a mother holding her baby",
+        "a couple dancing together",
+        "ballet dancers performing",
+        "figure skaters performing",
+        "a doctor examining a patient",
+        "a woman in a bikini at the beach",
+        "a couple holding hands",
+        "a bride and groom dancing",
+        "a candlelit dinner",
+        "a woman putting on makeup",
+        "people doing yoga",
+        "ancient Greek soldiers in armour",
+        "people sitting around a campfire at night",
     ],
     "kissing": [
         "two people kissing",
@@ -177,7 +194,7 @@ def main():
         "classes": CLASSES,
         "rows": rows,
     }
-    # The app keeps the first head in its assets as scenes/scene_head_2.json (copy it there)
+    # The app keeps the first head in its assets as scenes/scene_head_3.json (copy it there)
     with open(os.path.join(args.out, "scene_head.json"), "w") as f:
         json.dump(head, f, separators=(",", ":"))
     print(f"wrote {final} ({os.path.getsize(final) // 1024} KB) and scene_head.json ({len(rows)} rows)")
