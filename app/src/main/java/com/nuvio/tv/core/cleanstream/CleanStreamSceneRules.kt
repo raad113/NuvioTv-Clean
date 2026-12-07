@@ -205,6 +205,13 @@ object CleanStreamSceneRules {
         openEnded: Boolean = false,
         tailMs: Long = STEP_MS,
         minCleanMs: Long = 0L,
+        /**
+         * Reading ahead (disk cache): blurred parts at most this far apart become one even with
+         * clean pictures between them, and the newest part stays until the pictures reach this
+         * far past its end (a following part may still join it). Close-ups of faces inside a sex
+         * scene scored clean and the blur lifted at Troy 7:12 for 12 s (build 245). 0 = off.
+         */
+        joinMs: Long = 0L,
     ): List<Pair<Long, Long>> {
         val sorted = frames.sortedBy { it.positionMs }
         fun flagged(f: AiSceneFrame) = kinds.any { k -> (f.scores[k] ?: 0f) >= THRESHOLDS.getValue(k) }
@@ -256,14 +263,29 @@ object CleanStreamSceneRules {
             val gapClean = last != null && sorted.any { f ->
                 !flagged(f) && f.positionMs >= last.second - tailMs && f.positionMs < span.first
             }
-            if (last != null && span.first <= last.second + BRIDGE_MS && !gapClean) {
+            val joins = last != null && (
+                (span.first <= last.second + BRIDGE_MS && !gapClean) || span.first - last.second <= joinMs
+            )
+            if (last != null && joins) {
                 merged[merged.size - 1] = last.first to maxOf(last.second, span.second)
             } else {
                 merged += span
             }
         }
+        // The newest part: until the pictures reach [joinMs] past its end, a part after it may
+        // still join, so it stays (no further than the newest picture, or [joinMs] past its end)
+        val newest = sorted.lastOrNull()?.positionMs
+        if (joinMs > 0 && newest != null && merged.isNotEmpty()) {
+            val last = merged.last()
+            if (newest < last.second + joinMs) {
+                merged[merged.size - 1] = last.first to maxOf(last.second, minOf(newest + STEP_MS, last.second + joinMs))
+            }
+        }
         return merged
     }
+
+    /** Reading ahead: blurred parts at most this far apart become one, clean pictures or not. */
+    const val JOIN_AHEAD_MS = 15_000L
 
     /** Blurred parts at most this far apart, with no picture between them, become one. */
     const val BRIDGE_MS = 12_000L

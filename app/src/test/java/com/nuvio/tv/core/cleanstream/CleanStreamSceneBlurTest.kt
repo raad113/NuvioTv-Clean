@@ -76,4 +76,36 @@ class CleanStreamSceneBlurTest {
         val spans = CleanStreamSceneRules.blurSpans(f, CleanStreamSceneRules.scenes(f), setOf(AiSceneKind.SEX), openEnded = true, tailMs = 15_000L)
         assertEquals(listOf(1L to 19_700L), spans)
     }
+
+    @Test
+    fun readingAheadKeepsTheBlurThroughCleanLookingCloseUps() {
+        // Troy, build 245: sex at 6:56 and 7:06, faces at 7:09, 7:13, 7:21 (scored clean), sex again from 7:26
+        val sex = setOf(AiSceneKind.SEX)
+        fun p(sec: Double, v: Float) = AiSceneFrame((sec * 1000).toLong(), mapOf(AiSceneKind.SEX to v))
+        val f = listOf(
+            p(408.9, 0.05f), p(416.1, 0.97f), p(426.5, 0.99f), p(429.0, 0.05f), p(433.2, 0.04f),
+            p(441.3, 0.05f), p(446.4, 0.97f), p(451.0, 0.97f), p(457.3, 0.99f), p(461.5, 0f), p(465.7, 0f),
+            p(468.0, 0f), p(490.0, 0f),
+        )
+        val scenes = CleanStreamSceneRules.scenes(f)
+        val joined = CleanStreamSceneRules.blurSpans(f, scenes, sex, openEnded = true, tailMs = 15_000L, joinMs = CleanStreamSceneRules.JOIN_AHEAD_MS)
+        assertEquals(1, joined.size)
+        assertEquals(true, joined[0].first <= 416_100L && joined[0].second >= 461_500L)
+        // Without joining, the close-ups lifted the blur
+        val split = CleanStreamSceneRules.blurSpans(f, scenes, sex, openEnded = true, tailMs = 15_000L)
+        assertEquals(2, split.size)
+    }
+
+    @Test
+    fun readingAheadKeepsTheNewestPartUntilThePicturesAreFarEnoughPast() {
+        val sex = setOf(AiSceneKind.SEX)
+        fun p(sec: Int, v: Float) = AiSceneFrame(sec * 1000L, mapOf(AiSceneKind.SEX to v))
+        // Clean pictures after the scene, but only 6 s of them so far: the next part may still come
+        val f = listOf(p(0, 0f), p(2, 0.9f), p(4, 0.9f), p(6, 0f), p(8, 0f), p(10, 0f), p(12, 0f))
+        val spans = CleanStreamSceneRules.blurSpans(f, CleanStreamSceneRules.scenes(f), sex, openEnded = true, tailMs = 15_000L, joinMs = 15_000L)
+        assertEquals(listOf(1L to 14_000L), spans)
+        // Once the pictures are 15 s past, it ends at the first clean picture
+        val later = f + listOf(p(16, 0f), p(20, 0f), p(22, 0f))
+        assertEquals(listOf(1L to 6_000L), CleanStreamSceneRules.blurSpans(later, CleanStreamSceneRules.scenes(later), sex, openEnded = true, tailMs = 15_000L, joinMs = 15_000L))
+    }
 }
