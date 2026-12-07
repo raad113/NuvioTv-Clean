@@ -535,11 +535,14 @@ private fun cleanAppCrashedSince(context: android.content.Context, since: Long):
 }
 
 /** Scores one picture (dark ones brightened first, as build 212 does for NudeNet). */
-private fun PlayerRuntimeController.scoreCleanStreamAiPicture(bitmap: Bitmap): CleanStreamSceneModel.Result? {
+private fun PlayerRuntimeController.scoreCleanStreamAiPicture(
+    bitmap: Bitmap,
+    onMiddle: ((Map<AiSceneKind, Float>) -> Unit)? = null,
+): CleanStreamSceneModel.Result? {
     val bright = brightenCleanStreamFrame(bitmap)
     if (bright !== bitmap) cleanAiSceneBrightened++
     return try {
-        CleanStreamSceneModel.scoreDetailed(context.applicationContext, bright)
+        CleanStreamSceneModel.scoreDetailed(context.applicationContext, bright, onMiddle)
     } finally {
         if (bright !== bitmap) bright.recycle()
     }
@@ -551,7 +554,9 @@ private fun PlayerRuntimeController.addCleanStreamAiPicture(positionMs: Long, re
     // Editors' TVs keep the picture's numbers for a while, to teach the AI (never the picture)
     noteCleanStreamTeachFrame(positionMs, result)
     val frames = synchronized(cleanAiSceneFrames) {
-        if (cleanAiSceneFrames.none { it.positionMs == positionMs }) cleanAiSceneFrames += AiSceneFrame(positionMs, scores)
+        // A picture first added from its middle part alone (see the screen check) gets its full scores
+        cleanAiSceneFrames.removeAll { it.positionMs == positionMs }
+        cleanAiSceneFrames += AiSceneFrame(positionMs, scores)
         cleanAiSceneFrames.toList()
     }
     val before = cleanAiScenes.size
@@ -705,7 +710,22 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiScreenScan() {
             cleanAiScreenSmall = Bitmap.createScaledBitmap(bitmap, w, h, true)
             cleanAiScreenSmallAt = SystemClock.elapsedRealtime()
         }
-        val scores = withContext(cleanAiSceneDispatcher) { scoreCleanStreamAiPicture(bitmap) }
+        val scores = withContext(cleanAiSceneDispatcher) {
+            scoreCleanStreamAiPicture(bitmap) { middle ->
+                // The middle part is flagged: blur now, the sides can only add to it (each part takes
+                // about 0.6 s, so this is about a second sooner on a wide film, Troy build 254)
+                val flagged = CleanStreamSceneRules.THRESHOLDS.any { (k, t) -> (middle[k] ?: 0f) >= t }
+                if (flagged) launchCleanStream("cleanstream ai early blur") {
+                    val frames = synchronized(cleanAiSceneFrames) {
+                        if (cleanAiSceneFrames.none { it.positionMs == position }) cleanAiSceneFrames += AiSceneFrame(position, middle)
+                        cleanAiSceneFrames.toList()
+                    }
+                    cleanAiScenes = CleanStreamSceneRules.scenes(frames)
+                    lastFlaggedAt = position
+                    refreshCleanStreamAiBlur(currentPlaybackPositionMs() ?: position)
+                }
+            }
+        }
         bitmap.recycle()
         if (scores == null) {
             if (CleanStreamSceneModel.loadFailed) {

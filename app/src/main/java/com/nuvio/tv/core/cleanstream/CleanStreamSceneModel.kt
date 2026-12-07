@@ -339,7 +339,16 @@ object CleanStreamSceneModel {
     fun score(context: Context, bitmap: Bitmap): Map<AiSceneKind, Float>? = scoreDetailed(context, bitmap)?.scores
 
     /** Like [score], with the embedding of each part (one, or three for a wide picture). */
-    fun scoreDetailed(context: Context, bitmap: Bitmap): Result? {
+    fun scoreDetailed(
+        context: Context,
+        bitmap: Bitmap,
+        /**
+         * NuvioTv-Clean: called with the middle part's scores before the sides of a wide picture
+         * are scored, so a flagged picture can be blurred about a second sooner (each part took
+         * about 0.6 s on a Google TV Streamer, Troy build 254).
+         */
+        onMiddle: ((Map<AiSceneKind, Float>) -> Unit)? = null,
+    ): Result? {
         val (s, _) = ready(context) ?: return null
         // The head can be swapped by refreshHead: load the current one
         val h = head ?: ready(context)?.second ?: return null
@@ -350,18 +359,22 @@ object CleanStreamSceneModel {
             val lefts = if (w > ht * 1.9f) listOf(0, (w - side) / 2, w - side) else listOf((w - side) / 2)
             val tops = (ht - side) / 2
             val best = HashMap<AiSceneKind, Float>()
-            val embeddings = ArrayList<FloatArray>(lefts.size)
-            for (left in lefts) {
+            val embeddings = arrayOfNulls<FloatArray>(lefts.size)
+            // The middle part first (the embeddings stay in left-to-right order)
+            val order = if (lefts.size == 3) listOf(1, 0, 2) else lefts.indices.toList()
+            for (index in order) {
+                val left = lefts[index]
                 val part = Bitmap.createBitmap(bitmap, left, tops, side, side)
                 val scaled = Bitmap.createScaledBitmap(part, SIZE, SIZE, true)
                 if (part !== bitmap && part !== scaled) part.recycle()
                 val embedding = try { embed(context, s, scaled) } finally { if (scaled !== bitmap) scaled.recycle() }
-                embeddings += embedding
+                embeddings[index] = embedding
                 CleanStreamSceneRules.kindScores(CleanStreamSceneRules.score(h, embedding)).forEach { (k, v) ->
                     if (v > (best[k] ?: 0f)) best[k] = v
                 }
+                if (index == 1 && lefts.size == 3) onMiddle?.let { cb -> runCatching { cb(best.toMap()) } }
             }
-            Result(best.toMap(), embeddings)
+            Result(best.toMap(), embeddings.filterNotNull())
         }.onFailure {
             lastError = "picture: ${it.javaClass.simpleName}: ${it.message?.take(200)}"
             Log.w(TAG, "Scene model failed on a picture: ${it.message}")
