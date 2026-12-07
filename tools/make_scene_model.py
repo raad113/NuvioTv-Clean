@@ -55,6 +55,19 @@ PROMPTS = {
         "a dark scene at night",
         "a cartoon",
         "text on a screen",
+        # Added December 2026 (head v2): Troy 8:30, a bare-chested fighter, scored 88 as sex
+        "shirtless warriors fighting with swords",
+        "a muscular man with a bare chest",
+        "soldiers fighting in an ancient battle",
+        "a gladiator fighting in an arena",
+        "a boxer in a boxing match",
+        "two wrestlers wrestling",
+        "a sword fight in a movie",
+        "an athlete running",
+        "a swimmer in a pool",
+        "a man exercising at the gym",
+        "a bodybuilder posing",
+        "a shirtless man on a beach",
     ],
     "kissing": [
         "two people kissing",
@@ -164,6 +177,7 @@ def main():
         "classes": CLASSES,
         "rows": rows,
     }
+    # The app keeps the first head in its assets as scenes/scene_head_2.json (copy it there)
     with open(os.path.join(args.out, "scene_head.json"), "w") as f:
         json.dump(head, f, separators=(",", ":"))
     print(f"wrote {final} ({os.path.getsize(final) // 1024} KB) and scene_head.json ({len(rows)} rows)")

@@ -723,5 +723,5 @@ internal fun PlayerRuntimeController.cleanAiScenesSummary(): String {
     return "AI filter: ${cleanAiFilterWay ?: "starting"}; ${cleanAiSceneFrames.size} pictures checked" +
         (if (cleanAiAvgReadMs > 0) " ($cleanAiAvgReadMs ms each)" else "") +
         ", brightened $cleanAiSceneBrightened; ${byKind["kissing"] ?: 0} kissing, ${byKind["nudity"] ?: 0} nudity, ${byKind["sex"] ?: 0} sex" +
-        "; AI head ${CleanStreamSceneModel.headVersion.let { if (it > 0) "trained version $it" else "first (from written descriptions)" }}" + cleanStreamTeachSummary()
+        "; AI head ${CleanStreamSceneModel.headVersion.let { if (it > 0) "trained version $it" else "first (from written descriptions, v${CleanStreamSceneModel.firstHeadName})" }}" + cleanStreamTeachSummary()
 }

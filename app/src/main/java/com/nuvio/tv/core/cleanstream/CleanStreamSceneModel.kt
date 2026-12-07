@@ -51,6 +51,8 @@ object CleanStreamSceneModel {
      * server says when the TVs should go back ("version 0").
      */
     private const val TRAINED_HEAD = "scene_head_trained.json"
+    /** The first head, made by tools/make_scene_model.py (PROMPTS), kept in the app's assets. */
+    private const val BUILT_IN_HEAD = "scenes/scene_head_2.json"
     private const val HEAD_PREFS = "cleanstream_scene_head"
     private const val KEY_VERSION = "version"
     private const val KEY_CHECKED_AT = "checked_at"
@@ -243,8 +245,22 @@ object CleanStreamSceneModel {
             trained.delete()
         }
         headVersion = 0
+        // The first head with more look-alikes for "safe" (fighters, bare chests, athletes,
+        // swimmers), built into the app; the downloaded first head only if it can't be read
+        // (Troy 8:30, a bare-chested fighter, scored 88 as sex with the old one, build 236)
+        runCatching {
+            context.applicationContext.assets.open(BUILT_IN_HEAD).bufferedReader().use { it.readText() }
+        }.mapCatching { parseHead(it) }.getOrNull()?.takeIf { validHead(it) }?.let {
+            firstHeadName = "2"
+            return it
+        }
+        firstHeadName = "1"
         return parseHead(File(dir(context), HEAD).readText())
     }
+
+    /** Which first head is in use ("2" = built into the app, "1" = the downloaded one), for the report. */
+    @Volatile var firstHeadName: String = "2"
+        private set
 
     private fun validHead(h: AiSceneHead): Boolean =
         h.classes == listOf("safe", "kissing", "nudity", "sex") && h.rows.isNotEmpty() &&

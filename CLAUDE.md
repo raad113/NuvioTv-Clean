@@ -297,7 +297,7 @@ From the disk cache the blur is also woken exactly at its next start or end with
 "blurred from X (planned from Y)" shows any delay, and the report lists every picture of the last
 4 minutes with its kissing/nudity/sex scores ("AI pictures", * = over its line). The sync report says "AI filter: from the disk cache" or "from the screen". Every picture is brightened
 first when dark (`brightenCleanStreamFrame`, as for NudeNet; "brightened N"). Pictures are 224 px high; TinyCLIP ViT-40M/32 (MIT, int8 ONNX, `CleanStreamSceneModel`) gives an
-embedding, the head (`scene_head.json`, text prompts per class) gives safe/kissing/nudity/sex scores;
+embedding, the head (text prompts per class) gives safe/kissing/nudity/sex scores; the first head is built into the app since December 2026 (`assets/scenes/scene_head_2.json`, v2: 12 more "safe" look-alikes such as bare-chested fighters, wrestlers, athletes and swimmers, after Troy 8:30 scored 88 as sex; on test photos the look-alikes dropped, e.g. a shirtless man 71 -> 39 and a swimmer 66 -> 0, while nude paintings kept their scores; the server's `sceneHeadPrompts.json` is the same file; the downloaded `scene_head.json` v1 is only a fallback; report "first (..., v2)");
 wider than 1.9:1 is scored in 3 squares. The model files are not in the APK: downloaded once from the
 `scene-model-1` release (not a version tag, so the updater and "Promote to stable" ignore it; never
 "latest") and checked by size and SHA-256; rebuild with `tools/make_scene_model.py`. Rules in
