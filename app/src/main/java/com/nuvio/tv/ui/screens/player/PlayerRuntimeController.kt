@@ -715,6 +715,12 @@ class PlayerRuntimeController(
     /** NuvioTv-Clean: the newest screen picture the AI checked, 32 px wide, for the blur overlay. */
     @Volatile internal var cleanAiScreenSmall: android.graphics.Bitmap? = null
     @Volatile internal var cleanAiScreenSmallAt: Long = 0L
+    /** NuvioTv-Clean: the AI's pictures remembered per film and copy (PlayerRuntimeControllerCleanStreamAiSaved). */
+    @Volatile internal var cleanAiSavedKey: String? = null
+    internal val cleanAiSavedPositions: MutableSet<Long> = java.util.Collections.synchronizedSet(HashSet())
+    @Volatile internal var cleanAiSavedCount: Int = 0
+    @Volatile internal var cleanAiSavedLastAt: Long = 0L
+    @Volatile internal var cleanAiSentHintsSignature: String? = null
     // The AI reader is using the TV's video decoder now / the film dropped too many pictures meanwhile
     @Volatile internal var cleanAiReaderOnHardware: Boolean = false
     @Volatile internal var cleanAiHardwareDrops: Boolean = false

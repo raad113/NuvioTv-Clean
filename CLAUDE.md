@@ -267,7 +267,7 @@ debrid connection limits, it can stop the film). While the switch is on, the pla
 `CleanStreamCacheFrameReader`, a paused ExoPlayer of its own (own thread, **software decoders first** so
 the film keeps the TV's decoder, audio and text off, ImageReader YUV; when the software decoder can't decode
 the film, e.g. 4K Dolby Vision "Decoder failed: c2.android.hevc.decoder" in build 227, the TV's own decoder is
-tried (Dolby Vision read as its HEVC picture; **switched off since build 248**, `READER_TV_DECODER_ENABLED = false`: sound and picture drifted apart on Troy with only 6 dropped pictures, so such films use the screen); an error in the film's player while it is used turns that off
+tried (Dolby Vision read as its HEVC picture; `READER_TV_DECODER_ENABLED`: off in builds 248-251 for a sound drift that turned out to be the TV, on again since build 252, the owner's choice); an error in the film's player while it is used turns that off
 for good on this TV, `cleanstream_ai_reader`/`hardware_disturbed`); when the reader can't open the film, the screen is used meanwhile
 and the reader is tried again every minute, up to 8 rounds (`READER_ROUNDS`; the source is asked for again each round, every second round the cache file holding the most data is tried, `cacheOnlySourceFullest`, and a failed round logs what the cache holds, `cacheOnlyState`; build 236 failed all rounds), not when no decoder can read
 the film (build 229 tried once while the player was still loading: "PlaceholderDataSource cannot be opened"). With the TV's
@@ -332,6 +332,13 @@ scene card "Kissing · AI" (adults, the owner's choice); "✓ Right" sends it as
 "✗ Wrong" stops it for this playback. AI scenes show on the progress bar and hide scrub pictures.
 A model download that gets a web page or the wrong size is reported ("got a web page ...").
 Safety flag around model load/run as for NudeNet. No picture leaves the TV.
+**Remembered AI pictures (the owner's choice, December 2026).** The scored pictures within 30 s of any score
+>= 0.3 are saved on the TV per title, file name and size (`PlayerRuntimeControllerCleanStreamAiSaved.kt`,
+`files/cleanstream_ai_saved`, newest 200 films, once a minute and when the film stops; with the AI head
+version, other versions' scores are not used; "Not a scene" ranges too). The next viewing of that copy loads
+them first, so the blur from the screen is on time (`timeCleanStreamAiBlur`); switching between screen and disk
+cache keeps them. The AI's scenes also go to `POST /api/hints` (`source: "ai"`, note "AI scene filter, score
+N"; replaces that copy's AI list) for an editor to turn into real scenes. Report: "N remembered from an earlier viewing".
 **Validation mode (editors, December 2026, the owner's approach A).** Settings > Nuvio Clean > Editors,
 "Validation mode (editors)", whole TV, off by default, shown only with an editor key. In effect only on
 adults' profiles (`skipWithButton`; `CleanStreamConfig.cleanValidating()`); children's profiles keep skipping

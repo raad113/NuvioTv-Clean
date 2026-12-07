@@ -79,11 +79,11 @@ private const val NO_RETRY = "no-retry:"
 
 /**
  * NuvioTv-Clean: the reader may use the TV's own video decoder (films the software decoder
- * can't read, e.g. 4K Dolby Vision). Switched off since build 248: sharing the decoder with
- * the film made sound and picture drift apart on a MediaTek TV (Troy, builds 246-247) although
- * the film dropped only 6 pictures, so the drop guard never saw it. Such films use the screen.
+ * can't read, e.g. 4K Dolby Vision). Switched off in builds 248-251 because sound and picture
+ * drifted apart (Troy, builds 246-247); a TV restart fixed that, and it happened with the AI
+ * off too, so the TV was the cause. On again (the owner's choice): the blur is on time.
  */
-private const val READER_TV_DECODER_ENABLED = false
+private const val READER_TV_DECODER_ENABLED = true
 
 /** The cache reader's notes on this TV. */
 private const val READER_PREFS = "cleanstream_ai_reader"
@@ -135,6 +135,7 @@ internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) 
     }
     processCleanStreamTeach(positionMs)
     refreshCleanStreamAiBlur(positionMs)
+    maybeSaveCleanStreamAiPictures()
 }
 
 /**
@@ -186,8 +187,10 @@ private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
             // From the screen: every flagged kind not allowed, shot by shot; the newest part
             // stays until two clean pictures in a row are seen
             val kinds = AiSceneKind.entries.toSet() - allowed
-            CleanStreamSceneRules.blurSpans(frames, near, kinds, openEnded = true, tailMs = SCREEN_BLUR_TAIL_MS, minCleanMs = SCREEN_MIN_CLEAN_MS)
-                .any { (a, b) -> positionMs >= a && positionMs < b }
+            val spans = CleanStreamSceneRules.blurSpans(frames, near, kinds, openEnded = true, tailMs = SCREEN_BLUR_TAIL_MS, minCleanMs = SCREEN_MIN_CLEAN_MS)
+            // Pictures remembered from an earlier viewing are known ahead: be on time for them
+            if (cleanAiSavedPositions.isNotEmpty()) timeCleanStreamAiBlur(positionMs, spans)
+            spans.any { (a, b) -> positionMs >= a && positionMs < b }
         } else {
             // From the disk cache: shot by shot (lifted for cutaways), with the safety margin
             val spans = if (blurKinds.isEmpty() || blurNear.isEmpty()) emptyList() else
@@ -243,6 +246,10 @@ internal fun PlayerRuntimeController.answerCleanStreamBlurCard(notNudity: Boolea
 
 /** Stops the AI filter and forgets this film's AI scenes (setting off, new stream, Nuvio Clean off). */
 internal fun PlayerRuntimeController.stopCleanStreamAiScenes() {
+    // What the AI found is remembered for the next viewing of this copy
+    if (cleanAiScanStream != null) saveCleanStreamAiPictures()
+    cleanAiSavedKey = null
+    cleanAiSavedPositions.clear()
     cleanAiScanJob?.cancel()
     cleanAiScanJob = null
     cleanAiScanStream = null
@@ -343,6 +350,8 @@ private fun PlayerRuntimeController.startCleanStreamAiScan() {
             cleanDiag("AI filter: the scene model could not be downloaded (${CleanStreamSceneModel.lastError})")
             return@launchCleanStream
         }
+        // Pictures remembered from an earlier viewing of this copy (after the head is known)
+        loadCleanStreamAiSaved()
         // Give the player a moment to start, so its cache is in use (or known not to be)
         delay(3_000L)
         val hasDuration = waitForCleanStreamDuration()
@@ -378,12 +387,18 @@ private fun PlayerRuntimeController.startCleanStreamAiScan() {
     }
 }
 
+/** The filter switches its way of reading: its pictures go, those remembered from earlier stay. */
+private fun PlayerRuntimeController.keepOnlyCleanStreamAiSavedFrames() {
+    val left = synchronized(cleanAiSceneFrames) {
+        cleanAiSceneFrames.removeAll { !isCleanStreamAiSavedFrame(it) }
+        cleanAiSceneFrames.toList()
+    }
+    cleanAiScenes = if (left.isEmpty()) emptyList() else CleanStreamSceneRules.scenes(left)
+}
+
 /** From the screen from now on (until a later reader round works). */
 private fun PlayerRuntimeController.useCleanStreamScreen(why: String) {
-    if (!cleanAiScreenMode) {
-        synchronized(cleanAiSceneFrames) { cleanAiSceneFrames.clear() }
-        cleanAiScenes = emptyList()
-    }
+    if (!cleanAiScreenMode) keepOnlyCleanStreamAiSavedFrames()
     cleanAiScreenMode = true
     cleanAiFilterWay = "from the screen, because $why"
 }
@@ -463,8 +478,7 @@ private suspend fun PlayerRuntimeController.tryCleanStreamCacheReader(
         val how = if (reader.usesHardware) " with the TV's video decoder" else ""
         if (cleanAiScreenMode) {
             // Switching from the screen: the screen's pictures are dropped, reading starts here
-            synchronized(cleanAiSceneFrames) { cleanAiSceneFrames.clear() }
-            cleanAiScenes = emptyList()
+            keepOnlyCleanStreamAiSavedFrames()
             cleanAiScreenMode = false
         }
         cleanAiFilterWay = "from the disk cache$how"
@@ -780,6 +794,7 @@ internal fun PlayerRuntimeController.cleanAiScenesSummary(): String {
     return "AI filter: ${cleanAiFilterWay ?: "starting"}; ${cleanAiSceneFrames.size} pictures checked" +
         (if (cleanAiAvgReadMs > 0) " ($cleanAiAvgReadMs ms each)" else "") +
         (if (cleanAiSamePictures > 0) ", $cleanAiSamePictures repeated picture(s) skipped" else "") +
+        (if (cleanAiSavedPositions.isNotEmpty()) ", ${cleanAiSavedPositions.size} remembered from an earlier viewing" else "") +
         ", brightened $cleanAiSceneBrightened; ${byKind["kissing"] ?: 0} kissing, ${byKind["nudity"] ?: 0} nudity, ${byKind["sex"] ?: 0} sex" +
         "; AI head ${CleanStreamSceneModel.headVersion.let { if (it > 0) "trained version $it" else "first (from written descriptions, v${CleanStreamSceneModel.firstHeadName})" }}" + cleanStreamTeachSummary()
 }
