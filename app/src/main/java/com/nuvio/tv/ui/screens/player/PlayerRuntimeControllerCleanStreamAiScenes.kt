@@ -141,6 +141,9 @@ private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
     // Adults' profiles: every AI kind not allowed is blurred (the owner's choice, build 233: "I liked it
     // to test what I see"); children's profiles: nudity blurred, kissing and sex skipped
     val blurKinds = if (config.cleanAiBlursAll()) AiSceneKind.entries.toSet() - allowed else setOf(AiSceneKind.NUDITY) - allowed
+    // "Follow What to skip" with nudity on "Ask": only the scenes the viewer chose "Hide it" for
+    val hides = synchronized(cleanAiHideScenes) { cleanAiHideScenes.toList() }
+    val blurNear = if (config.cleanNudityAsks()) near.filter { s -> hides.any { (a, b) -> s.startMs < b && a < s.endMs } } else near
     val blur = if (near.isEmpty() || validating) {
         // Validation mode (editors, adults' profiles): the picture is never blurred
         false
@@ -154,8 +157,8 @@ private fun PlayerRuntimeController.refreshCleanStreamAiBlur(positionMs: Long) {
                 .any { (a, b) -> positionMs >= a && positionMs < b }
         } else {
             // From the disk cache: shot by shot (lifted for cutaways), with the safety margin
-            blurKinds.isNotEmpty() &&
-                CleanStreamSceneRules.blurSpans(frames, near, blurKinds)
+            blurKinds.isNotEmpty() && blurNear.isNotEmpty() &&
+                CleanStreamSceneRules.blurSpans(frames, blurNear, blurKinds)
                     .any { (a, b) -> positionMs >= a - config.marginMs && positionMs < b + config.marginMs }
         }
     }
@@ -220,10 +223,14 @@ internal fun CleanStreamConfig.cleanValidating(): Boolean =
  * whether the kind is on Skip or Ask, never skipped or asked about with the scene card (the
  * owner's choice, build 233). Children's profiles skip AI kissing and sex and blur nudity.
  */
-internal fun CleanStreamConfig.cleanAiBlursAll(): Boolean = skipWithButton && !cleanValidating()
+internal fun CleanStreamConfig.cleanAiBlursAll(): Boolean = skipWithButton && !cleanValidating() && aiBlurAll
 
-/** AI nudity gets the scene card ("Hide it") instead of the blur: no longer used (adults blur everything). */
-internal fun CleanStreamConfig.cleanNudityAsks(): Boolean = false
+/**
+ * "Follow What to skip" (test setting off), adults' profiles with nudity on "Ask": AI nudity
+ * gets the scene card ("Hide it") instead of the blur.
+ */
+internal fun CleanStreamConfig.cleanNudityAsks(): Boolean =
+    skipWithButton && !aiBlurAll && !cleanValidating() && CleanStreamFilterChoices.Kind.NUDITY.name in askKinds
 
 /** The kinds this profile allows ("Allow" in What to skip): no AI action for them. */
 private fun cleanAiAllowedKinds(config: CleanStreamConfig): Set<AiSceneKind> {

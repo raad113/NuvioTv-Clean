@@ -77,7 +77,7 @@ internal fun PlayerRuntimeController.trackCleanStreamAsk(positionMs: Long, offse
     // Viewers said "Not a scene" about a disputed one: it waits for an editor, adults aren't asked
     // AI scenes found ahead of playback (PlayerRuntimeControllerCleanStreamAiScenes.kt) count as unconfirmed;
     // AI nudity gets the card too in validation mode and on adults' "Ask" (instead of the blur)
-    val aiScenes = cleanAiSceneSkips(withNudity = validating, forActions = true)
+    val aiScenes = cleanAiSceneSkips(withNudity = validating || config.cleanNudityAsks(), forActions = true)
     val pending = if (confirmed == null) (cleanPending + aiScenes).firstOrNull { (validating || !it.disputed) && playing(it) } else null
     val active = confirmed ?: pending
     when {

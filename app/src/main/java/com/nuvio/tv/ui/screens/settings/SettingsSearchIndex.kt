@@ -64,6 +64,7 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry(SettingsCategory.NUVIO_CLEAN, en = "Who is this profile for?", ar = "لمن هذا الملف؟"),
     SettingsSearchEntry(SettingsCategory.NUVIO_CLEAN, en = "Mute bad language using subtitles", ar = "كتم الألفاظ السيئة باستخدام الترجمة"),
     SettingsSearchEntry(SettingsCategory.NUVIO_CLEAN, en = "Find scenes with AI (test)", ar = "إيجاد المشاهد بالذكاء الاصطناعي (تجريبي)"),
+    SettingsSearchEntry(SettingsCategory.NUVIO_CLEAN, en = "AI scenes on adults' profiles", ar = "مشاهد الذكاء الاصطناعي في ملفات الكبار"),
     SettingsSearchEntry(SettingsCategory.NUVIO_CLEAN, en = "Extra words to mute", ar = "كلمات إضافية للكتم"),
     SettingsSearchEntry(SettingsCategory.NUVIO_CLEAN, en = "Safety margin", ar = "هامش الأمان"),
     SettingsSearchEntry(SettingsCategory.NUVIO_CLEAN, en = "Timing adjustment", ar = "ضبط التوقيت"),

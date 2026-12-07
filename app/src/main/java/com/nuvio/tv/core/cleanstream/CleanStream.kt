@@ -87,6 +87,11 @@ data class CleanStreamConfig(
      * editor sees each mark and AI scene and judges it. Children's profiles ignore it.
      */
     val validationMode: Boolean = false,
+    /**
+     * AI scenes on adults' profiles: true = blurred, whatever What to skip says (test mode,
+     * the owner's choice, default); false = follow What to skip (skipped, the scene card, or blurred).
+     */
+    val aiBlurAll: Boolean = true,
     /** The welcome sound with the welcome animation after a correct PIN (on by default). */
     val welcomeSound: Boolean = true,
     /** Which welcome sound: "logo" (default), "chime" or "off" (CleanStreamWelcomeSound). */
@@ -248,6 +253,7 @@ object CleanStreamSettings {
     private const val KEY_LIBRARY_ROW_PREFIX = "library_row_"
     private const val KEY_AI_HINTS = "ai_hints_enabled"
     private const val KEY_VALIDATION = "validation_mode"
+    private const val KEY_AI_BLUR_ALL = "ai_blur_all"
     private const val KEY_AI_SCENES = "ai_scenes_enabled"
     private const val KEY_WELCOME_SOUND = "welcome_sound"
     private const val KEY_WELCOME_SOUND_STYLE = "welcome_sound_style"
@@ -299,6 +305,7 @@ object CleanStreamSettings {
             aiHintsEnabled = p.getBoolean(KEY_AI_HINTS, false),
             aiScenesEnabled = p.getBoolean(KEY_AI_SCENES, false),
             validationMode = p.getBoolean(KEY_VALIDATION, false),
+            aiBlurAll = p.getBoolean(KEY_AI_BLUR_ALL, true),
             welcomeSound = p.getBoolean(KEY_WELCOME_SOUND, true),
             // The new "logo reveal" sound unless the viewer chose another (December 2026)
             welcomeSoundStyle = p.getString(KEY_WELCOME_SOUND_STYLE, null)
@@ -319,6 +326,11 @@ object CleanStreamSettings {
     fun setAiHintsEnabled(enabled: Boolean) {
         prefs?.edit()?.putBoolean(KEY_AI_HINTS, enabled)?.apply()
         state.value = state.value.copy(aiHintsEnabled = enabled)
+    }
+
+    fun setAiBlurAll(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_AI_BLUR_ALL, enabled)?.apply()
+        state.value = state.value.copy(aiBlurAll = enabled)
     }
 
     fun setValidationMode(enabled: Boolean) {

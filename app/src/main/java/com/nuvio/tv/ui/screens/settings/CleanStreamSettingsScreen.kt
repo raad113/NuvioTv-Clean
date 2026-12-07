@@ -190,8 +190,8 @@ fun CleanStreamSettingsContent(
                                 "إيجاد المشاهد بالذكاء الاصطناعي (تجريبي)",
                             ),
                             subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
-                                "For films nobody has marked yet. The TV looks a minute ahead in the film: nudity is blurred, kissing and sex scenes follow What to skip (skipped, or the scene card asks). Downloads a 39 MB model once. No pictures leave the TV",
-                                "للأفلام التي لم يحدد أحد مشاهدها بعد. ينظر التلفاز دقيقة إلى الأمام في الفيلم: يُموَّه العُري، ومشاهد القبلات والجنس تتبع «ما يُتخطى» (تُتخطى أو تسأل بطاقة المشهد). يُنزَّل نموذج بحجم 39 ميغابايت مرة واحدة. لا تغادر أي صورة التلفاز",
+                                "For films nobody has marked yet. The TV looks a minute ahead in the film and hides the scenes it finds (see the next row for adults' profiles). Downloads a 39 MB model once. No pictures leave the TV",
+                                "للأفلام التي لم يحدد أحد مشاهدها بعد. ينظر التلفاز دقيقة إلى الأمام في الفيلم ويخفي المشاهد التي يجدها (انظر الصف التالي لملفات الكبار). يُنزَّل نموذج بحجم 39 ميغابايت مرة واحدة. لا تغادر أي صورة التلفاز",
                             ),
                             checked = config.aiScenesEnabled,
                             // Turning it off weakens protection: a children's profile needs the parent PIN
@@ -202,6 +202,26 @@ fun CleanStreamSettingsContent(
                             enabled = config.enabled,
                             modifier = Modifier
                         )
+                    }
+                    // AI scenes on adults' profiles: blurred (test mode) or following What to skip
+                    if (config.aiScenesEnabled) {
+                        item(key = "cleanstream_ai_blur_all") {
+                            SettingsActionRow(
+                                title = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                    "AI scenes on adults' profiles",
+                                    "مشاهد الذكاء الاصطناعي في ملفات الكبار",
+                                ),
+                                subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                    "Blur them (test mode): every AI scene is blurred so you can see what it caught. Follow What to skip: skipped, asked with the scene card, or blurred, as each kind is set. Children's profiles always skip or blur",
+                                    "تمويهها (وضع الاختبار): يُموَّه كل مشهد يجده الذكاء الاصطناعي لترى ما وجده. اتباع «ما يُتخطى»: تُتخطى أو تسأل بطاقة المشهد أو تُموَّه حسب إعداد كل نوع. ملفات الأطفال تتخطى أو تموّه دائماً",
+                                ),
+                                value = if (config.aiBlurAll) com.nuvio.tv.core.cleanstream.CleanText.t("Blur them (test mode)", "تمويهها (وضع الاختبار)")
+                                else com.nuvio.tv.core.cleanstream.CleanText.t("Follow What to skip", "اتباع «ما يُتخطى»"),
+                                onClick = { CleanStreamSettings.setAiBlurAll(!config.aiBlurAll) },
+                                enabled = config.enabled,
+                                modifier = Modifier
+                            )
+                        }
                     }
                     item(key = "cleanstream_subtitle_words") {
                         val count = config.customMuteWords.split(',', '،').count { it.isNotBlank() }
