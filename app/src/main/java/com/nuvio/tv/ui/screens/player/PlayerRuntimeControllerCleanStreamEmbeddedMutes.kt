@@ -58,8 +58,11 @@ internal fun PlayerRuntimeController.refreshCleanStreamEmbeddedMutes(config: com
                 // Lines read again after a seek are the same words: keep one mute per stretch
                 cleanEmbeddedMutes = mergeMutes(cleanEmbeddedMutes + found)
             }
-            if (tracks != cleanEmbeddedTracks) {
-                cleanEmbeddedTracks = tracks
+            // Written when the languages or the number of mutes change, not for every new line
+            // (a line a few seconds filled the sync report, build 243)
+            val note = "${tracks.replace(Regex(" \\d+ lines"), "")}|${cleanEmbeddedMutes.size}"
+            if (note != cleanEmbeddedTracks) {
+                cleanEmbeddedTracks = note
                 cleanDiag("Mutes: the video's own subtitles $tracks; ${cleanEmbeddedMutes.size} mute(s) so far")
             }
         } finally {
