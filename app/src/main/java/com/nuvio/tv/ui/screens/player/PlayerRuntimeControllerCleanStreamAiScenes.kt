@@ -83,6 +83,11 @@ private const val READER_PREFS = "cleanstream_ai_reader"
 /** The TV's decoder was used by the reader while the film's player had an error: never again. */
 private const val KEY_HARDWARE_DISTURBED = "hardware_disturbed"
 
+/** Set while the reader uses the TV's decoder (when, on which version): left set by a crash. */
+private const val KEY_HW_RUNNING = "hardware_running"
+private const val KEY_HW_RUNNING_AT = "hardware_running_at"
+private const val KEY_HW_RUNNING_VERSION = "hardware_running_version"
+
 /** From the screen: one check a second while playing. */
 private const val SCREEN_STEP_MS = 1_000L
 
@@ -326,11 +331,31 @@ private suspend fun PlayerRuntimeController.tryCleanStreamCacheReader(
         // When the software decoder can't decode the film (4K Dolby Vision, build 227),
         // the TV's own decoder is tried, unless it once disturbed the film on this TV
         val readerPrefs = appContext.getSharedPreferences(READER_PREFS, android.content.Context.MODE_PRIVATE)
+        // Safety: the app closed with a crash while the TV's decoder was in use (build 231
+        // closed with a native crash): never use it again on this TV
+        if (readerPrefs.getBoolean(KEY_HW_RUNNING, false)) {
+            val sameVersion = readerPrefs.getInt(KEY_HW_RUNNING_VERSION, -1) == com.nuvio.tv.BuildConfig.VERSION_CODE
+            readerPrefs.edit().putBoolean(KEY_HW_RUNNING, false).commit()
+            if (sameVersion && cleanAppCrashedSince(appContext, readerPrefs.getLong(KEY_HW_RUNNING_AT, 0L))) {
+                readerPrefs.edit().putBoolean(KEY_HARDWARE_DISTURBED, true).commit()
+                cleanDiag("AI filter: the app crashed while the reader used the TV's decoder; not used again on this TV")
+                com.nuvio.tv.core.cleanstream.CrashRecorder.recordHandled(
+                    "AI filter (TV decoder)",
+                    IllegalStateException("The app crashed while the AI reader used the TV's video decoder; turned off on this TV"),
+                )
+            }
+        }
         val hardwareAllowed = !readerPrefs.getBoolean(KEY_HARDWARE_DISTURBED, false)
         var hardware = false
         var opened = false
         val errors = mutableListOf<String>()
         for (attempt in 1..3) {
+            if (hardware) {
+                // Kept set while the TV's decoder is in use; a crash leaves it set (see above)
+                readerPrefs.edit().putBoolean(KEY_HW_RUNNING, true)
+                    .putLong(KEY_HW_RUNNING_AT, System.currentTimeMillis())
+                    .putInt(KEY_HW_RUNNING_VERSION, com.nuvio.tv.BuildConfig.VERSION_CODE).commit()
+            }
             if (reader.open(startPositionMs = cleanAiScanPositionMs, hardware = hardware)) { opened = true; break }
             errors += (if (hardware) "TV decoder: " else "") + reader.lastError.orEmpty()
             reader.closePlayer()
@@ -382,8 +407,30 @@ private suspend fun PlayerRuntimeController.tryCleanStreamCacheReader(
         com.nuvio.tv.core.cleanstream.CrashRecorder.recordHandled("AI filter (cache reader)", RuntimeException(error))
         return "cache reader error: ${error.javaClass.simpleName}"
     } finally {
-        withContext(NonCancellable) { reader.release() }
+        withContext(NonCancellable) {
+            reader.release()
+            appContext.getSharedPreferences(READER_PREFS, android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_HW_RUNNING, false).apply()
+        }
     }
+}
+
+/**
+ * Whether Android recorded a crash or freeze of this app since [since] (Android 11+; swiping
+ * the app away or a low-memory closing is not a crash). Older Android can't tell: then yes.
+ */
+private fun cleanAppCrashedSince(context: android.content.Context, since: Long): Boolean {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return true
+    return runCatching {
+        val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        am.getHistoricalProcessExitReasons(context.packageName, 0, 5).any { exit ->
+            exit.timestamp >= since && exit.reason in setOf(
+                android.app.ApplicationExitInfo.REASON_CRASH_NATIVE,
+                android.app.ApplicationExitInfo.REASON_CRASH,
+                android.app.ApplicationExitInfo.REASON_ANR,
+            )
+        }
+    }.getOrDefault(true)
 }
 
 /** Scores one picture (dark ones brightened first, as build 212 does for NudeNet). */

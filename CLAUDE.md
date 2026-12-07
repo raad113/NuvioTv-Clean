@@ -260,9 +260,14 @@ the film, e.g. 4K Dolby Vision "Decoder failed: c2.android.hevc.decoder" in buil
 tried (Dolby Vision read as its HEVC picture); an error in the film's player while it is used turns that off
 for good on this TV, `cleanstream_ai_reader`/`hardware_disturbed`); when the reader can't open the film, the screen is used meanwhile
 and the reader is tried again every minute, up to 8 rounds (`READER_ROUNDS`), not when no decoder can read
-the film (build 229 tried once while the player was still loading: "PlaceholderDataSource cannot be opened"). 10-bit
-pictures the decoder won't give as 8-bit are read as P010 (Android 13+, `useP010`); the report names the
-reader's decoder and "8-bit/10-bit" ("first picture read ahead"), opens the film through
+the film (build 229 tried once while the player was still loading: "PlaceholderDataSource cannot be opened"). With the TV's
+decoder the pictures are never read straight from memory (build 231 closed with a native crash on a Google
+TV Streamer doing that): the decoder draws into a `SurfaceTexture` and OpenGL draws it 224 px high and reads
+it back (`CleanStreamGlFrameGrabber`, works with any decoder format, 10-bit too). A flag is kept while the
+TV's decoder is in use (`hardware_running`); found set at the next reader start with an Android crash record
+since = never again on this TV (`hardware_disturbed`) and an error report. Software pictures that won't come
+as 8-bit are read as P010 (Android 13+, `useP010`); the report names the reader's decoder and how pictures are
+read ("first picture read ahead"), opens the film through
 `cacheOnlySource()`: a `CacheDataSource` with no upstream (Media3 puts `PlaceholderDataSource` there),
 so it can only read what the player already downloaded and never touches the network. It opens at the playing position
 (at 0:00 it failed after every resume: "PlaceholderDataSource cannot be opened", build 226), with 3 tries 5 s apart. It decodes one

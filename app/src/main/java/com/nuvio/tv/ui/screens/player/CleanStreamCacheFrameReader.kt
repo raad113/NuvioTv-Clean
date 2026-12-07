@@ -121,6 +121,20 @@ internal class CleanStreamCacheFrameReader(
                 imageWaiter?.invoke(Unit)
             }
         })
+        // The TV's decoder draws into OpenGL, never read straight from memory (build 231 crashed)
+        grabber?.release()
+        grabber = null
+        if (hardware) {
+            val g = CleanStreamGlFrameGrabber(handler)
+            if (!runCatching { g.start() }.getOrDefault(false)) {
+                runCatching { g.release() }
+                lastError = "OpenGL couldn't be set up for the TV's decoder"
+                return@withContext false
+            }
+            g.onFrame = { imageWaiter?.invoke(Unit) }
+            grabber = g
+            p.setVideoSurface(g.surface)
+        }
         val item = MediaItem.Builder().setUri(source.url).apply {
             source.cacheKey?.let { setCustomCacheKey(it) }
         }.build()
@@ -138,9 +152,14 @@ internal class CleanStreamCacheFrameReader(
             lastError = "no video track"
             return@withContext false
         }
-        makeReader(format.width, format.height)
+        aspect = format.width * (if (format.pixelWidthHeightRatio > 0f) format.pixelWidthHeightRatio else 1f) / format.height
+        if (grabber == null) makeReader(format.width, format.height)
         true
     }
+
+    /** Pictures from the TV's decoder, drawn small by the graphics chip (hardware only). */
+    private var grabber: CleanStreamGlFrameGrabber? = null
+    private var aspect = 16f / 9f
 
     private suspend fun awaitReadyOrError(p: ExoPlayer): Boolean = suspendCancellableCoroutine { cont ->
         if (p.playbackState == Player.STATE_READY) { cont.resume(true); return@suspendCancellableCoroutine }
@@ -162,7 +181,11 @@ internal class CleanStreamCacheFrameReader(
     /** Which decoder reads the pictures and in what form, for the sync report. */
     @Volatile var decoderName: String? = null
         private set
-    val pictureFormat: String get() = if (useP010) "10-bit" else "8-bit"
+    val pictureFormat: String get() = when {
+        grabber != null -> "drawn by the graphics chip"
+        useP010 -> "10-bit"
+        else -> "8-bit"
+    }
 
     private fun makeReader(width: Int, height: Int) {
         reader?.close()
@@ -186,6 +209,7 @@ internal class CleanStreamCacheFrameReader(
             playerError = null
             p.prepare()
         }
+        grabber?.let { g -> return@withContext frameFromGrabber(p, g, positionMs, exact, height) }
         drainImages()
         p.setSeekParameters(if (exact) SeekParameters.EXACT else SeekParameters.NEXT_SYNC)
         p.seekTo(positionMs)
@@ -202,6 +226,34 @@ internal class CleanStreamCacheFrameReader(
             Result.Failed("picture: ${error.javaClass.simpleName}: ${error.message?.take(100)}")
         } finally {
             image.close()
+        }
+    }
+
+    /** [frameAt] with the TV's decoder: wait for its next picture and have OpenGL draw it small. */
+    private suspend fun frameFromGrabber(p: ExoPlayer, g: CleanStreamGlFrameGrabber, positionMs: Long, exact: Boolean, height: Int): Result {
+        g.drain()
+        val before = g.framesDrawn
+        p.setSeekParameters(if (exact) SeekParameters.EXACT else SeekParameters.NEXT_SYNC)
+        p.seekTo(positionMs)
+        val drawn = withTimeoutOrNull(8_000L) {
+            while (g.framesDrawn <= before && playerError == null) {
+                suspendCancellableCoroutine<Unit> { cont ->
+                    imageWaiter = { if (cont.isActive) cont.resume(Unit) }
+                    cont.invokeOnCancellation { imageWaiter = null }
+                }
+                imageWaiter = null
+            }
+            true
+        } ?: false
+        playerError?.let { error ->
+            return if (isCacheMiss(error)) Result.NotCached else Result.Failed(describe(error))
+        }
+        if (!drawn) return Result.Failed("no picture within 8 s")
+        return try {
+            val bitmap = g.read(height, aspect) ?: return Result.Failed("picture: OpenGL couldn't read it")
+            Result.Frame(p.currentPosition, bitmap)
+        } catch (error: Exception) {
+            Result.Failed("picture: ${error.javaClass.simpleName}: ${error.message?.take(100)}")
         }
     }
 
@@ -307,6 +359,8 @@ internal class CleanStreamCacheFrameReader(
     suspend fun closePlayer() = withContext(dispatcher) {
         runCatching { player?.release() }
         player = null
+        runCatching { grabber?.release() }
+        grabber = null
         runCatching { reader?.close() }
         reader = null
     }
@@ -315,6 +369,8 @@ internal class CleanStreamCacheFrameReader(
         handler.post {
             runCatching { player?.release() }
             player = null
+            runCatching { grabber?.release() }
+            grabber = null
             runCatching { reader?.close() }
             reader = null
             thread.quitSafely()
