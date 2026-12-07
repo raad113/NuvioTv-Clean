@@ -553,6 +553,11 @@ lines.
 
 ## Things tried and set aside
 
+- **Sound behind the picture (December 2026, builds 246-250)**: on every film, AI off, audio delay 0,
+  no Bluetooth, under a second late. A TV restart fixed it: the TV's own sound had got stuck.
+  Ask for a restart first next time. The sync report's "Playback:" line now gives the sound format,
+  audio delay and output.
+
 - **AI listening for swear words** (Reshaped's speech recognition): stage 1 is
   in the app (uses only words already heard, costs nothing) but rarely runs,
   because the speech engine stops once AutoSync succeeds. Keeping it listening
