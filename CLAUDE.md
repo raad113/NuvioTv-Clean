@@ -318,8 +318,8 @@ Safety flag around model load/run as for NudeNet. No picture leaves the TV.
 "Validation mode (editors)", whole TV, off by default, shown only with an editor key. In effect only on
 adults' profiles (`skipWithButton`; `CleanStreamConfig.cleanValidating()`); children's profiles keep skipping
 and blurring. Nothing is skipped or blurred (skip data confirmed or not, disputed too, AI kissing/sex/nudity);
-word mutes still apply. An amber "Validation mode" tag stays top left (hidden while the controls show) and,
-while a scene plays, names it ("Scene: Nudity · AI", "Kissing · confirmed / marked"); the scene card is hidden
+word mutes still apply. An amber "Validation mode" tag shows top left for 3 s when the film starts and every 15 min
+(the owner's request; it slides in and fades out, hidden while the controls show) and, while a scene plays, names it ("Scene: Nudity · AI", "Kissing · confirmed / marked"); the scene card is hidden
 while it plays (`hidden = validating`) and after it asks ✓ Right · ✗ Wrong · ✕ as usual (answers sent and teach
 the AI). AI scenes found from the screen (not the disk cache) get no card, only no blur. Sync report:
 "Validation mode: ...".

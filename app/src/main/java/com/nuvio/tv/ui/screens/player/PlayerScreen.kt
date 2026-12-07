@@ -1831,8 +1831,22 @@ fun PlayerScreen(
             }
         }
 
-        // NuvioTv-Clean: validation mode (editors): a corner tag, with the scene playing now
-        if (uiState.cleanValidation && !uiState.showControls) {
+        // NuvioTv-Clean: validation mode (editors): a corner tag for 3 s when the film starts and
+        // every 15 minutes (the owner's request: it stayed on all the time), and while a scene plays
+        // with the scene's name; it slides in and fades out
+        var validationTagPulse by remember { mutableStateOf(false) }
+        LaunchedEffect(uiState.cleanValidation) {
+            validationTagPulse = false
+            if (!uiState.cleanValidation) return@LaunchedEffect
+            kotlinx.coroutines.delay(1_500L)
+            while (true) {
+                validationTagPulse = true
+                kotlinx.coroutines.delay(3_000L)
+                validationTagPulse = false
+                kotlinx.coroutines.delay(15 * 60_000L)
+            }
+        }
+        if (uiState.cleanValidation) {
             val review = uiState.cleanReview
             val sceneNow = review?.takeIf { it.validating && it.ask }?.let {
                 it.label + if (it.label.endsWith("· AI")) "" else if (it.confirmed) {
@@ -1841,13 +1855,23 @@ fun PlayerScreen(
                     com.nuvio.tv.core.cleanstream.CleanText.t(" · marked", " · محدد")
                 }
             }
-            CleanStreamValidationTag(
-                scene = sceneNow,
+            // The last scene name is kept while the tag fades out
+            var shownScene by remember { mutableStateOf<String?>(null) }
+            if (sceneNow != null) shownScene = sceneNow
+            androidx.compose.animation.AnimatedVisibility(
+                visible = (validationTagPulse || sceneNow != null) && !uiState.showControls,
+                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(450)) +
+                    androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(450)) { -it / 2 } +
+                    androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(450), initialScale = 0.9f),
+                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(700)) +
+                    androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(700)) { -it / 2 },
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(top = 32.dp, start = 40.dp)
                     .zIndex(5f)
-            )
+            ) {
+                CleanStreamValidationTag(scene = sceneNow ?: shownScene.takeIf { !validationTagPulse })
+            }
         }
 
         // NuvioTv-Clean: red tag while a scene is being marked, until its end is marked
