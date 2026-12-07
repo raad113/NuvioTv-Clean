@@ -100,8 +100,13 @@ private const val SCREEN_FAST_STEP_MS = 500L
 private const val SCREEN_FAST_FOR_MS = 30_000L
 private const val SCREEN_FAST_MAX_CHECK_MS = 350L
 
-/** From the screen: the blur lifts after clean pictures over at least this long (as at one a second). */
-private const val SCREEN_MIN_CLEAN_MS = 1_000L
+/**
+ * From the screen: the blur lifts only after clean pictures over at least this long. The screen
+ * can't look ahead, so each lift in the middle of a scene showed it again for a few seconds
+ * before the next picture brought the blur back (Troy 7:18 and 7:27, build 241, with a check
+ * every 3 s): one or two clean-looking pictures inside a scene now keep the blur.
+ */
+private const val SCREEN_MIN_CLEAN_MS = 6_000L
 
 /** Called on each progress tick (only while Nuvio Clean is on). */
 internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) {

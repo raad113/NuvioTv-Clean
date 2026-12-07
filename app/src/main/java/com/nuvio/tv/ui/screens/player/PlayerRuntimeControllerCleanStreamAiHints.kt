@@ -64,6 +64,16 @@ private const val FRAME_WIDTH = 320
 internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
     val config = CleanStreamSettings.current
     if (config.editorKey.isBlank() || !config.aiHintsEnabled || cleanAiDisabled) return
+    // NuvioTv-Clean: paused while "Find scenes with AI (test)" runs. Both on one TV made each check
+    // take 3-5 s and the scene filter 2.4 s a picture, so the blur came late and the disk-cache
+    // reader gave up as too slow (Troy, build 241)
+    if (config.aiScenesEnabled) {
+        if (!cleanAiHintsPausedNoted) {
+            cleanAiHintsPausedNoted = true
+            cleanDiag("AI hints: paused while \"Find scenes with AI\" runs (both at once slowed the TV)")
+        }
+        return
+    }
     val key = cleanContentKey ?: return
     if (cleanAiKey != key) {
         // A new film or episode: start again

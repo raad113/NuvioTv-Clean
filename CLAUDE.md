@@ -227,7 +227,8 @@ the card comes only on its last episode out so far (no next episode, or it hasn'
 aired; for a minute): "Finished marking the whole show? ✓ Done · ✎ Not yet", and
 nothing happens by itself (95 % of one episode had put a half-marked show in the rows).
 **AI scene hints (editors).** Setting "Find possible scenes with AI (editors)" (off
-by default, shown only with an editor key). While playing, the frame on screen is
+by default, shown only with an editor key). **Paused while "Find scenes with AI (test)" is on** (both at once made NudeNet
+3-5 s a check, the scene filter 2.4 s a picture and the disk-cache reader too slow, Troy, build 241). While playing, the frame on screen is
 copied every 3 s (`PixelCopy`, ExoPlayer only, not mpv) and checked on the TV with
 NudeNet 320n (`assets/nudenet`, AGPL-3.0, ONNX Runtime; `CleanStreamNudeNet`). The APK holds one
 `libonnxruntime.so`, sherpa-onnx's 1.28.2 (onnxruntime-android 1.28.2 isn't on Maven, so
@@ -293,7 +294,8 @@ Troy 13:17). From the screen the newest blurred part stays until two clean pictu
 `SCREEN_BLUR_TAIL_MS`); within 30 s of a flagged picture the screen is checked twice a second (when a
 check takes under 350 ms; the wait counts from the last check's start, so slow checks don't stretch it;
 the report gives "N ms each" and "picture back at") and the blur is updated as soon as a picture is scored (it came back 1-2 s late
-after cutaways, build 227), the blur still lifting only after clean pictures over at least 1 s (`minCleanMs`); the filter scores on its own low-priority thread (`cleanAiSceneDispatcher`), because
+after cutaways, build 227), the blur still lifting only after clean pictures over at least 6 s (`minCleanMs`, `SCREEN_MIN_CLEAN_MS`; 1 s until build 242 let
+one or two clean-looking pictures inside Troy's scene show it again for a few seconds); the filter scores on its own low-priority thread (`cleanAiSceneDispatcher`), because
 waiting behind the NudeNet checks made the blur lift and come back (Troy 6:00, build 226). The report's
 "from the screen, because ..." gives the reason (`cacheOnlyWhyNot`).
 From the disk cache the newest blurred part is open-ended too (stays until clean pictures come, at most
