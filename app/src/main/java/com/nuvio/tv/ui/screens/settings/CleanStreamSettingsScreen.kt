@@ -203,25 +203,24 @@ fun CleanStreamSettingsContent(
                             modifier = Modifier
                         )
                     }
-                    // AI scenes on adults' profiles: blurred (test mode) or following What to skip
-                    if (config.aiScenesEnabled) {
-                        item(key = "cleanstream_ai_blur_all") {
-                            SettingsActionRow(
-                                title = com.nuvio.tv.core.cleanstream.CleanText.t(
-                                    "AI scenes on adults' profiles",
-                                    "مشاهد الذكاء الاصطناعي في ملفات الكبار",
-                                ),
-                                subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
-                                    "Blur them (test mode): every AI scene is blurred so you can see what it caught. Follow What to skip: skipped, asked with the scene card, or blurred, as each kind is set. Children's profiles always skip or blur",
-                                    "تمويهها (وضع الاختبار): يُموَّه كل مشهد يجده الذكاء الاصطناعي لترى ما وجده. اتباع «ما يُتخطى»: تُتخطى أو تسأل بطاقة المشهد أو تُموَّه حسب إعداد كل نوع. ملفات الأطفال تتخطى أو تموّه دائماً",
-                                ),
-                                value = if (config.aiBlurAll) com.nuvio.tv.core.cleanstream.CleanText.t("Blur them (test mode)", "تمويهها (وضع الاختبار)")
-                                else com.nuvio.tv.core.cleanstream.CleanText.t("Follow What to skip", "اتباع «ما يُتخطى»"),
-                                onClick = { CleanStreamSettings.setAiBlurAll(!config.aiBlurAll) },
-                                enabled = config.enabled,
-                                modifier = Modifier
-                            )
-                        }
+                    // AI scenes on adults' profiles: blurred (test mode) or following What to skip.
+                    // Shown on every TV: scenes other TVs' AI found reach this TV even with its AI off
+                    item(key = "cleanstream_ai_blur_all") {
+                        SettingsActionRow(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                "AI scenes on adults' profiles",
+                                "مشاهد الذكاء الاصطناعي في ملفات الكبار",
+                            ),
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                "For scenes this TV's AI finds and scenes other TVs' AI found. Blur them (test mode): every AI scene is blurred. Follow What to skip: skipped, asked with the scene card, or blurred, as each kind is set. Children's profiles always skip or blur",
+                                "للمشاهد التي يجدها الذكاء الاصطناعي في هذا التلفاز أو في أجهزة أخرى. تمويهها (وضع الاختبار): يُموَّه كل مشهد يجده الذكاء الاصطناعي. اتباع «ما يُتخطى»: تُتخطى أو تسأل بطاقة المشهد أو تُموَّه حسب إعداد كل نوع. ملفات الأطفال تتخطى أو تموّه دائماً",
+                            ),
+                            value = if (config.aiBlurAll) com.nuvio.tv.core.cleanstream.CleanText.t("Blur them (test mode)", "تمويهها (وضع الاختبار)")
+                            else com.nuvio.tv.core.cleanstream.CleanText.t("Follow What to skip", "اتباع «ما يُتخطى»"),
+                            onClick = { CleanStreamSettings.setAiBlurAll(!config.aiBlurAll) },
+                            enabled = config.enabled,
+                            modifier = Modifier
+                        )
                     }
                     item(key = "cleanstream_subtitle_words") {
                         val count = config.customMuteWords.split(',', '،').count { it.isNotBlank() }

@@ -363,7 +363,7 @@ the AI). AI scenes found from the screen (not the disk cache) get no card, only 
 adults' profiles (not in validation mode, `cleanAiBlursAll()`) every AI kind not allowed (kissing, sex, nudity)
 is blurred shot by shot, from the disk cache too, whether set to Skip or Ask, with the blur card; AI scenes are
 never skipped or carded there (`cleanAiSceneSkips(forActions = true)` is empty). Children's profiles: AI
-kissing/sex skipped, nudity blurred. Setting "AI scenes on adults' profiles" (whole TV, shown while the AI switch is on, `aiBlurAll`,
+kissing/sex skipped, nudity blurred. Setting "AI scenes on adults' profiles" (whole TV, shown on every TV since build 257 because shared AI scenes reach TVs with the AI off, `aiBlurAll`,
 default "Blur them (test mode)"): "Follow What to skip" brings back build 232's behaviour on adults: Skip
 kinds skipped, Ask kinds carded ("Kissing · AI"), and AI nudity on Ask gets the "Hide it" card
 (`cleanNudityAsks()`, `hideInstead`; blurred only after Hide it, `cleanAiHideScenes`).
