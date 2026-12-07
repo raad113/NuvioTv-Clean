@@ -104,6 +104,17 @@ internal class CleanStreamCacheFrameReader(
             .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             .build()
+        decoderName = null
+        p.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onVideoDecoderInitialized(
+                eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+                decoderName: String,
+                initializedTimestampMs: Long,
+                initializationDurationMs: Long,
+            ) {
+                this@CleanStreamCacheFrameReader.decoderName = decoderName
+            }
+        })
         p.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 playerError = error
@@ -145,9 +156,18 @@ internal class CleanStreamCacheFrameReader(
         cont.invokeOnCancellation { handler.post { p.removeListener(listener) } }
     }
 
+    /** 10-bit pictures (HDR, Dolby Vision) the decoder won't hand over as 8-bit: read as P010. */
+    private var useP010 = false
+
+    /** Which decoder reads the pictures and in what form, for the sync report. */
+    @Volatile var decoderName: String? = null
+        private set
+    val pictureFormat: String get() = if (useP010) "10-bit" else "8-bit"
+
     private fun makeReader(width: Int, height: Int) {
         reader?.close()
-        val r = ImageReader.newInstance(width, height, ImageFormat.YUV_420_888, 3)
+        val format = if (useP010 && android.os.Build.VERSION.SDK_INT >= 33) ImageFormat.YCBCR_P010 else ImageFormat.YUV_420_888
+        val r = ImageReader.newInstance(width, height, format, 3)
         r.setOnImageAvailableListener({ imageWaiter?.invoke(Unit) }, handler)
         reader = r
         readerSize = width to height
@@ -206,11 +226,20 @@ internal class CleanStreamCacheFrameReader(
         val r = reader ?: return null
         return try {
             r.acquireLatestImage()
-        } catch (error: IllegalStateException) {
+        } catch (error: RuntimeException) {
+            // Wrong size (rows padded to 16): made again at the size Android names
             val size = Regex("(\\d+)x(\\d+)").find(error.message.orEmpty())
             val w = size?.groupValues?.get(1)?.toIntOrNull()
             val h = size?.groupValues?.get(2)?.toIntOrNull()
-            if (w != null && h != null && (w to h) != readerSize) makeReader(w, h)
+            if (w != null && h != null && (w to h) != readerSize) {
+                makeReader(w, h)
+            } else if (!useP010 && android.os.Build.VERSION.SDK_INT >= 33) {
+                // Wrong format: a 10-bit picture (HDR, Dolby Vision) that isn't given as 8-bit
+                useP010 = true
+                readerSize?.let { (rw, rh) -> makeReader(rw, rh) }
+            } else {
+                lastError = "picture: ${error.javaClass.simpleName}: ${error.message?.take(100)}"
+            }
             null
         }
     }
@@ -235,6 +264,9 @@ internal class CleanStreamCacheFrameReader(
         val yBuf = y.buffer
         val uBuf = u.buffer
         val vBuf = v.buffer
+        // 10-bit (P010): two bytes a sample, the value in the high bits, so the second
+        // (little-endian high) byte is the 8-bit value
+        val hi = if (useP010 || y.pixelStride == 2) 1 else 0
         val pixels = IntArray(outW * outH)
         for (oy in 0 until outH) {
             val sy = crop.top + (oy.toLong() * srcH / outH).toInt()
@@ -242,9 +274,9 @@ internal class CleanStreamCacheFrameReader(
             for (ox in 0 until outW) {
                 val sx = crop.left + (ox.toLong() * srcW / outW).toInt()
                 val cx = sx / 2
-                val yy = (yBuf.get(sy * y.rowStride + sx * y.pixelStride).toInt() and 0xFF) - 16
-                val uu = (uBuf.get(cy * u.rowStride + cx * u.pixelStride).toInt() and 0xFF) - 128
-                val vv = (vBuf.get(cy * v.rowStride + cx * v.pixelStride).toInt() and 0xFF) - 128
+                val yy = (yBuf.get(sy * y.rowStride + sx * y.pixelStride + hi).toInt() and 0xFF) - 16
+                val uu = (uBuf.get(cy * u.rowStride + cx * u.pixelStride + hi).toInt() and 0xFF) - 128
+                val vv = (vBuf.get(cy * v.rowStride + cx * v.pixelStride + hi).toInt() and 0xFF) - 128
                 // BT.709 limited range (most HD films)
                 val c = 1.164f * yy
                 val r = (c + 1.793f * vv).toInt().coerceIn(0, 255)

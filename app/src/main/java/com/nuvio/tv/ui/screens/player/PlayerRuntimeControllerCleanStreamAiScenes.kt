@@ -364,8 +364,15 @@ private suspend fun PlayerRuntimeController.tryCleanStreamCacheReader(
             cleanAiScreenMode = false
         }
         cleanAiFilterWay = "from the disk cache$how"
-        cleanDiag("AI filter: from the disk cache$how (up to what the player has downloaded)")
-        val reason = runCleanStreamAiCacheScan(reader) ?: return null
+        cleanDiag("AI filter: from the disk cache$how (up to what the player has downloaded; decoder ${reader.decoderName ?: "?"})")
+        var noted = false
+        val reason = runCleanStreamAiCacheScan(reader) {
+            // The first picture read: say how (decoder, 8 or 10 bit), for the sync report
+            if (!noted) {
+                noted = true
+                cleanDiag("AI filter: first picture read ahead (decoder ${reader.decoderName ?: "?"}, ${reader.pictureFormat})")
+            }
+        } ?: return null
         cleanDiag("AI filter: the disk cache stopped working ($reason); using the screen instead")
         return "the disk cache stopped working: $reason"
     } catch (error: Throwable) {
@@ -414,7 +421,10 @@ private fun PlayerRuntimeController.addCleanStreamAiPicture(positionMs: Long, re
  * Reads ahead from the disk cache until the film ends or the job stops. Returns null when it
  * ended normally, or why the cache can't be used any more (then the screen takes over).
  */
-private suspend fun PlayerRuntimeController.runCleanStreamAiCacheScan(reader: CleanStreamCacheFrameReader): String? {
+private suspend fun PlayerRuntimeController.runCleanStreamAiCacheScan(
+    reader: CleanStreamCacheFrameReader,
+    onPicture: () -> Unit = {},
+): String? {
     var cursor = cleanAiScanPositionMs
     var lastKeyFrameMs = -1L
     val exact = ArrayDeque<Long>()
@@ -461,6 +471,7 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiCacheScan(reader: Cl
             }
             is CleanStreamCacheFrameReader.Result.Failed -> {
                 failuresInRow++
+                if (failuresInRow == 1) cleanDiag("AI filter: a picture couldn't be read (${result.reason})")
                 if (failuresInRow >= 5) return result.reason
                 if (exactAt == null) cursor += CleanStreamSceneRules.STEP_MS
             }
@@ -482,6 +493,7 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiCacheScan(reader: Cl
                     }
                 } else {
                     failuresInRow = 0
+                    onPicture()
                     addCleanStreamAiPicture(result.positionMs, scores)
                 }
                 if (reads == 5 && avgReadMs > TOO_SLOW_MS) return "too slow on this TV ($avgReadMs ms a picture)"
