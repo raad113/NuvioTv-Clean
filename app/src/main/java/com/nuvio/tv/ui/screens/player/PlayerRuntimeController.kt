@@ -712,6 +712,9 @@ class PlayerRuntimeController(
     internal var cleanAiHintsPausedNoted: Boolean = false
     // Pictures the look-ahead reader got twice (the previous picture again), skipped as unknown
     @Volatile internal var cleanAiSamePictures: Int = 0
+    /** NuvioTv-Clean: the newest screen picture the AI checked, 32 px wide, for the blur overlay. */
+    @Volatile internal var cleanAiScreenSmall: android.graphics.Bitmap? = null
+    @Volatile internal var cleanAiScreenSmallAt: Long = 0L
     // The AI reader is using the TV's video decoder now / the film dropped too many pictures meanwhile
     @Volatile internal var cleanAiReaderOnHardware: Boolean = false
     @Volatile internal var cleanAiHardwareDrops: Boolean = false

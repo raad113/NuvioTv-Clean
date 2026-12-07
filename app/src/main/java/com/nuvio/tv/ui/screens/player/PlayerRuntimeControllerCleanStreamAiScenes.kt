@@ -684,6 +684,13 @@ private suspend fun PlayerRuntimeController.runCleanStreamAiScreenScan() {
             continue
         }
         copyFails = 0
+        // The blur overlay reuses this picture instead of copying the screen itself (see below)
+        runCatching {
+            val w = 32
+            val h = (w.toFloat() * bitmap.height / bitmap.width).toInt().coerceIn(1, 32)
+            cleanAiScreenSmall = Bitmap.createScaledBitmap(bitmap, w, h, true)
+            cleanAiScreenSmallAt = SystemClock.elapsedRealtime()
+        }
         val scores = withContext(cleanAiSceneDispatcher) { scoreCleanStreamAiPicture(bitmap) }
         bitmap.recycle()
         if (scores == null) {
@@ -725,6 +732,13 @@ private suspend fun PlayerRuntimeController.waitForCleanStreamDuration(): Boolea
  * when it can't be copied (then the overlay stays a plain dark cover).
  */
 internal suspend fun PlayerRuntimeController.grabCleanStreamBlurFrame(): Bitmap? = withContext(Dispatchers.Main) {
+    // From the screen, the AI already copies the picture (up to twice a second): reuse it.
+    // Copying a 4K Dolby Vision picture several more times a second made the picture fall
+    // behind the sound for moments while the blur was on (Troy, build 248, MediaTek TV).
+    if (cleanAiScreenMode) {
+        val recent = cleanAiScreenSmall?.takeIf { SystemClock.elapsedRealtime() - cleanAiScreenSmallAt < 3_000L }
+        return@withContext recent?.let { runCatching { it.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull() }
+    }
     val root: View = (if (isUsingMpvEngine()) mpvView else exoPlayerView) ?: return@withContext null
     val surface = findCleanBlurSurface(root) ?: return@withContext null
     val w = surface.width.takeIf { it > 0 } ?: return@withContext null

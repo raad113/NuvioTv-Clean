@@ -322,7 +322,7 @@ wider than 1.9:1 is scored in 3 squares. The model files are not in the APK: dow
 nudity 0.5, sex 0.45) within 6 s are one scene, a single picture needs 0.75 (nudity 0.95, `SINGLE_FRAME_NUDITY_SCORE`:
 a bare-chested fighter scored 0.91 on one picture, Troy 10:13, build 243); a scene starts just after
 the last clean picture and ends at the next clean one; the safety margin is added. **Nudity is blurred**
-over the whole screen (the owner's choice; `CleanStreamAiBlurOverlay`: a 32 px live copy stretched and
+over the whole screen (the owner's choice; `CleanStreamAiBlurOverlay`: a 32 px live copy (twice a second; from the screen it reuses the AI's own picture, `cleanAiScreenSmall`: 7 copies a second of a 4K Dolby Vision picture made it fall behind the sound for moments, build 248) stretched and
 blurred, dark cover when it can't be copied; the subtitle line on screen is drawn again on top of it, from `subtitleCueTracker`, the owner's request) on every profile that doesn't
 allow nudity. On adults' profiles (`skipWithButton`) the blur brings a card "Hidden by AI. Wrong? · ✗ Not a scene · ✕"
 (`CleanStreamBlurCardPanel`): Not a scene unblurs that AI scene for this playback (`cleanAiNotScenes`) and
