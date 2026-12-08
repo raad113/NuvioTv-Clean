@@ -20,7 +20,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -40,6 +48,8 @@ fun UpdateBannerHost(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var showReleaseNotes by remember { mutableStateOf(false) }
+    val bannerFocusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
 
     LaunchedEffect(state.update?.tag) {
         showReleaseNotes = false
@@ -86,7 +96,8 @@ fun UpdateBannerHost(
                     onDownload = onDownload,
                     onInstall = onInstall,
                     onShowReleaseNotes = { showReleaseNotes = true },
-                    onDismiss = onDismissBanner
+                    onDismiss = onDismissBanner,
+                    primaryFocusRequester = bannerFocusRequester
                 )
             }
         }
@@ -95,6 +106,19 @@ fun UpdateBannerHost(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                // NuvioTv-Clean: Up from the top of any screen goes to the banner's main button. The banner
+                // spans the top of the screen, but its buttons sit at the right, so Up from the left side
+                // found nothing or went to the side menu, and reaching it took Left or Right first.
+                // Runs after the screen's own key handling, and only when Up has nowhere else to go.
+                .onKeyEvent { event ->
+                    if (!showBanner || event.type != KeyEventType.KeyDown || event.key != Key.DirectionUp) {
+                        false
+                    } else if (focusManager.moveFocus(FocusDirection.Up)) {
+                        true
+                    } else {
+                        runCatching { bannerFocusRequester.requestFocus() }.isSuccess
+                    }
+                }
         ) {
             content()
         }

@@ -444,7 +444,12 @@ ahead) twice at the same spot is remembered on the TV (`CleanStreamStalledCopies
 size only), never recommended again, and the player opens the sources list once with "This
 copy keeps stopping at m:ss" (`...CleanStreamHealth.kt`). In-app updates fall back to
 github.com's pages when the GitHub API answers 403/429 (60 requests an hour per home
-connection; `UpdateRepository`).
+connection; `UpdateRepository`). The update banner at the top (`app/src/full/.../updater/ui/UpdateBanner*.kt`): Up from the top
+of any screen goes to its main button (its buttons sit at the right, so Up from the left had found
+nothing and it took Left or Right first); its buttons are grey until focused, then the accent
+colour with a ring (the Download button was always blue and looked chosen); Install asks Android
+to skip its own "install this update?" screen (`USER_ACTION_NOT_REQUIRED`, Android 12+, works once
+this app installed the version being replaced), because that screen focuses Cancel (December 2026).
 
 **Schedule (side menu > Schedule, and Home's "Coming up" row).** After the "Agenda" of
 `nuvio-native-legacy` (the owner's request, December 2026). Followed titles = the open

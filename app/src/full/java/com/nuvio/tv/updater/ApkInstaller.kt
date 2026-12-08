@@ -50,7 +50,11 @@ object ApkInstaller {
             // Sessions default to internal-only, which the system rejects for an app the user moved to adopted
             // storage. Auto keeps the update on the volume the app is already on.
             setInstallLocation(PackageInfo.INSTALL_LOCATION_AUTO)
-            if (background && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // NuvioTv-Clean: also when the viewer pressed Install. Android's own "Do you want to install this
+            // update?" screen puts the focus on Cancel, so the TV remote nearly always cancelled it. Android 12+
+            // skips that screen when this app installed the version being replaced; the first update after
+            // installing with Downloader still asks (Android's rule), and [UpdateInstallResultReceiver] shows it.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             }
         }

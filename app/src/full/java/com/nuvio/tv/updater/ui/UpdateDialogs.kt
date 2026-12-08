@@ -165,11 +165,12 @@ internal fun UpdateUnknownSourcesDialog(
             Button(
                 onClick = onOpenSettings,
                 modifier = Modifier.focusRequester(settingsFocusRequester),
+                // NuvioTv-Clean: grey until focused, like the Close button, so only the focused one is coloured
                 colors = ButtonDefaults.colors(
-                    containerColor = NuvioTheme.colors.Secondary,
-                    focusedContainerColor = NuvioTheme.colors.SecondaryVariant,
-                    contentColor = NuvioTheme.colors.OnSecondary,
-                    focusedContentColor = NuvioTheme.colors.OnSecondaryVariant
+                    containerColor = NuvioTheme.colors.BackgroundCard,
+                    focusedContainerColor = NuvioTheme.colors.Secondary,
+                    contentColor = NuvioTheme.colors.TextPrimary,
+                    focusedContentColor = NuvioTheme.colors.OnSecondary
                 ),
                 shape = ButtonDefaults.shape(RoundedCornerShape(50))
             ) {

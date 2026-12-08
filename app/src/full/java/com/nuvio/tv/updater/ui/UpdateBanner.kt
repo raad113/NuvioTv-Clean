@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -76,7 +78,9 @@ internal fun UpdateBanner(
     onDownload: () -> Unit,
     onInstall: () -> Unit,
     onShowReleaseNotes: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** NuvioTv-Clean: the banner's main button (Download / Install, or ✕), focused when Up reaches the top. */
+    primaryFocusRequester: FocusRequester? = null,
 ) {
     val context = LocalContext.current
     val targetProgress = (if (state.isDownloading) state.downloadProgress ?: 0f else 0f)
@@ -200,6 +204,7 @@ internal fun UpdateBanner(
             // An update installed automatically has nothing left to download or install.
             if (!isInstalledUpdate) {
                 Button(
+                    modifier = if (primaryFocusRequester != null) Modifier.focusRequester(primaryFocusRequester) else Modifier,
                     onClick = {
                         when {
                             state.isDownloading -> Unit
@@ -210,11 +215,19 @@ internal fun UpdateBanner(
                     enabled = state.isDownloading ||
                         state.downloadedApkPath != null ||
                         state.isUpdateAvailable,
+                    // NuvioTv-Clean: grey until focused, then the accent colour with a ring (it was always the
+                    // accent colour, so it looked chosen while the focus was somewhere else)
                     colors = ButtonDefaults.colors(
-                        containerColor = NuvioTheme.colors.Secondary,
-                        focusedContainerColor = NuvioTheme.colors.SecondaryVariant,
-                        contentColor = NuvioTheme.colors.OnSecondary,
-                        focusedContentColor = NuvioTheme.colors.OnSecondaryVariant
+                        containerColor = NuvioTheme.colors.BackgroundCard,
+                        focusedContainerColor = NuvioTheme.colors.Secondary,
+                        contentColor = NuvioTheme.colors.TextPrimary,
+                        focusedContentColor = NuvioTheme.colors.OnSecondary
+                    ),
+                    border = ButtonDefaults.border(
+                        focusedBorder = Border(
+                            border = BorderStroke(2.dp, NuvioTheme.colors.FocusRing),
+                            shape = RoundedCornerShape(50)
+                        )
                     ),
                     shape = ButtonDefaults.shape(RoundedCornerShape(50)),
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
@@ -235,7 +248,8 @@ internal fun UpdateBanner(
                 if (isInstalledUpdate) {
                     AutoDismissCloseButton(
                         paused = autoDismissPaused || bannerHasFocus,
-                        onDismiss = onDismiss
+                        onDismiss = onDismiss,
+                        focusRequester = primaryFocusRequester
                     )
                 } else {
                     UpdateBannerIconButton(
@@ -252,7 +266,7 @@ internal fun UpdateBanner(
 // Closes the "updated" banner by itself. A ring around the X empties over the time left; it pauses while the banner has
 // focus or the release notes are open, so the banner never closes under the user.
 @Composable
-private fun AutoDismissCloseButton(paused: Boolean, onDismiss: () -> Unit) {
+private fun AutoDismissCloseButton(paused: Boolean, onDismiss: () -> Unit, focusRequester: FocusRequester? = null) {
     val remaining = remember { Animatable(1f) }
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     var closeFocused by remember { mutableStateOf(false) }
@@ -279,7 +293,8 @@ private fun AutoDismissCloseButton(paused: Boolean, onDismiss: () -> Unit) {
         UpdateBannerIconButton(
             icon = Icons.Default.Close,
             contentDescription = stringResource(R.string.update_close),
-            onClick = onDismiss
+            onClick = onDismiss,
+            focusRequester = focusRequester
         )
         // The focused button grows and changes colour, and the timer is paused then, so the ring steps aside.
         if (!closeFocused) Canvas(modifier = Modifier.matchParentSize()) {
@@ -302,12 +317,13 @@ private fun UpdateBannerIconButton(
     icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    focusRequester: FocusRequester? = null
 ) {
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(44.dp),
+        modifier = Modifier.size(44.dp).let { if (focusRequester != null) it.focusRequester(focusRequester) else it },
         colors = IconButtonDefaults.colors(
             containerColor = NuvioTheme.colors.BackgroundCard,
             focusedContainerColor = NuvioTheme.colors.Secondary,
