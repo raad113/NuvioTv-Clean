@@ -68,12 +68,56 @@ object SubtitleProfanity {
             }
         }
 
-    /** Cues that contain strong language, as audio-only skips. */
+    /** Quiet time added before and after a word placed inside its line. */
+    internal const val WORD_PAD_MS = 400L
+    /** A word's mute is at least this long. */
+    internal const val MIN_WORD_MUTE_MS = 700L
+    /** Lines this short are muted whole: a guess inside them gains little and risks the word. */
+    internal const val WHOLE_LINE_MAX_MS = 2_000L
+
+    /**
+     * The stretches to mute, as audio-only skips: one per swear word (December 2026; the whole line
+     * was muted, often 3-6 s for one word). Speech runs at a fairly steady pace, so a word that starts
+     * halfway through the line's text is spoken about halfway through the line's time. Each word is
+     * padded by [WORD_PAD_MS], lasts at least [MIN_WORD_MUTE_MS] and never leaves its line; words
+     * whose mutes touch become one. Lines of [WHOLE_LINE_MAX_MS] or less are muted whole.
+     */
     fun findMutes(cues: List<Cue>, extraWords: String): List<CleanSkip> {
         val pattern = buildPattern(extraWords)
-        return cues
-            .filter { pattern.matcher(clean(it.text)).find() }
-            .map { CleanSkip(startMs = it.startMs, endMs = it.endMs, channel = "audio", label = "Strong language") }
+        return cues.flatMap { cue ->
+            // The text as spoken: formatting removed, line breaks and runs of spaces as one space
+            val text = clean(cue.text).replace(Regex("\\s+"), " ").trim()
+            val matcher = pattern.matcher(text)
+            val words = mutableListOf<Pair<Int, Int>>()
+            while (matcher.find()) words += matcher.start() to matcher.end()
+            val duration = cue.endMs - cue.startMs
+            when {
+                words.isEmpty() -> emptyList()
+                duration <= WHOLE_LINE_MAX_MS || text.isEmpty() -> listOf(cue.startMs to cue.endMs)
+                else -> {
+                    val spans = words.map { (from, to) ->
+                        var a = cue.startMs + duration * from / text.length - WORD_PAD_MS
+                        var b = cue.startMs + duration * to / text.length + WORD_PAD_MS
+                        if (b - a < MIN_WORD_MUTE_MS) {
+                            val middle = (a + b) / 2
+                            a = middle - MIN_WORD_MUTE_MS / 2
+                            b = a + MIN_WORD_MUTE_MS
+                        }
+                        // Kept inside the line, still at least the minimum long
+                        if (a < cue.startMs) { b += cue.startMs - a; a = cue.startMs }
+                        if (b > cue.endMs) { a -= b - cue.endMs; b = cue.endMs }
+                        a.coerceAtLeast(cue.startMs) to b
+                    }
+                    val merged = mutableListOf<Pair<Long, Long>>()
+                    spans.sortedBy { it.first }.forEach { span ->
+                        val last = merged.lastOrNull()
+                        if (last != null && span.first <= last.second) merged[merged.size - 1] = last.first to maxOf(last.second, span.second)
+                        else merged += span
+                    }
+                    merged
+                }
+            }.map { (a, b) -> CleanSkip(startMs = a, endMs = b, channel = "audio", label = "Strong language") }
+        }
     }
 
     internal fun buildPattern(extraWords: String): Pattern {

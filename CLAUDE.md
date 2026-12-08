@@ -209,7 +209,11 @@ the background (OpenSubtitles' Stremio add-on) and placed on this copy, and from
 (their text as the player loads the film ahead of the screen, AutoSync's `EmbeddedSubtitleCueStore`;
 video times, no lining up, nothing extra downloaded; `...CleanStreamEmbeddedMutes.kt`). Before
 December 2026 a built-in subtitle on screen with no English subtitle online (a new episode,
-Nocturne S1E7) muted nothing. On by
+Nocturne S1E7) muted nothing. Subtitle mutes are one per swear word, not the whole line (the owner's
+request, December 2026: a 3-6 s line was muted for one word): the word's place in the line's text gives
+its time in the line, padded 0.4 s each side, at least 0.7 s, never outside the line; lines of 2 s or
+less are muted whole (`SubtitleProfanity.findMutes`, `WORD_PAD_MS`; the sync report's "Mutes:" lines give
+the average length). On by
 default for every profile. A "safety margin" setting (default 1 s) pads skips
 and mutes.
 

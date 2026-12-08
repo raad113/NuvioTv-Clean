@@ -63,7 +63,7 @@ internal fun PlayerRuntimeController.refreshCleanStreamEmbeddedMutes(config: com
             val note = "${tracks.replace(Regex(" \\d+ lines"), "")}|${cleanEmbeddedMutes.size}"
             if (note != cleanEmbeddedTracks) {
                 cleanEmbeddedTracks = note
-                cleanDiag("Mutes: the video's own subtitles $tracks; ${cleanEmbeddedMutes.size} mute(s) so far")
+                cleanDiag("Mutes: the video's own subtitles $tracks; ${cleanEmbeddedMutes.size} mute(s) so far${cleanMuteLengthNote(cleanEmbeddedMutes)}")
             }
         } finally {
             cleanEmbeddedBusy = false

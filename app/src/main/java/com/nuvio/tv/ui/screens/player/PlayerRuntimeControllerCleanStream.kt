@@ -504,7 +504,7 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
             }
         }
         if (cleanSubtitleSourceKey != key) return@launchCleanStream
-        cleanDiag("Mutes: ${mutes.size} from the shown subtitle${shown?.let { " (${it.lang}, synced: ${sync != null}, delay $shownDelayMs ms)" } ?: " (none shown)"}")
+        cleanDiag("Mutes: ${mutes.size} from the shown subtitle${shown?.let { " (${it.lang}, synced: ${sync != null}, delay $shownDelayMs ms)" } ?: " (none shown)"}${cleanMuteLengthNote(mutes)}")
         // Until the English words are placed again, keep the earlier ones the new list doesn't cover
         cleanSubtitleMutes = (mutes + previousMutes.filter { p -> mutes.none { it.startMs - 1_000 <= p.endMs && p.startMs <= it.endMs + 1_000 } })
             .sortedBy { it.startMs }
@@ -550,7 +550,7 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
                     }
                     // Keep the watched subtitle's own mutes; add English ones that are not already covered
                     val extra = placed.filter { e -> mutes.none { it.startMs - 1_000 <= e.endMs && e.startMs <= it.endMs + 1_000 } }
-                    cleanDiag("Mutes: ${placed.size} of ${found.size} English words lined up${if (usedWholeFilm) " (some by the whole-film shift)" else ""} (first at ${placed.take(3).joinToString { formatDiagTime(it.startMs) }}), ${extra.size} added")
+                    cleanDiag("Mutes: ${placed.size} of ${found.size} English words lined up${if (usedWholeFilm) " (some by the whole-film shift)" else ""} (first at ${placed.take(3).joinToString { formatDiagTime(it.startMs) }}), ${extra.size} added${cleanMuteLengthNote(placed)}")
                     mutes += extra
                 }
             }
@@ -881,3 +881,7 @@ internal fun PlayerRuntimeController.cleanStreamBarMarks(): List<CleanStreamBarM
     } catch (error: Exception) {
         emptyList()
     }
+
+/** NuvioTv-Clean: ", 1.1 s each on average" for the sync report (one mute per word since December 2026). */
+internal fun cleanMuteLengthNote(mutes: List<CleanSkip>): String =
+    if (mutes.isEmpty()) "" else ", %.1f s each on average".format(java.util.Locale.US, mutes.map { it.endMs - it.startMs }.average() / 1000.0)

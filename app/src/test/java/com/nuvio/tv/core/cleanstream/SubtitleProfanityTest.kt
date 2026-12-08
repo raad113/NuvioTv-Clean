@@ -101,4 +101,52 @@ class SubtitleProfanityTest {
         assertFalse(hit("I was-- I was going to say"))
         assertFalse(hit("Wait -- what?"))
     }
+
+    // One mute per word, about a second around it (December 2026: the whole line was muted)
+    private fun mutesOf(start: Long, end: Long, text: String) =
+        SubtitleProfanity.findMutes(listOf(SubtitleProfanity.Cue(start, end, text)), "")
+
+    @Test
+    fun wordAtEndOfLongLineIsMutedNearTheEnd() {
+        val mutes = mutesOf(0, 5_000, "Well, I have to say that was really fucking good")
+        assertEquals(1, mutes.size)
+        assertTrue(mutes[0].startMs >= 3_000)
+        assertTrue(mutes[0].endMs <= 5_000)
+    }
+
+    @Test
+    fun twoWordsFarApartGiveTwoMutes() {
+        assertEquals(2, mutesOf(0, 6_000, "Shit, I told you this a hundred times already, you bastard").size)
+    }
+
+    @Test
+    fun shortLineIsMutedWhole() {
+        val mutes = mutesOf(1_000, 2_800, "Oh shit, run!")
+        assertEquals(listOf(1_000L to 2_800L), mutes.map { it.startMs to it.endMs })
+    }
+
+    @Test
+    fun secondSpeakerWordIsMutedLate() {
+        val mutes = mutesOf(0, 4_000, "- Are you coming with us tonight? - No, fuck off.")
+        assertEquals(1, mutes.size)
+        assertTrue(mutes[0].startMs >= 2_000)
+    }
+
+    @Test
+    fun mutesStayInsideTheirLine() {
+        val cues = listOf(
+            SubtitleProfanity.Cue(0, 5_000, "Well, I have to say that was really fucking good"),
+            SubtitleProfanity.Cue(10_000, 16_000, "Shit, I told you this a hundred times already, you bastard"),
+            SubtitleProfanity.Cue(20_000, 23_000, "Fuck!"),
+            SubtitleProfanity.Cue(30_000, 34_000, "What the f***ing hell were you thinking?"),
+            SubtitleProfanity.Cue(40_000, 44_000, "قلت لك ألف مرة يا وغد"),
+        )
+        val mutes = SubtitleProfanity.findMutes(cues, "")
+        assertEquals(6, mutes.size)
+        mutes.forEach { m ->
+            val cue = cues.first { m.startMs >= it.startMs && m.startMs < it.endMs }
+            assertTrue(m.endMs <= cue.endMs)
+            assertTrue(m.endMs - m.startMs >= 700)
+        }
+    }
 }
