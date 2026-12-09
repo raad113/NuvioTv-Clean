@@ -560,15 +560,45 @@ private fun cleanAppCrashedSince(context: android.content.Context, since: Long):
     }.getOrDefault(true)
 }
 
-/** Scores one picture (dark ones brightened first, as build 212 does for NudeNet). */
+/**
+ * Scores one picture (dark ones brightened first, as build 212 does for NudeNet). A picture
+ * flagged as nudity or sex is looked at by NudeNet too (the body check, December 2026: bare
+ * chests, swimwear and dark bedroom shots were blurred): without a bare body part its nudity
+ * or sex score is lowered under the line (`CleanStreamSceneRules.bodyCheck`). When NudeNet
+ * can't run, the scores stay as they are. The early blur from the middle part waits for it.
+ */
 private fun PlayerRuntimeController.scoreCleanStreamAiPicture(
     bitmap: Bitmap,
     onMiddle: ((Map<AiSceneKind, Float>) -> Unit)? = null,
 ): CleanStreamSceneModel.Result? {
     val bright = brightenCleanStreamFrame(bitmap)
     if (bright !== bitmap) cleanAiSceneBrightened++
+    val appContext = context.applicationContext
+    // NudeNet looks at the whole picture once, whether the middle part or the whole asked first
+    var boxes: List<com.nuvio.tv.core.cleanstream.AiBox>? = null
+    var looked = false
+    fun checked(scores: Map<AiSceneKind, Float>): Map<AiSceneKind, Float> {
+        if (!CleanStreamSceneRules.needsBodyCheck(scores)) return scores
+        if (!looked) {
+            looked = true
+            boxes = runCatching { com.nuvio.tv.core.cleanstream.CleanStreamNudeNet.detectTiled(appContext, bright) }.getOrNull()
+            if (boxes != null) cleanAiBodyChecks++
+        }
+        return boxes?.let { CleanStreamSceneRules.bodyCheck(scores, it) } ?: scores
+    }
     return try {
-        CleanStreamSceneModel.scoreDetailed(context.applicationContext, bright, onMiddle)
+        val result = CleanStreamSceneModel.scoreDetailed(
+            appContext,
+            bright,
+            onMiddle?.let { early -> { middle: Map<AiSceneKind, Float> -> early(checked(middle)) } },
+        ) ?: return null
+        val scores = checked(result.scores)
+        if (scores == result.scores) {
+            result
+        } else {
+            cleanAiBodyCleared++
+            CleanStreamSceneModel.Result(scores, result.embeddings)
+        }
     } finally {
         if (bright !== bitmap) bright.recycle()
     }
@@ -841,6 +871,8 @@ internal fun PlayerRuntimeController.cleanAiScenesSummary(): String {
         (if (cleanAiAvgReadMs > 0) " ($cleanAiAvgReadMs ms each)" else "") +
         (if (cleanAiSamePictures > 0) ", $cleanAiSamePictures repeated picture(s) skipped" else "") +
         (if (cleanAiSavedPositions.isNotEmpty()) ", ${cleanAiSavedPositions.size} remembered from an earlier viewing" else "") +
-        ", brightened $cleanAiSceneBrightened; ${byKind["kissing"] ?: 0} kissing, ${byKind["nudity"] ?: 0} nudity, ${byKind["sex"] ?: 0} sex" +
+        ", brightened $cleanAiSceneBrightened" +
+        (if (cleanAiBodyChecks > 0) ", body check $cleanAiBodyChecks (cleared $cleanAiBodyCleared nudity/sex picture(s))" else "") +
+        "; ${byKind["kissing"] ?: 0} kissing, ${byKind["nudity"] ?: 0} nudity, ${byKind["sex"] ?: 0} sex" +
         "; AI head ${CleanStreamSceneModel.headVersion.let { if (it > 0) "trained version $it" else "first (from written descriptions, v${CleanStreamSceneModel.firstHeadName})" }}" + cleanStreamTeachSummary()
 }

@@ -85,6 +85,18 @@ PROMPTS = {
         "people doing yoga",
         "ancient Greek soldiers in armour",
         "people sitting around a campfire at night",
+        # Added December 2026 (head v4): faces close together without a kiss (two heads close
+        # together were blurred as kissing; "people talking in an office" scored 88 -> 65).
+        # Left out on test: whispering and foreheads touching (a wedding kiss 97 -> 65 / 88),
+        # two friends laughing and a kiss on a child's cheek (took 5-6 from real kisses).
+        "two people talking closely",
+        "two people arguing face to face",
+        "two people hugging cheek to cheek",
+        "a man and a woman looking into each other's eyes",
+        "a close-up of two faces side by side",
+        "two coworkers talking in an office",
+        "a man and a woman having a conversation",
+        "a couple sitting next to each other",
     ],
     "kissing": [
         "two people kissing",

@@ -700,6 +700,9 @@ class PlayerRuntimeController(
     @Volatile internal var cleanAiFilterWay: String? = null
     @Volatile internal var cleanAiAvgReadMs: Long = 0L
     @Volatile internal var cleanAiSceneBrightened: Int = 0
+    /** Body check (NudeNet) of pictures flagged as nudity or sex: looked at / cleared, for the report. */
+    @Volatile internal var cleanAiBodyChecks: Int = 0
+    @Volatile internal var cleanAiBodyCleared: Int = 0
     // NuvioTv-Clean: teaching the AI (editors' TVs; PlayerRuntimeControllerCleanStreamTeach.kt)
     internal val cleanTeachFrames: ArrayDeque<com.nuvio.tv.core.cleanstream.TeachFrame> = ArrayDeque()
     internal val cleanTeachWaiting: MutableList<com.nuvio.tv.core.cleanstream.TeachBag> = mutableListOf()

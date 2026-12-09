@@ -50,9 +50,13 @@ object CleanStreamSceneRules {
     /** Two pictures further apart than this (sparse key frames) get pictures in between. */
     const val MAX_GAP_MS = 5_000L
 
-    /** Score from which a picture counts for a kind. */
+    /**
+     * Score from which a picture counts for a kind. Kissing 0.5 -> 0.6 (December 2026): two
+     * heads close together (talking, hugging) were blurred as kissing, and the owner's rule
+     * is that a wrong blur on an innocent moment is worse than a missed kiss.
+     */
     val THRESHOLDS: Map<AiSceneKind, Float> = mapOf(
-        AiSceneKind.KISSING to 0.50f,
+        AiSceneKind.KISSING to 0.60f,
         AiSceneKind.NUDITY to 0.50f,
         AiSceneKind.SEX to 0.45f,
     )
@@ -67,9 +71,51 @@ object CleanStreamSceneRules {
      */
     const val SINGLE_FRAME_NUDITY_SCORE = 0.95f
 
-    /** The score one picture alone needs for [kind] to count as a scene. */
-    fun singleFrameScore(kind: AiSceneKind): Float =
-        if (kind == AiSceneKind.NUDITY) SINGLE_FRAME_NUDITY_SCORE else SINGLE_FRAME_SCORE
+    /** The score one picture alone needs for [kind] to count as a scene (never for kissing). */
+    fun singleFrameScore(kind: AiSceneKind): Float = when (kind) {
+        AiSceneKind.NUDITY -> SINGLE_FRAME_NUDITY_SCORE
+        AiSceneKind.KISSING -> Float.MAX_VALUE
+        else -> SINGLE_FRAME_SCORE
+    }
+
+    /** Pictures over the threshold a scene of [kind] needs (a kiss: three in one run). */
+    fun minPictures(kind: AiSceneKind): Int = if (kind == AiSceneKind.KISSING) KISSING_MIN_PICTURES else 2
+
+    const val KISSING_MIN_PICTURES = 3
+
+    /** Body check: nudity stays only with a bare body part this sure (NudeNet). */
+    const val BODY_NUDITY_PART = 0.40f
+
+    /** Body check: sex stays with a bare body part this sure ... */
+    const val BODY_SEX_PART = 0.25f
+
+    /** ... or with a sex score this sure (under the sheets nothing bare shows). */
+    const val BODY_SEX_SURE = 0.85f
+
+    /** True when [scores] flag nudity or sex, so NudeNet should look at the picture. */
+    fun needsBodyCheck(scores: Map<AiSceneKind, Float>): Boolean =
+        (scores[AiSceneKind.NUDITY] ?: 0f) >= THRESHOLDS.getValue(AiSceneKind.NUDITY) ||
+            (scores[AiSceneKind.SEX] ?: 0f) >= THRESHOLDS.getValue(AiSceneKind.SEX)
+
+    /**
+     * Second opinion for nudity and sex (December 2026: bare chests, swimwear and dark
+     * bedroom shots were blurred). [boxes] are NudeNet's findings on the same picture. A
+     * nudity score over its threshold stays only with an exposed body part of at least
+     * [BODY_NUDITY_PART]; a sex score with one of at least [BODY_SEX_PART] or a sex score of
+     * at least [BODY_SEX_SURE]. Otherwise the score is lowered to just under its threshold,
+     * so the picture counts as clean for that kind. Kissing is left as it is.
+     */
+    fun bodyCheck(scores: Map<AiSceneKind, Float>, boxes: List<AiBox>): Map<AiSceneKind, Float> {
+        val bare = boxes.filter { it.label in CleanStreamAiHintRules.EXPOSED_LABELS }.maxOfOrNull { it.score } ?: 0f
+        val out = scores.toMutableMap()
+        val nudityLine = THRESHOLDS.getValue(AiSceneKind.NUDITY)
+        val nudity = scores[AiSceneKind.NUDITY] ?: 0f
+        if (nudity >= nudityLine && bare < BODY_NUDITY_PART) out[AiSceneKind.NUDITY] = nudityLine - 0.01f
+        val sexLine = THRESHOLDS.getValue(AiSceneKind.SEX)
+        val sex = scores[AiSceneKind.SEX] ?: 0f
+        if (sex >= sexLine && sex < BODY_SEX_SURE && bare < BODY_SEX_PART) out[AiSceneKind.SEX] = sexLine - 0.01f
+        return out
+    }
 
     /** Pictures of the same kind this close together make one scene. */
     const val JOIN_MS = 6_000L
@@ -111,8 +157,8 @@ object CleanStreamSceneRules {
 
     /**
      * Scenes from the pictures looked at so far. For each kind, pictures over its threshold
-     * that are at most [JOIN_MS] apart are one scene. A scene seen on a single picture needs
-     * [SINGLE_FRAME_SCORE]. The true start lies between the last clean picture and the
+     * that are at most [JOIN_MS] apart are one scene. A scene needs [minPictures] pictures
+     * over the threshold, or one picture at [singleFrameScore] (never for kissing). The true start lies between the last clean picture and the
      * first flagged one, so the scene starts just after that clean picture (or [STEP_MS]
      * before the first flagged one), and it ends at the next clean picture (or [STEP_MS]
      * after the last flagged one). The player adds the profile's safety margin on top.
@@ -140,7 +186,7 @@ object CleanStreamSceneRules {
                     }
                     j++
                 }
-                if (count >= 2 || peak >= singleFrameScore(kind)) {
+                if (count >= minPictures(kind) || peak >= singleFrameScore(kind)) {
                     val firstMs = sorted[first].positionMs
                     val lastMs = sorted[last].positionMs
                     val before = sorted.getOrNull(first - 1)?.positionMs

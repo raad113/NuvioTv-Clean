@@ -14,15 +14,60 @@ class CleanStreamSceneRulesTest {
     @Test fun cleanFilmHasNoScenes() =
         assertTrue(CleanStreamSceneRules.scenes((0..60 step 2).map { f(it) }).isEmpty())
 
-    @Test fun twoKissingPicturesMakeOneScene() {
-        val scenes = CleanStreamSceneRules.scenes(listOf(f(10), f(12, kiss = 0.8f), f(14, kiss = 0.6f), f(16)))
+    @Test fun threeKissingPicturesMakeOneScene() {
+        val scenes = CleanStreamSceneRules.scenes(listOf(f(10), f(12, kiss = 0.8f), f(14, kiss = 0.6f), f(16, kiss = 0.7f), f(18)))
         assertEquals(1, scenes.size)
         val s = scenes[0]
         assertEquals(AiSceneKind.KISSING, s.kind)
         // Starts just after the last clean picture, ends at the next clean one
         assertEquals(10_001L, s.startMs)
-        assertEquals(16_000L, s.endMs)
+        assertEquals(18_000L, s.endMs)
         assertEquals(0.8f, s.peak, 0.001f)
+    }
+
+    // Two heads close together scored as kissing on a picture or two (December 2026): a kiss
+    // needs three sure pictures, and one picture is never enough
+    @Test fun twoKissingPicturesAreNotAScene() =
+        assertTrue(CleanStreamSceneRules.scenes(listOf(f(10), f(12, kiss = 0.7f), f(14, kiss = 0.7f), f(16))).isEmpty())
+
+    @Test fun oneVerySureKissingPictureIsNotAScene() =
+        assertTrue(CleanStreamSceneRules.scenes(listOf(f(10), f(12, kiss = 0.99f), f(14))).isEmpty())
+
+    @Test fun kissingUnderTheNewThresholdIsIgnored() =
+        assertTrue(CleanStreamSceneRules.scenes(listOf(f(10), f(12, kiss = 0.55f), f(14, kiss = 0.55f), f(16, kiss = 0.55f), f(18))).isEmpty())
+
+    @Test fun oneStrongSexPictureStillCounts() =
+        assertEquals(AiSceneKind.SEX, CleanStreamSceneRules.scenes(listOf(f(10), f(12, sex = 0.8f), f(14))).single().kind)
+
+    private fun box(label: String, score: Float) = AiBox(label, score, 0f, 0f, 0.1f, 0.1f)
+
+    @Test fun bodyCheckLowersNudityWithoutBareParts() {
+        val out = CleanStreamSceneRules.bodyCheck(
+            mapOf(AiSceneKind.NUDITY to 0.9f, AiSceneKind.SEX to 0.6f, AiSceneKind.KISSING to 0.3f),
+            listOf(box("FACE_FEMALE", 0.9f), box("MALE_BREAST_EXPOSED", 0.8f), box("FEMALE_BREAST_EXPOSED", 0.3f)),
+        )
+        assertTrue(out.getValue(AiSceneKind.NUDITY) < CleanStreamSceneRules.THRESHOLDS.getValue(AiSceneKind.NUDITY))
+        // 0.3 is enough for sex (0.25), not for nudity (0.4)
+        assertEquals(0.6f, out.getValue(AiSceneKind.SEX), 0.001f)
+        assertEquals(0.3f, out.getValue(AiSceneKind.KISSING), 0.001f)
+    }
+
+    @Test fun bodyCheckKeepsNudityWithABarePart() {
+        val out = CleanStreamSceneRules.bodyCheck(mapOf(AiSceneKind.NUDITY to 0.9f), listOf(box("BUTTOCKS_EXPOSED", 0.5f)))
+        assertEquals(0.9f, out.getValue(AiSceneKind.NUDITY), 0.001f)
+    }
+
+    @Test fun bodyCheckKeepsVerySureSexWithoutBareParts() {
+        val out = CleanStreamSceneRules.bodyCheck(mapOf(AiSceneKind.SEX to 0.9f, AiSceneKind.NUDITY to 0.2f), emptyList())
+        assertEquals(0.9f, out.getValue(AiSceneKind.SEX), 0.001f)
+        assertEquals(0.2f, out.getValue(AiSceneKind.NUDITY), 0.001f)
+    }
+
+    @Test fun bodyCheckLowersUnsureSexWithoutBareParts() {
+        val out = CleanStreamSceneRules.bodyCheck(mapOf(AiSceneKind.SEX to 0.7f), emptyList())
+        assertTrue(out.getValue(AiSceneKind.SEX) < CleanStreamSceneRules.THRESHOLDS.getValue(AiSceneKind.SEX))
+        assertTrue(CleanStreamSceneRules.needsBodyCheck(mapOf(AiSceneKind.SEX to 0.7f)))
+        assertFalse(CleanStreamSceneRules.needsBodyCheck(mapOf(AiSceneKind.KISSING to 0.9f, AiSceneKind.SEX to 0.2f)))
     }
 
     @Test fun oneWeakPictureIsIgnored() =
@@ -40,7 +85,7 @@ class CleanStreamSceneRulesTest {
     }
 
     @Test fun longCleanBreakMakesTwoScenes() {
-        val frames = listOf(f(10), f(12, kiss = 0.9f), f(14), f(16), f(18), f(20), f(22, kiss = 0.9f), f(24))
+        val frames = listOf(f(10), f(12, sex = 0.9f), f(14), f(16), f(18), f(20), f(22, sex = 0.9f), f(24))
         assertEquals(2, CleanStreamSceneRules.scenes(frames).size)
     }
 
@@ -59,8 +104,8 @@ class CleanStreamSceneRulesTest {
     }
 
     @Test fun kindsAreSeparate() {
-        val scenes = CleanStreamSceneRules.scenes(listOf(f(10), f(12, kiss = 0.9f, nude = 0.97f), f(14)))
-        assertEquals(setOf(AiSceneKind.KISSING, AiSceneKind.NUDITY), scenes.map { it.kind }.toSet())
+        val scenes = CleanStreamSceneRules.scenes(listOf(f(10), f(12, sex = 0.9f, nude = 0.97f), f(14)))
+        assertEquals(setOf(AiSceneKind.SEX, AiSceneKind.NUDITY), scenes.map { it.kind }.toSet())
     }
 
     @Test fun scoresAddUpPerClass() {
