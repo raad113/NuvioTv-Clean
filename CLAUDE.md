@@ -584,6 +584,19 @@ selected subtitle, the sync, this copy's fingerprint, how each scene was
 placed, mutes, hints, loading pauses (connection problems) and any "Error in"
 lines.
 
+## Nightly crash check (the owner's choice, December 2026)
+
+A scheduled task starts a fresh cloud session every day at about 2 AM Pacific. It reads the crash
+and error reports received since the last check from the server's read-only feed (`GET
+/api/reports-feed?since=`, key `REPORTS_TOKEN`, saved as a network secret of this cloud environment,
+never in chat or files), groups repeats, sets aside old versions whose problem is already fixed, reads
+scrambled names with the build's code map (release asset `NuvioTv-Clean-<build>-mapping.txt`, since
+build 261), finds the cause, fixes it ("fix by itself", the owner's choice), runs the local tests,
+pushes to the default branch (a Nightly) and checks the build. It never promotes to Stable, never
+changes the server, and changes no code when the cause isn't clear (it reports the analysis instead).
+The last report time handled is kept in `docs/crash-check-state.json`. It notifies the owner only when
+something was found.
+
 ## Things tried and set aside
 
 - **Sound behind the picture (December 2026, builds 246-250)**: on every film, AI off, audio delay 0,

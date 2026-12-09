@@ -122,6 +122,10 @@ jobs:
           fi
           # Fixed name, so .../releases/latest/download/NuvioTv-Clean.apk (and one Downloader code) always gets the newest build
           cp "dist/NuvioTv-Clean-${BUILD}-any.apk" dist/NuvioTv-Clean.apk
+          # NuvioTv-Clean: the code map, so the nightly crash check can read the scrambled names
+          # in crash reports from this build (the updater only looks at .apk files)
+          MAP=app/build/outputs/mapping/fullRelease/mapping.txt
+          if [ -f "$MAP" ]; then cp "$MAP" "dist/NuvioTv-Clean-${BUILD}-mapping.txt"; fi
           ls -l dist
 
       - uses: actions/upload-artifact@v4
@@ -136,7 +140,7 @@ jobs:
           # Every build is a NIGHTLY (a GitHub pre-release): the in-app updater offers it
           # only on the Nightly channel, and the Downloader code (releases/latest) keeps
           # giving the stable build. Make a nightly stable with promote-stable.yml.
-          gh release create "v1.0.${BUILD}" dist/*.apk \
+          gh release create "v1.0.${BUILD}" dist/*.apk $(ls dist/*-mapping.txt 2>/dev/null) \
             --target "$GITHUB_SHA" \
             --title "Nuvio Clean nightly ${BUILD}" \
             --notes "Nightly build of commit ${GITHUB_SHA::7}, for testing. It may have bugs. On Android TV, install NuvioTv-Clean.apk with the Downloader app (or the arm64/arm32 file for your TV), or choose the Nightly update channel in the app." \
