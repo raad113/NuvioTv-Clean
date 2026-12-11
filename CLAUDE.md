@@ -320,8 +320,7 @@ copy the reader saw one picture every 2.8 s and the blur lifted inside Troy's sc
 first when dark (`brightenCleanStreamFrame`, as for NudeNet; "brightened N"). Pictures are 224 px high; TinyCLIP ViT-40M/32 (MIT, int8 ONNX, `CleanStreamSceneModel`) gives an
 embedding, the head (text prompts per class) gives safe/kissing/nudity/sex scores; the first head is built into the app since December 2026 (`assets/scenes/scene_head_4.json`; v4 (December 2026, after two heads close together were blurred as kissing): 8 "safe" descriptions of faces close without a kiss (talking closely, arguing face to face, cheek to cheek, looking into each other's eyes, coworkers talking...): on test photos "people talking in an office" 88 -> 65 for kissing, real kisses kept (82, 94, 99); whispering and foreheads touching were dropped because they took a wedding kiss 97 -> 65 / 88; v3 (build 254): 14 everyday "safe" look-alikes (hugging, dancing, ballet, a bikini at the beach, makeup, a mother with a baby, a doctor, yoga, Greek soldiers in armour, a campfire...): on test photos a bikini 32 -> 0 for nudity and a ballroom dance 13 -> 0 for kissing, every nude painting and kiss kept; "an evening dress" and "faces close in conversation" were dropped because they took a nude painting's and a kiss's scores; v2: 12 more "safe" look-alikes such as bare-chested fighters, wrestlers, athletes and swimmers, after Troy 8:30 scored 88 as sex; on test photos the look-alikes dropped, e.g. a shirtless man 71 -> 39 and a swimmer 66 -> 0, while nude paintings kept their scores; the server's `sceneHeadPrompts.json` is the same file; the downloaded `scene_head.json` v1 is only a fallback; report "first (..., v4)"; saved AI pictures from another head version are not used);
 wider than 1.9:1 is scored in 3 squares, the middle one first: from the screen a flagged middle blurs at once (`onMiddle`), the sides only add to it (each square about 0.6 s on a Google TV Streamer, a picture 1.7 s, Troy build 254). With the TV's decoder the reader took 4.5 s a picture on that TV and fell back to the screen (build 254). The model files are not in the APK: downloaded once from the
-`scene-model-1` release (not a version tag, so the updater and "Promote to stable" ignore it; never
-"latest") and checked by size and SHA-256; rebuild with `tools/make_scene_model.py`. Rules in
+skip server (see Genuine app; before build 264 from the public `scene-model-1` release, since removed) and checked by size and SHA-256; rebuild with `tools/make_scene_model.py`. Rules in
 `CleanStreamSceneRules` (pure Kotlin, tested): a kind's pictures over its threshold (kissing 0.6,
 nudity 0.5, sex 0.45) within 6 s are one scene, a single picture needs 0.75 (nudity 0.95, `SINGLE_FRAME_NUDITY_SCORE`:
 a bare-chested fighter scored 0.91 on one picture, Troy 10:13, build 243); **kissing needs 3 pictures** over its line in one run
@@ -407,9 +406,9 @@ AndroidKeyStore EC key with it (`setAttestationChallenge`) and sends the key's a
 `X-CleanStream-Token` with every skip-server request, the trained-head check and the model download.
 Again every 7 days; after a failure a day later. TVs that can't prove it (no secure chip, not
 Google-certified, old versions) keep working; with the server's admin switch on, their marks, votes,
-timing fixes and AI hints are held (count for no one else). The scene model comes from the server
-(`/api/scene-model/<file>`, proven TVs and editors only), then the GitHub release `scene-model-1`
-while it still exists; a refusal shows "Not available on this TV" on the AI test setting. Sync
+timing fixes and AI hints are held (count for no one else). The scene model comes only from the server
+(`/api/scene-model/<file>`, proven TVs and editors only; the public GitHub release `scene-model-1` was
+removed after build 263 became Stable; TinyCLIP's licence is in `assets/scenes/TINYCLIP_LICENSE.txt`); a refusal shows "Not available on this TV" on the AI test setting. Sync
 report: "Genuine app: proven until ... / not proven: <why>".
 
 **Connection check.** Once a minute the app makes three tiny requests (the

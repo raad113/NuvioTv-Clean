@@ -18,9 +18,10 @@ import java.security.MessageDigest
  *
  * TinyCLIP ViT-40M/32 (MIT licence, Microsoft) turns a picture into an embedding of 512
  * numbers; the "head" (scene_head.json) turns that into scores for safe, kissing, nudity
- * and sex. The files (about 39 MB) are not in the APK: they are downloaded once from this
- * repository's "scene-model-1" release, checked against their SHA-256 and kept on the
- * device. They are made with tools/make_scene_model.py.
+ * and sex. The files (about 39 MB) are not in the APK: they are downloaded once from the
+ * skip server (genuine app only, CleanStreamDeviceProof; the public GitHub copy was removed
+ * in December 2026), checked against their SHA-256 and kept on the device. They are made with
+ * tools/make_scene_model.py. TinyCLIP's licence is in assets/scenes/TINYCLIP_LICENSE.txt.
  *
  * Input: RGB, 224 x 224, CLIP-normalised, NCHW. A wide picture (wider than 1.9:1) is
  * scored in three square parts (left, middle, right) and each kind keeps its best score,
@@ -32,7 +33,6 @@ object CleanStreamSceneModel {
     private val MEAN = floatArrayOf(0.48145466f, 0.4578275f, 0.40821073f)
     private val STD = floatArrayOf(0.26862954f, 0.26130258f, 0.27577711f)
 
-    private const val BASE_URL = "https://github.com/raad113/nuviotv-clean/releases/download/scene-model-1/"
     private const val ENCODER = "scene_encoder.onnx"
     private const val HEAD = "scene_head.json"
     private val SHA256 = mapOf(
@@ -85,19 +85,11 @@ object CleanStreamSceneModel {
         for ((name, sha) in SHA256) {
             val target = File(d, name)
             if (target.isFile && sha256(target) == sha) continue
-            // The skip server gives the files only to the genuine app (CleanStreamDeviceProof);
-            // the GitHub copy is kept until every TV has an app version that uses the server
+            // The skip server gives the files only to the genuine app (CleanStreamDeviceProof)
             if (CleanStreamDeviceProof.token.isEmpty()) CleanStreamDeviceProof.ensureRegistered(context, server)
-            var refused = false
-            val ok = listOf("$server/api/scene-model/$name" to true, BASE_URL + name to false).any { (url, fromServer) ->
-                download(d, name, sha, url, fromServer).also { result ->
-                    if (fromServer && result == 403) refused = true
-                } == 0
-            }
-            if (!ok) {
-                if (refused && lastError?.contains("HTTP 404") == true) {
-                    lastError = "download $name: this TV can't prove it runs the genuine app"
-                }
+            val result = download(d, name, sha, "$server/api/scene-model/$name", fromServer = true)
+            if (result != 0) {
+                if (result == 403) lastError = "download $name: this TV can't prove it runs the genuine app"
                 return false
             }
         }
