@@ -27,8 +27,9 @@ import java.util.Locale
  * pass, sent with every request as X-CleanStream-Token. TVs that can't prove it (no
  * secure chip, not Google-certified) keep working; the server only holds their marks.
  *
- * Registers at app start (on a background thread), again every 7 days; after a failure,
- * tries again a day later.
+ * Registers at app start (on a background thread), again every 7 days. After a failure it
+ * tries again in 15 minutes when the trouble passes (no network yet, server busy), else a
+ * day later (CleanStreamProofRules); requests to the server start that retry when it is due.
  */
 object CleanStreamDeviceProof {
     private const val TAG = "CleanStreamProof"
@@ -36,21 +37,37 @@ object CleanStreamDeviceProof {
     private const val KEY_TOKEN = "token"
     private const val KEY_EXPIRES = "expires_at"
     private const val KEY_REGISTERED_AT = "registered_at"
-    private const val KEY_FAILED_AT = "failed_at"
+    private const val KEY_RETRY_AT = "retry_at"
     private const val KEY_REASON = "reason"
     private const val ALIAS = "cleanstream_proof"
     private const val DAY_MS = 24 * 60 * 60 * 1000L
     private const val RENEW_MS = 7 * DAY_MS
-    private const val RETRY_MS = DAY_MS
     /** The server's pass lasts 30 days; one day less here, whatever the TV's clock says. */
     private const val PASS_MS = 29 * DAY_MS
     private const val TIMEOUT_MS = 20_000
 
     @Volatile private var prefs: SharedPreferences? = null
+    @Volatile private var appContext: Context? = null
     private val lock = Any()
+    private val retrying = java.util.concurrent.atomic.AtomicBoolean(false)
 
     fun init(context: Context) {
+        if (appContext == null) appContext = context.applicationContext
         if (prefs == null) prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    }
+
+    /**
+     * Called with every request to the server: when this TV has no pass and a retry is due,
+     * tries again on a background thread of its own (never blocking the request).
+     */
+    fun retryInBackgroundIfDue(serverUrl: String) {
+        val p = prefs ?: return
+        val context = appContext ?: return
+        if (token.isNotEmpty() || p.getLong(KEY_RETRY_AT, 0L) > System.currentTimeMillis()) return
+        if (!retrying.compareAndSet(false, true)) return
+        Thread({
+            try { runCatching { ensureRegistered(context, serverUrl) } } finally { retrying.set(false) }
+        }, "cleanstream-proof-retry").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
     }
 
     /** This TV's pass, or "" when it has none (yet) or it ran out. */
@@ -85,16 +102,25 @@ object CleanStreamDeviceProof {
         val p = prefs ?: return@synchronized
         val now = System.currentTimeMillis()
         if (token.isNotEmpty() && now - p.getLong(KEY_REGISTERED_AT, 0L) in 0 until RENEW_MS) return@synchronized
-        if (now - p.getLong(KEY_FAILED_AT, 0L) in 0 until RETRY_MS) return@synchronized
+        // A clock set back makes the wait end at once rather than last for days
+        val retryAt = p.getLong(KEY_RETRY_AT, 0L)
+        if (token.isEmpty() && retryAt > now && retryAt - now <= CleanStreamProofRules.LATER_MS) return@synchronized
         if (CleanStreamSettings.appId.isBlank()) return@synchronized
         val base = serverUrl.trimEnd('/')
+        var kind: CleanStreamProofRules.Failure = CleanStreamProofRules.Failure.Network
         val failure: String? = try {
             val (challengeCode, challengeText) = http("GET", "$base/api/device/challenge", null)
             if (challengeCode !in 200..299 || challengeText == null) {
+                kind = CleanStreamProofRules.Failure.Server(challengeCode, null)
                 "the server did not answer (HTTP $challengeCode)"
             } else {
                 val challenge = JSONObject(challengeText).getString("challenge")
-                val chain = attestationChain(Base64.decode(challenge, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING))
+                val chain = try {
+                    attestationChain(Base64.decode(challenge, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING))
+                } catch (e: Throwable) {
+                    kind = CleanStreamProofRules.Failure.Device
+                    throw e
+                }
                 val body = JSONObject()
                     .put("challenge", challenge)
                     .put("chain", JSONArray(chain))
@@ -106,13 +132,14 @@ object CleanStreamDeviceProof {
                         .putString(KEY_TOKEN, pass)
                         .putLong(KEY_EXPIRES, now + PASS_MS)
                         .putLong(KEY_REGISTERED_AT, now)
-                        .remove(KEY_FAILED_AT)
+                        .remove(KEY_RETRY_AT)
                         .remove(KEY_REASON)
                         .apply()
                     null
                 } else {
-                    text?.let { runCatching { JSONObject(it).optString("error") }.getOrNull() }?.takeIf { it.isNotBlank() }
-                        ?: "HTTP $code"
+                    val reason = text?.let { runCatching { JSONObject(it).optString("error") }.getOrNull() }?.takeIf { it.isNotBlank() }
+                    kind = CleanStreamProofRules.Failure.Server(code, reason)
+                    reason ?: "HTTP $code"
                 }
             }
         } catch (e: Throwable) {
@@ -121,7 +148,10 @@ object CleanStreamDeviceProof {
         }
         if (failure != null) {
             Log.w(TAG, "Could not prove this is the genuine app: $failure")
-            p.edit().putLong(KEY_FAILED_AT, now).putString(KEY_REASON, failure).apply()
+            p.edit()
+                .putLong(KEY_RETRY_AT, now + CleanStreamProofRules.retryAfterMs(kind))
+                .putString(KEY_REASON, failure)
+                .apply()
         }
     }
 

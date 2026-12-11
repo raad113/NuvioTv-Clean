@@ -1035,6 +1035,7 @@ object CleanStreamClient {
             }
             // This TV's pass: it proved it runs the genuine app (CleanStreamDeviceProof)
             CleanStreamDeviceProof.addHeader(connection)
+            CleanStreamDeviceProof.retryInBackgroundIfDue(CleanStreamSettings.current.serverUrl)
             // A trusted editor's marks, votes and timing count straight away on the server
             CleanStreamSettings.current.editorKey.takeIf { it.isNotBlank() }?.let {
                 connection.setRequestProperty("X-CleanStream-Editor", it)
