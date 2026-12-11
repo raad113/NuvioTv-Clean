@@ -1033,6 +1033,8 @@ object CleanStreamClient {
             CleanStreamSettings.appId.takeIf { it.isNotBlank() }?.let {
                 connection.setRequestProperty("X-CleanStream-Device", it)
             }
+            // This TV's pass: it proved it runs the genuine app (CleanStreamDeviceProof)
+            CleanStreamDeviceProof.addHeader(connection)
             // A trusted editor's marks, votes and timing count straight away on the server
             CleanStreamSettings.current.editorKey.takeIf { it.isNotBlank() }?.let {
                 connection.setRequestProperty("X-CleanStream-Editor", it)

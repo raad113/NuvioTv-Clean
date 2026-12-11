@@ -189,7 +189,12 @@ fun CleanStreamSettingsContent(
                                 "Find scenes with AI (test)",
                                 "إيجاد المشاهد بالذكاء الاصطناعي (تجريبي)",
                             ),
-                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
+                            subtitle = (
+                                // This TV couldn't prove it runs the genuine app: the server won't give it the model
+                                if (com.nuvio.tv.core.cleanstream.CleanStreamDeviceProof.notProven &&
+                                    !com.nuvio.tv.core.cleanstream.CleanStreamSceneModel.looksDownloaded(context)
+                                ) com.nuvio.tv.core.cleanstream.CleanText.t("Not available on this TV. ", "غير متاح على هذا التلفاز. ") else ""
+                            ) + com.nuvio.tv.core.cleanstream.CleanText.t(
                                 "For films nobody has marked yet. The TV looks a minute ahead in the film and hides the scenes it finds (see the next row for adults' profiles). Downloads a 39 MB model once. No pictures leave the TV",
                                 "للأفلام التي لم يحدد أحد مشاهدها بعد. ينظر التلفاز دقيقة إلى الأمام في الفيلم ويخفي المشاهد التي يجدها (انظر الصف التالي لملفات الكبار). يُنزَّل نموذج بحجم 39 ميغابايت مرة واحدة. لا تغادر أي صورة التلفاز",
                             ),

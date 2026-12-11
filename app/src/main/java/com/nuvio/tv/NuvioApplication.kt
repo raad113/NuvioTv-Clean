@@ -101,6 +101,16 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         serverUserStateProjection.start()
         cleanStreamFirstRun.start() // NuvioTv-Clean: built-in CleanStream add-on and family collection
         com.nuvio.tv.core.cleanstream.CrashRecorder.install(this) // NuvioTv-Clean: crash reports in the debug log
+        // NuvioTv-Clean: prove to the skip server that this is the genuine app (in the background)
+        com.nuvio.tv.core.cleanstream.CleanStreamDeviceProof.init(this)
+        Thread({
+            runCatching {
+                com.nuvio.tv.core.cleanstream.CleanStreamSettings.init(this)
+                com.nuvio.tv.core.cleanstream.CleanStreamDeviceProof.ensureRegistered(
+                    this, com.nuvio.tv.core.cleanstream.CleanStreamSettings.current.serverUrl
+                )
+            }
+        }, "cleanstream-proof").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
         // Load locale synchronously so it's available before Activity.attachBaseContext.
         // SharedPreferences reads are fast (cached in memory after first access).
         val tag = getSharedPreferences("app_locale", Context.MODE_PRIVATE)

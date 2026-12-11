@@ -81,17 +81,58 @@ object CleanStreamSceneModel {
      */
     fun ensureDownloaded(context: Context): Boolean {
         val d = dir(context).apply { mkdirs() }
+        val server = CleanStreamSettings.current.serverUrl.trimEnd('/')
         for ((name, sha) in SHA256) {
             val target = File(d, name)
             if (target.isFile && sha256(target) == sha) continue
-            val part = File(d, "$name.part")
-            val ok = runCatching {
-                val conn = URL(BASE_URL + name).openConnection() as HttpURLConnection
+            // The skip server gives the files only to the genuine app (CleanStreamDeviceProof);
+            // the GitHub copy is kept until every TV has an app version that uses the server
+            if (CleanStreamDeviceProof.token.isEmpty()) CleanStreamDeviceProof.ensureRegistered(context, server)
+            var refused = false
+            val ok = listOf("$server/api/scene-model/$name" to true, BASE_URL + name to false).any { (url, fromServer) ->
+                download(d, name, sha, url, fromServer).also { result ->
+                    if (fromServer && result == 403) refused = true
+                } == 0
+            }
+            if (!ok) {
+                if (refused && lastError?.contains("HTTP 404") == true) {
+                    lastError = "download $name: this TV can't prove it runs the genuine app"
+                }
+                return false
+            }
+        }
+        return true
+    }
+
+    /** True when both files are there with the right size (cheap; for the settings screen). */
+    fun looksDownloaded(context: Context): Boolean =
+        SIZES.all { (name, size) -> File(dir(context), name).let { it.isFile && it.length() == size } }
+
+    /**
+     * Downloads [name] from [url] into [d], checked by size and SHA-256. Returns 0 when saved,
+     * the HTTP status when the server refused, or -1 for any other failure (in [lastError]).
+     */
+    private fun download(d: File, name: String, sha: String, url: String, fromServer: Boolean): Int {
+        val target = File(d, name)
+        val part = File(d, "$name.part")
+        var status = -1
+        val ok = runCatching {
+                val conn = URL(url).openConnection() as HttpURLConnection
                 conn.connectTimeout = 20_000
                 conn.readTimeout = 60_000
                 conn.instanceFollowRedirects = true
+                if (fromServer) {
+                    conn.setRequestProperty("X-CleanStream-Device", CleanStreamSettings.appId)
+                    CleanStreamDeviceProof.addHeader(conn)
+                    CleanStreamSettings.current.editorKey.takeIf { it.isNotBlank() }?.let {
+                        conn.setRequestProperty("X-CleanStream-Editor", it)
+                    }
+                }
                 try {
-                    if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
+                    if (conn.responseCode !in 200..299) {
+                        status = conn.responseCode
+                        error("HTTP ${conn.responseCode}")
+                    }
                     // GitHub can answer with a web page (sign-in, error) instead of the file,
                     // as NudeNet's own link did in build 211: say so in the report
                     val type = conn.contentType.orEmpty()
@@ -121,9 +162,7 @@ object CleanStreamSceneModel {
                 lastError = "download $name: ${it.javaClass.simpleName}: ${it.message?.take(160)}"
                 Log.w(TAG, "Scene model download failed: ${it.message}")
             }.isSuccess
-            if (!ok) return false
-        }
-        return true
+        return if (ok) 0 else status
     }
 
     private fun sha256(file: File): String {
@@ -279,6 +318,12 @@ object CleanStreamSceneModel {
         val have = prefs.getInt(KEY_VERSION, 0)
         runCatching {
             val conn = URL("${serverUrl.trimEnd('/')}/api/scene-head?have=$have").openConnection() as HttpURLConnection
+            // Trained heads are only for the genuine app (and editors)
+            conn.setRequestProperty("X-CleanStream-Device", CleanStreamSettings.appId)
+            CleanStreamDeviceProof.addHeader(conn)
+            CleanStreamSettings.current.editorKey.takeIf { it.isNotBlank() }?.let {
+                conn.setRequestProperty("X-CleanStream-Editor", it)
+            }
             conn.connectTimeout = 15_000
             conn.readTimeout = 30_000
             val text = try {

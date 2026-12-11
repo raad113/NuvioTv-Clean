@@ -398,6 +398,20 @@ title never appears in any Nuvio Clean row, even when clean ("show in the rows
 again" undoes it; server `blockedTitles`); its scenes still play skipped.
 Every editor decision can be undone on the admin page.
 
+**Genuine app (the owner's choice, December 2026).** The skip server's code is private and only the
+genuine app may change shared data or get the AI's trained parts. At start (background thread,
+`NuvioApplication`) `CleanStreamDeviceProof` asks the server for a one-time challenge, makes an
+AndroidKeyStore EC key with it (`setAttestationChallenge`) and sends the key's attestation chain to
+`POST /api/device/register`; the server checks it against Google's roots, the package
+`com.nuviotvclean.tv` and the release signing certificate, and gives a pass (30 days) sent as
+`X-CleanStream-Token` with every skip-server request, the trained-head check and the model download.
+Again every 7 days; after a failure a day later. TVs that can't prove it (no secure chip, not
+Google-certified, old versions) keep working; with the server's admin switch on, their marks, votes,
+timing fixes and AI hints are held (count for no one else). The scene model comes from the server
+(`/api/scene-model/<file>`, proven TVs and editors only), then the GitHub release `scene-model-1`
+while it still exists; a refusal shows "Not available on this TV" on the AI test setting. Sync
+report: "Genuine app: proven until ... / not proven: <why>".
+
 **Connection check.** Once a minute the app makes three tiny requests (the
 internet, TMDB's picture host, the skip server). A problem seen twice in a row
 shows a short note at the top for 15 s (repeated every 10 min while it lasts,
