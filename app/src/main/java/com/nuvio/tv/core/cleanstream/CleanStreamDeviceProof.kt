@@ -39,6 +39,7 @@ object CleanStreamDeviceProof {
     private const val KEY_REGISTERED_AT = "registered_at"
     private const val KEY_RETRY_AT = "retry_at"
     private const val KEY_REASON = "reason"
+    private const val KEY_RENEWED_AT = "renewed_at"
     private const val ALIAS = "cleanstream_proof"
     private const val DAY_MS = 24 * 60 * 60 * 1000L
     private const val RENEW_MS = 7 * DAY_MS
@@ -91,9 +92,37 @@ object CleanStreamDeviceProof {
 
     val notProven: Boolean get() = status.startsWith("not proven")
 
-    /** Adds this TV's pass to a request to the skip server. */
-    fun addHeader(connection: HttpURLConnection) {
-        token.takeIf { it.isNotEmpty() }?.let { connection.setRequestProperty("X-CleanStream-Token", it) }
+    /** Adds this TV's pass to a request to the skip server; returns the pass sent ("" for none). */
+    fun addHeader(connection: HttpURLConnection): String {
+        val sent = token
+        if (sent.isNotEmpty()) connection.setRequestProperty("X-CleanStream-Token", sent)
+        return sent
+    }
+
+    /**
+     * Reads the server's answer to a request sent with [sent] (after its response code):
+     * "X-CleanStream-Proof: renew" means the server doesn't accept that pass (wiped after a
+     * reset, or run out there), so it is dropped and a new one is asked for straight away,
+     * not at the weekly check. Returns true when a renewal was started.
+     */
+    fun checkAnswer(connection: HttpURLConnection, sent: String, serverUrl: String): Boolean {
+        val p = prefs ?: return false
+        if (!connection.getHeaderField("X-CleanStream-Proof").equals("renew", ignoreCase = true)) return false
+        val now = System.currentTimeMillis()
+        synchronized(p) {
+            if (!CleanStreamProofRules.renewNow(sent, token, p.getLong(KEY_RENEWED_AT, 0L), now)) return false
+            Log.w(TAG, "The server no longer accepts this TV's pass; getting a new one")
+            p.edit()
+                .remove(KEY_TOKEN)
+                .remove(KEY_EXPIRES)
+                .remove(KEY_REGISTERED_AT)
+                .remove(KEY_RETRY_AT)
+                .putLong(KEY_RENEWED_AT, now)
+                .putString(KEY_REASON, "the server no longer accepted the pass; getting a new one")
+                .commit()
+        }
+        retryInBackgroundIfDue(serverUrl)
+        return true
     }
 
     /** Gets a pass when there is none or it is a week old. Background thread only. */

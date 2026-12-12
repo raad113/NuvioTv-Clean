@@ -30,4 +30,13 @@ object CleanStreamProofRules {
             else -> LATER_MS
         }
     }
+
+    /**
+     * The server answered "renew" (X-CleanStream-Proof) to a request sent with [sent]: get a
+     * new pass now when that is still this TV's pass ([current]; a late answer to a request
+     * sent before a renewal must not drop the new pass) and the last renewal of this kind was
+     * at least [SOON_MS] ago (a TV whose pass is refused again right away must not loop).
+     */
+    fun renewNow(sent: String, current: String, lastRenewAt: Long, now: Long): Boolean =
+        sent.isNotEmpty() && sent == current && (now - lastRenewAt >= SOON_MS || now < lastRenewAt)
 }

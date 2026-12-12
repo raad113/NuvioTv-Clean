@@ -404,7 +404,7 @@ AndroidKeyStore EC key with it (`setAttestationChallenge`) and sends the key's a
 `POST /api/device/register`; the server checks it against Google's roots, the package
 `com.nuviotvclean.tv` and the release signing certificate, and gives a pass (30 days) sent as
 `X-CleanStream-Token` with every skip-server request, the trained-head check and the model download.
-Again every 7 days; after a failure a day later. TVs that can't prove it (no secure chip, not
+Again every 7 days; after a failure a day later (15 min for network or server trouble). When the server answers any request with `X-CleanStream-Proof: renew` (it no longer accepts the pass, e.g. after a reset), the pass is dropped and a new one asked for at once, at most once every 15 min (`checkAnswer`, `CleanStreamProofRules.renewNow`); a model download refused that way is tried once more with the new pass, and a failed download shows the server's reason ("model file missing on the server"). TVs that can't prove it (no secure chip, not
 Google-certified, old versions) keep working; with the server's admin switch on, their marks, votes,
 timing fixes and AI hints are held (count for no one else). The scene model comes only from the server
 (`/api/scene-model/<file>`, proven TVs and editors only; the public GitHub release `scene-model-1` was

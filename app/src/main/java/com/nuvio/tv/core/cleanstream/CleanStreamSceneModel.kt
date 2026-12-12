@@ -87,7 +87,15 @@ object CleanStreamSceneModel {
             if (target.isFile && sha256(target) == sha) continue
             // The skip server gives the files only to the genuine app (CleanStreamDeviceProof)
             if (CleanStreamDeviceProof.token.isEmpty()) CleanStreamDeviceProof.ensureRegistered(context, server)
-            val result = download(d, name, sha, "$server/api/scene-model/$name", fromServer = true)
+            var result = download(d, name, sha, "$server/api/scene-model/$name", fromServer = true)
+            if (result == 403 && renewedDuringDownload) {
+                // The server didn't accept the pass and a new one was asked for: wait for it, try once more
+                renewedDuringDownload = false
+                CleanStreamDeviceProof.ensureRegistered(context, server)
+                if (CleanStreamDeviceProof.token.isNotEmpty()) {
+                    result = download(d, name, sha, "$server/api/scene-model/$name", fromServer = true)
+                }
+            }
             if (result != 0) {
                 if (result == 403) lastError = "download $name: this TV can't prove it runs the genuine app"
                 return false
@@ -95,6 +103,9 @@ object CleanStreamSceneModel {
         }
         return true
     }
+
+    /** Set when a model download's answer started a pass renewal (CleanStreamDeviceProof.checkAnswer). */
+    @Volatile private var renewedDuringDownload = false
 
     /** True when both files are there with the right size (cheap; for the settings screen). */
     fun looksDownloaded(context: Context): Boolean =
@@ -113,17 +124,27 @@ object CleanStreamSceneModel {
                 conn.connectTimeout = 20_000
                 conn.readTimeout = 60_000
                 conn.instanceFollowRedirects = true
+                var sentPass = ""
                 if (fromServer) {
                     conn.setRequestProperty("X-CleanStream-Device", CleanStreamSettings.appId)
-                    CleanStreamDeviceProof.addHeader(conn)
+                    sentPass = CleanStreamDeviceProof.addHeader(conn)
                     CleanStreamSettings.current.editorKey.takeIf { it.isNotBlank() }?.let {
                         conn.setRequestProperty("X-CleanStream-Editor", it)
                     }
                 }
                 try {
-                    if (conn.responseCode !in 200..299) {
-                        status = conn.responseCode
-                        error("HTTP ${conn.responseCode}")
+                    val code = conn.responseCode
+                    if (fromServer && CleanStreamDeviceProof.checkAnswer(conn, sentPass, CleanStreamSettings.current.serverUrl)) {
+                        renewedDuringDownload = true
+                    }
+                    if (code !in 200..299) {
+                        status = code
+                        // The server's own reason, e.g. "model file missing on the server"
+                        val why = runCatching {
+                            conn.errorStream?.bufferedReader()?.use { it.readText() }
+                                ?.let { org.json.JSONObject(it).optString("error") }
+                        }.getOrNull()?.takeIf { it.isNotBlank() }
+                        error(if (why != null) "HTTP $code: $why" else "HTTP $code")
                     }
                     // GitHub can answer with a web page (sign-in, error) instead of the file,
                     // as NudeNet's own link did in build 211: say so in the report
@@ -312,14 +333,16 @@ object CleanStreamSceneModel {
             val conn = URL("${serverUrl.trimEnd('/')}/api/scene-head?have=$have").openConnection() as HttpURLConnection
             // Trained heads are only for the genuine app (and editors)
             conn.setRequestProperty("X-CleanStream-Device", CleanStreamSettings.appId)
-            CleanStreamDeviceProof.addHeader(conn)
+            val sentPass = CleanStreamDeviceProof.addHeader(conn)
             CleanStreamSettings.current.editorKey.takeIf { it.isNotBlank() }?.let {
                 conn.setRequestProperty("X-CleanStream-Editor", it)
             }
             conn.connectTimeout = 15_000
             conn.readTimeout = 30_000
             val text = try {
-                if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
+                val code = conn.responseCode
+                CleanStreamDeviceProof.checkAnswer(conn, sentPass, serverUrl)
+                if (code !in 200..299) error("HTTP $code")
                 conn.inputStream.bufferedReader().use { it.readText() }
             } finally {
                 conn.disconnect()

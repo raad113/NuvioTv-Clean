@@ -1034,7 +1034,7 @@ object CleanStreamClient {
                 connection.setRequestProperty("X-CleanStream-Device", it)
             }
             // This TV's pass: it proved it runs the genuine app (CleanStreamDeviceProof)
-            CleanStreamDeviceProof.addHeader(connection)
+            val sentPass = CleanStreamDeviceProof.addHeader(connection)
             CleanStreamDeviceProof.retryInBackgroundIfDue(CleanStreamSettings.current.serverUrl)
             // A trusted editor's marks, votes and timing count straight away on the server
             CleanStreamSettings.current.editorKey.takeIf { it.isNotBlank() }?.let {
@@ -1046,6 +1046,8 @@ object CleanStreamClient {
                 connection.outputStream.use { it.write(jsonBody.toByteArray(Charsets.UTF_8)) }
             }
             val code = connection.responseCode
+            // The server no longer accepts this TV's pass: get a new one now
+            CleanStreamDeviceProof.checkAnswer(connection, sentPass, CleanStreamSettings.current.serverUrl)
             if (code !in 200..299) code to null
             else code to connection.inputStream.bufferedReader().use { it.readText() }
         } catch (e: Exception) {
