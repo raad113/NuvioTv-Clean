@@ -134,6 +134,28 @@ internal fun PlayerRuntimeController.reportCleanStreamSharedAiWrong(startMs: Lon
     return hit.size
 }
 
+/**
+ * The viewer said this TV's own AI scene around [startMs]-[endMs] (this copy's time) was not a
+ * scene. It may already have gone to the server as a hint and be shared with every TV, so it is
+ * reported on this copy's fingerprint: an editor's answer removes it for everyone and keeps it out
+ * of later lists; a viewer's counts as one of two votes.
+ */
+internal fun PlayerRuntimeController.reportCleanStreamOwnAiWrong(startMs: Long, endMs: Long) {
+    val own = cleanAiScenes.filter { it.startMs < endMs && startMs < it.endMs }
+    if (own.isEmpty()) return
+    val content = cleanContentKey ?: return
+    launchCleanStream("cleanstream own ai wrong") {
+        val ref = cleanLocalRef ?: withTimeoutOrNull(30_000L) { cleanStreamLocalTimeline() } ?: return@launchCleanStream
+        val refId = ref.id()
+        val serverUrl = CleanStreamSettings.current.serverUrl
+        own.forEach { s ->
+            val removed = CleanStreamClient.reportAiSceneWrong(serverUrl, content, SharedAiScene(refId, s.startMs, s.endMs, s.kind.id))
+            cleanDiag("AI scene ${s.kind.id} ${formatDiagTime(s.startMs)}-${formatDiagTime(s.endMs)} (this TV's) " +
+                if (removed) "removed for everyone" else "reported as not a scene")
+        }
+    }
+}
+
 /** The sync report's line about shared AI scenes. */
 internal fun PlayerRuntimeController.cleanSharedAiSummary(): String {
     val raw = cleanSharedAiRaw

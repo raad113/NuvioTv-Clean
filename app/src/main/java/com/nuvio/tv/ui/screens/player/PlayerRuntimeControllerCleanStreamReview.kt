@@ -306,10 +306,17 @@ private fun PlayerRuntimeController.sendCleanStreamAnswer(prompt: CleanStreamRev
             )
         }
     }
-    // "Wrong" about a scene another TV's AI found: reported (an editor's answer removes it for everyone)
+    // "Wrong" about a scene the AI found (this TV's or another TV's): kept out of the hints this TV
+    // sends and reported, so an editor's answer removes it for everyone. Until December 2026 a
+    // Wrong on this TV's own AI scene only stopped it for this playback, and the scene was still
+    // sent and shared (Clayface: the editor's answers never reached the server)
     if (!right && scene != null && scene.ai) {
         val shift = CleanStreamSettings.current.offsetMs
-        reportCleanStreamSharedAiWrong(scene.startMs + shift, scene.endMs + shift)
+        val start = scene.startMs + shift
+        val end = scene.endMs + shift
+        cleanAiNotScenes += start to end
+        reportCleanStreamSharedAiWrong(start, end)
+        reportCleanStreamOwnAiWrong(start, end)
     }
     val ids = scene?.ids.orEmpty()
     // Where it played on this copy, sent with this copy's fingerprint

@@ -260,8 +260,10 @@ internal fun PlayerRuntimeController.answerCleanStreamBlurCard(notNudity: Boolea
     cleanAiNotScenes += start to end
     cleanDiag("AI filter: viewer said not nudity at ${formatDiagTime(position)} (${formatDiagTime(start)}-${formatDiagTime(end)})")
     teachCleanStream(com.nuvio.tv.core.cleanstream.CleanStreamSceneTeaching.SAFE, "not_a_scene", start, end)
-    // A scene another TV's AI found: reported (an editor's answer removes it for everyone)
+    // A scene another TV's AI found, or this TV's own already sent as a hint: reported (an
+    // editor's answer removes it for everyone)
     reportCleanStreamSharedAiWrong(start, end)
+    reportCleanStreamOwnAiWrong(start, end)
     _uiState.update { it.copy(cleanAiBlur = false) }
 }
 

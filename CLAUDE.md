@@ -340,7 +340,10 @@ allow nudity. On adults' profiles (`skipWithButton`) the blur brings a card "Hid
 teaches the AI it was clean; children's profiles get no card. **Kissing and sex** become unconfirmed `CleanSkip`s with `ai = true` (`cleanAiSceneSkips`,
 not overlapping the skip data): Skip kinds are skipped by themselves (children), Ask kinds get the
 scene card "Kissing · AI" (adults, the owner's choice); "✓ Right" sends it as the viewer's mark,
-"✗ Wrong" stops it for this playback. AI scenes show on the progress bar and hide scrub pictures.
+"✗ Wrong" (and "Not a scene" on the blur card) stops it, keeps it out of the hints this TV sends and reports it
+on this copy's fingerprint (`reportCleanStreamOwnAiWrong`): an editor's answer removes it for everyone. Before
+build 267 Wrong on this TV's own AI scene only stopped it for that playback and it was still sent and shared
+(Clayface: none of the editor's answers reached the server). AI scenes show on the progress bar and hide scrub pictures.
 A model download that gets a web page or the wrong size is reported ("got a web page ...").
 Safety flag around model load/run as for NudeNet. No picture leaves the TV.
 **Remembered AI pictures (the owner's choice, December 2026).** The scored pictures within 30 s of any score
