@@ -63,7 +63,8 @@ class CleanStreamSceneBlurTest {
 
     @Test
     fun aCleanPictureInTheGapStillLiftsTheBlur() {
-        val f = at(0L to 0.07f, 7_200L to 0.97f, 10_000L to 0.03f, 12_000L to 0.03f, 17_600L to 0.99f, 20_100L to 0.05f, 24_300L to 0.04f)
+        // Each part has two pictures: one sex picture alone is never a scene (Clayface)
+        val f = at(0L to 0.07f, 7_200L to 0.97f, 8_600L to 0.97f, 10_000L to 0.03f, 12_000L to 0.03f, 17_600L to 0.99f, 18_900L to 0.99f, 20_100L to 0.05f, 24_300L to 0.04f)
         val spans = CleanStreamSceneRules.blurSpans(f, CleanStreamSceneRules.scenes(f), setOf(AiSceneKind.SEX))
         assertEquals(2, spans.size)
     }

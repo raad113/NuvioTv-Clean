@@ -323,11 +323,13 @@ wider than 1.9:1 is scored in 3 squares, the middle one first: from the screen a
 skip server (see Genuine app; before build 264 from the public `scene-model-1` release, since removed) and checked by size and SHA-256; rebuild with `tools/make_scene_model.py`. Rules in
 `CleanStreamSceneRules` (pure Kotlin, tested): a kind's pictures over its threshold (kissing 0.6,
 nudity 0.5, sex 0.45) within 6 s are one scene, a single picture needs 0.75 (nudity 0.95, `SINGLE_FRAME_NUDITY_SCORE`:
-a bare-chested fighter scored 0.91 on one picture, Troy 10:13, build 243); **kissing needs 3 pictures** over its line in one run
+a bare-chested fighter scored 0.91 on one picture, Troy 10:13, build 243); **sex needs 2 pictures** and one is never enough
+(Clayface, December 2026: clay and skin textures gave 35 one-picture "sex" scenes, some at 0.9; a flagged picture next to the
+run across a gap of up to 12 s with no picture in it counts too, for films with few key frames); **kissing needs 3 pictures** over its line in one run
 and one picture is never enough (`KISSING_MIN_PICTURES`; the owner's rule, December 2026: a wrong blur on an innocent moment is
 worse than a missed kiss; two heads close together had been blurred). **Body check:** a picture over the line for nudity or sex is
 also looked at by NudeNet (`detectTiled` on the same brightened picture, `scoreCleanStreamAiPicture`, screen and disk cache, the
-early middle-part blur waits for it): nudity stays only with an exposed part >= 0.4, sex with one >= 0.25 or a sex score >= 0.85,
+early middle-part blur waits for it): nudity stays only with an exposed part >= 0.4, sex only with one >= 0.25 (a sex score >= 0.85 alone was enough until Clayface),
 otherwise that score is lowered just under its line (`CleanStreamSceneRules.bodyCheck`, tested); NudeNet failing = scores kept.
 Report: "body check N (cleared N nudity/sex picture(s))"; a scene starts just after
 the last clean picture and ends at the next clean one; the safety margin is added. **Nudity is blurred**
@@ -347,7 +349,7 @@ Safety flag around model load/run as for NudeNet. No picture leaves the TV.
 version, other versions' scores are not used; "Not a scene" ranges too). The next viewing of that copy loads
 them first, so the blur from the screen is on time (`timeCleanStreamAiBlur`); switching between screen and disk
 cache keeps them. The AI's scenes also go to `POST /api/hints` (`source: "ai"`, note "AI scene filter, score
-N"; replaces that copy's AI list) for an editor to turn into real scenes. Report: "N remembered from an earlier viewing".
+N, M pictures"; the server shares only scenes of 2 or more pictures; replaces that copy's AI list) for an editor to turn into real scenes. Report: "N remembered from an earlier viewing".
 **Shared AI scenes (the owner's choice, December 2026: every TV, every profile, even with the AI off).**
 The AI scenes TVs send as hints come back to every TV with the skip list (`aiScenes`, each with the
 refId of the copy it was seen on; `PlayerRuntimeControllerCleanStreamAiShared.kt`). Each TV places

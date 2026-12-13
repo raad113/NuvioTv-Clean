@@ -177,7 +177,9 @@ private fun PlayerRuntimeController.sendCleanStreamAiSceneHints() {
         .filterNot { s -> known.any { (a, b) -> s.startMs < b + 2_000 && a - 2_000 < s.endMs } }
         .map { s ->
             CleanStreamSoundNotes.Hint(s.startMs, s.endMs, s.kind.id,
-                listOf("AI scene filter, score %.2f".format(java.util.Locale.US, s.peak)))
+                // The picture count lets the server share only scenes seen on 2 or more pictures
+                listOf("AI scene filter, score %.2f, %d picture%s".format(
+                    java.util.Locale.US, s.peak, s.pictures, if (s.pictures == 1) "" else "s")))
         }
     val signature = hints.joinToString { "${it.kind}${it.startMs}-${it.endMs}" }
     if (hints.isEmpty() || signature == cleanAiSentHintsSignature) return

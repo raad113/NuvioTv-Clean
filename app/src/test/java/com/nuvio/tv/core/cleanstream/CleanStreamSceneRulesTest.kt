@@ -36,8 +36,15 @@ class CleanStreamSceneRulesTest {
     @Test fun kissingUnderTheNewThresholdIsIgnored() =
         assertTrue(CleanStreamSceneRules.scenes(listOf(f(10), f(12, kiss = 0.55f), f(14, kiss = 0.55f), f(16, kiss = 0.55f), f(18))).isEmpty())
 
-    @Test fun oneStrongSexPictureStillCounts() =
-        assertEquals(AiSceneKind.SEX, CleanStreamSceneRules.scenes(listOf(f(10), f(12, sex = 0.8f), f(14))).single().kind)
+    // Clayface (December 2026): clay and skin textures gave 35 one-picture "sex" scenes. One
+    // picture is never enough for sex, however sure
+    @Test fun oneSexPictureIsNeverAScene() {
+        assertTrue(CleanStreamSceneRules.scenes(listOf(f(10), f(12, sex = 0.8f), f(14))).isEmpty())
+        assertTrue(CleanStreamSceneRules.scenes(listOf(f(10), f(12, sex = 0.99f), f(14))).isEmpty())
+        val two = CleanStreamSceneRules.scenes(listOf(f(10), f(12, sex = 0.6f), f(14, sex = 0.5f), f(16))).single()
+        assertEquals(AiSceneKind.SEX, two.kind)
+        assertEquals(2, two.pictures)
+    }
 
     private fun box(label: String, score: Float) = AiBox(label, score, 0f, 0f, 0.1f, 0.1f)
 
@@ -57,10 +64,13 @@ class CleanStreamSceneRulesTest {
         assertEquals(0.9f, out.getValue(AiSceneKind.NUDITY), 0.001f)
     }
 
-    @Test fun bodyCheckKeepsVerySureSexWithoutBareParts() {
-        val out = CleanStreamSceneRules.bodyCheck(mapOf(AiSceneKind.SEX to 0.9f, AiSceneKind.NUDITY to 0.2f), emptyList())
-        assertEquals(0.9f, out.getValue(AiSceneKind.SEX), 0.001f)
+    // A very sure sex score no longer skips the body check (Clayface: clay scored 0.9 as sex)
+    @Test fun bodyCheckClearsSureSexWithoutBareParts() {
+        val out = CleanStreamSceneRules.bodyCheck(mapOf(AiSceneKind.SEX to 0.95f, AiSceneKind.NUDITY to 0.2f), emptyList())
+        assertTrue(out.getValue(AiSceneKind.SEX) < CleanStreamSceneRules.THRESHOLDS.getValue(AiSceneKind.SEX))
         assertEquals(0.2f, out.getValue(AiSceneKind.NUDITY), 0.001f)
+        val bare = CleanStreamSceneRules.bodyCheck(mapOf(AiSceneKind.SEX to 0.95f), listOf(box("FEMALE_BREAST_EXPOSED", 0.3f)))
+        assertEquals(0.95f, bare.getValue(AiSceneKind.SEX), 0.001f)
     }
 
     @Test fun bodyCheckLowersUnsureSexWithoutBareParts() {
@@ -85,7 +95,7 @@ class CleanStreamSceneRulesTest {
     }
 
     @Test fun longCleanBreakMakesTwoScenes() {
-        val frames = listOf(f(10), f(12, sex = 0.9f), f(14), f(16), f(18), f(20), f(22, sex = 0.9f), f(24))
+        val frames = listOf(f(10), f(12, sex = 0.9f), f(14, sex = 0.9f), f(16), f(18), f(20), f(22), f(24, sex = 0.9f), f(26, sex = 0.9f), f(28))
         assertEquals(2, CleanStreamSceneRules.scenes(frames).size)
     }
 
@@ -99,12 +109,12 @@ class CleanStreamSceneRulesTest {
         assertEquals(0, CleanStreamSceneRules.scenes(listOf(f(10), f(12, nude = 0.91f), f(14))).size)
         // Two pictures over the line still make a scene
         assertEquals(1, CleanStreamSceneRules.scenes(listOf(f(10), f(12, nude = 0.6f), f(14, nude = 0.6f), f(16))).size)
-        // One sure sex picture is still enough
-        assertEquals(1, CleanStreamSceneRules.scenes(listOf(f(10), f(12, sex = 0.91f), f(14))).size)
+        // One sex picture is never enough (Clayface)
+        assertEquals(0, CleanStreamSceneRules.scenes(listOf(f(10), f(12, sex = 0.91f), f(14))).size)
     }
 
     @Test fun kindsAreSeparate() {
-        val scenes = CleanStreamSceneRules.scenes(listOf(f(10), f(12, sex = 0.9f, nude = 0.97f), f(14)))
+        val scenes = CleanStreamSceneRules.scenes(listOf(f(10), f(12, sex = 0.9f, nude = 0.97f), f(14, sex = 0.9f), f(16)))
         assertEquals(setOf(AiSceneKind.SEX, AiSceneKind.NUDITY), scenes.map { it.kind }.toSet())
     }
 
@@ -169,5 +179,13 @@ class CleanStreamSceneRulesTest {
         assertEquals(listOf(12_000L, 14_000L, 16_000L), CleanStreamSceneRules.gapFill(10_000, 18_000, avgReadMs = 300))
         assertTrue(CleanStreamSceneRules.gapFill(10_000, 14_000, avgReadMs = 300).isEmpty())
         assertTrue(CleanStreamSceneRules.gapFill(10_000, 18_000, avgReadMs = 900).isEmpty())
+    }
+
+    // Few key frames: two sure pictures 10 s apart with nothing between count for each other
+    // (the blur joins them); with a clean picture between them, two single pictures (no scene)
+    @Test fun sparsePicturesWithNothingBetweenCountTogether() {
+        val sparse = CleanStreamSceneRules.scenes(listOf(f(0), f(10, sex = 0.9f), f(20, sex = 0.9f), f(22)))
+        assertEquals(listOf(2, 2), sparse.map { it.pictures })
+        assertTrue(CleanStreamSceneRules.scenes(listOf(f(0), f(10, sex = 0.9f), f(15), f(20, sex = 0.9f), f(22))).isEmpty())
     }
 }
