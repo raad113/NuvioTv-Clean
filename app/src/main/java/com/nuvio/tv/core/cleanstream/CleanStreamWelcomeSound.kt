@@ -5,10 +5,10 @@ import android.media.MediaPlayer
 import com.nuvio.tv.R
 
 /**
- * NuvioTv-Clean: the welcome sound with the welcome animation after a correct PIN.
- * The viewer chooses it in Settings > Nuvio Clean: the "logo reveal" sound by default
- * (the owner's pick, December 2026; original, tools/make_logo_welcome_sound.py, timed to
- * the welcome animation), the first chime, or off.
+ * NuvioTv-Clean: the sound of the opening animation (CleanStreamOpeningIntro).
+ * The viewer chooses it in Settings > Nuvio Clean, "Opening sound": Shimmer by default
+ * (original, tools/make_opening_sound.py, timed to the opening animation), the first
+ * chime, or off.
  */
 object CleanStreamWelcomeSound {
     /** In the order the settings row cycles through. */
@@ -23,7 +23,7 @@ object CleanStreamWelcomeSound {
     }
 
     private fun resource(style: String): Int? = when (style) {
-        "logo" -> R.raw.nuvio_clean_welcome_logo
+        "logo" -> R.raw.nuvio_clean_opening
         "chime" -> R.raw.nuvio_clean_welcome
         else -> null
     }

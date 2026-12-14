@@ -82,7 +82,7 @@ Every new build is first published as a **Nightly** for testing. Once it has bee
 ### 👨‍👩‍👧 Profiles for everyone
 
 - **A PIN for each profile**, entered on a round dial with just the arrows and OK.
-- **A welcome for each profile**: curtains open on the profile's picture and name, with a choice of sounds.
+- **An opening animation** with the Nuvio Clean logo and its own sound each time the app opens (it can be turned off).
 - **Profile pictures** in a friendly set of animals, characters and fun icons.
 - **Arabic or English for each profile.** Menus, messages and film information follow the profile's language.
 
@@ -237,7 +237,7 @@ https://github.com/raad113/nuviotv-clean/releases/latest/download/NuvioTv-Clean.
 #### 👨‍👩‍👧 ملف شخصي لكل فرد
 
 - **رمز سري لكل ملف**، يُدخل على قرص دائري بالأسهم وزر OK فقط.
-- **ترحيب لكل ملف:** ستارة تنفتح على صورة الملف واسمه، مع أصوات تختار منها.
+- **حركة افتتاح:** شعار نوفيو كلين بصوته الخاص في كل مرة يُفتح فيها التطبيق (يمكن إيقافها).
 - **صور للملفات الشخصية** فيها حيوانات وشخصيات ورموز مرحة.
 - **العربية أو الإنجليزية لكل ملف:** القوائم والرسائل ومعلومات الأفلام تتبع لغة الملف.
 

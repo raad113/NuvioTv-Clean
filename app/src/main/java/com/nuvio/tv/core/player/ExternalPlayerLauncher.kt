@@ -93,6 +93,8 @@ object ExternalPlayerLauncher {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
 
+            // NuvioTv-Clean: coming back from it doesn't play the opening animation
+            com.nuvio.tv.core.cleanstream.CleanStreamOpening.onOwnLaunch(android.os.SystemClock.elapsedRealtime())
             context.startActivity(intent)
             true
         } catch (e: Exception) {

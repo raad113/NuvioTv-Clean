@@ -264,7 +264,6 @@ fun ProfileSelectionScreen(
         val theme = profileThemes[pid]
         theme?.brandWordmarkResource
     }
-    var welcomeProfile by remember { mutableStateOf<UserProfile?>(null) }
     // NuvioTv-Clean: a profile just created in Settings > Profiles: offer to open it
     var openNewProfile by remember { mutableStateOf<UserProfile?>(null) }
     var openAfterPinFor by remember { mutableStateOf<Int?>(null) }
@@ -275,7 +274,6 @@ fun ProfileSelectionScreen(
                 id = profileId,
                 onComplete = onProfileSelected,
                 onFailure = {
-                    welcomeProfile = null
                     pinOverlayState = null
                     onProfileSelectionFailed()
                     profileActionMessage = context.getString(R.string.account_error_generic_retry)
@@ -423,10 +421,10 @@ fun ProfileSelectionScreen(
                             if (profilePinEnabled[profile.id] == true) {
                                 pinOverlayError = null
                                 pinOverlayState = ProfilePinOverlayState.Unlock(profile)
-                            } else if (welcomeProfile == null) {
-                                // NuvioTv-Clean: the same welcome (curtains and sound) for a
-                                // profile without a PIN, then into the app (the owner's request)
-                                welcomeProfile = profile
+                            } else {
+                                // NuvioTv-Clean: straight into the app (the curtain welcome was
+                                // replaced by the opening animation, December 2026)
+                                selectProfile(profile.id)
                             }
                         }
                     },
@@ -482,11 +480,10 @@ fun ProfileSelectionScreen(
                                     result.onSuccess { verify ->
                                         if (verify.unlocked) {
                                             pinOverlayError = null
-                                            // NuvioTv-Clean: a short welcome, then into the app. The PIN
-                                            // screen stays under it until the welcome ends: closing it here
-                                            // showed the profile cards for a moment while the curtains
-                                            // were still drawing shut (December 2026)
-                                            welcomeProfile = activePinOverlay.profile
+                                            // NuvioTv-Clean: straight into the app. The PIN screen stays
+                                            // until the app moves on: closing it here showed the profile
+                                            // cards for a moment
+                                            selectProfile(activePinOverlay.profile.id)
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
                                                 context.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
@@ -570,18 +567,6 @@ fun ProfileSelectionScreen(
                     com.nuvio.tv.core.cleanstream.CleanStreamProfileSwitch.request()
                 },
                 onStay = { openNewProfile = null },
-            )
-        }
-
-        welcomeProfile?.let { profile ->
-            ProfileWelcomeOverlay(
-                profile = profile,
-                avatarImageUrl = profile.avatarId?.let { avatarImageUrlsById[it] },
-                onEnter = { selectProfile(profile.id) },
-                onFinished = {
-                    welcomeProfile = null
-                    pinOverlayState = null
-                },
             )
         }
 

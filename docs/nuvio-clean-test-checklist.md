@@ -151,11 +151,14 @@ scenes. One with two scenes close together is best.
 
 ## 9. Added in December 2026
 
-1. **Welcome after the PIN:** enter a correct PIN. Teal curtains close and open;
-   the profile picture and "Welcome, name" fly in spinning and snap into place
-   between blinking lights, "Nuvio Clean" and "Made with ♥ by Raad" appear, a
-   light sweeps across, then Home opens. The chosen sound plays (Settings > Nuvio Clean > Welcome sound: Shimmer, Chime,
-   Off; pressing the row plays the sound). The remote does nothing while it plays. Choosing a profile without a PIN plays the same welcome.
+1. **Opening animation:** open the app. The play logo's outline traces round in
+   light and fills, "nuvio clean" rises under it, a light sweeps across, "Made with
+   ♥ by Raad" shows at the bottom, then it zooms away (about 3.5 s) with the chosen
+   sound (Settings > Nuvio Clean > Opening sound: Shimmer, Chime, Off; pressing the
+   row plays it). Press Home on the remote and open the app again: it plays again.
+   Any button skips it and does nothing else. Play a film in an outside player and
+   come back: no opening. A correct PIN goes straight into the app (no curtains).
+   Settings > Nuvio Clean > Opening animation Off: nothing plays.
 2. **New profile:** create one. It asks "Who is this profile for?" (Family /
    Adults). The picture picker starts with Cute animals, Characters,
    Cinema and Fun. After about 10 seconds the new profile has the CleanStream

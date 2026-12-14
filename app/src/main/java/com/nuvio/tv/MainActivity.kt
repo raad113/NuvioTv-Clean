@@ -1316,6 +1316,15 @@ open class MainActivity : ComponentActivity() {
                             modifier = Modifier.graphicsLayer { alpha = splashAlpha }
                         )
                     }
+                    // NuvioTv-Clean: the opening animation over everything, each time the
+                    // app comes to the screen (CleanStreamOpening decides; keys skip it in
+                    // dispatchKeyEvent, so it never takes focus from the screen underneath)
+                    val openingVisible by com.nuvio.tv.core.cleanstream.CleanStreamOpening.visible.collectAsState()
+                    if (openingVisible) {
+                        com.nuvio.tv.ui.components.CleanStreamOpeningIntro(
+                            onFinished = { com.nuvio.tv.core.cleanstream.CleanStreamOpening.finish() }
+                        )
+                    }
                     }
                 }
                 }
@@ -1400,6 +1409,13 @@ open class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        // NuvioTv-Clean: a tap skips the opening animation
+        if (com.nuvio.tv.core.cleanstream.CleanStreamOpening.visible.value) {
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                com.nuvio.tv.core.cleanstream.CleanStreamOpening.finish()
+            }
+            return true
+        }
         val taps = cleanTouchTaps
         if (taps != null && taps.onTouch(window.decorView, ev)) {
             val cancel = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
@@ -1410,7 +1426,23 @@ open class MainActivity : ComponentActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    // NuvioTv-Clean: the key that skipped the opening; its key-up is used up too, or it
+    // would press the item underneath (TV buttons act on key-up)
+    private var openingSkipKey: Int? = null
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (com.nuvio.tv.core.cleanstream.CleanStreamOpening.visible.value) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                openingSkipKey = event.keyCode
+                com.nuvio.tv.core.cleanstream.CleanStreamOpening.finish()
+            }
+            return true
+        }
+        if (openingSkipKey != null && event.keyCode == openingSkipKey) {
+            if (event.action == KeyEvent.ACTION_UP) openingSkipKey = null
+            return true
+        }
+        openingSkipKey = null
         if (ambientIdleController.consumeKeyEvent(event)) return true
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (longPressBackHeld.value) {
@@ -1437,6 +1469,11 @@ open class MainActivity : ComponentActivity() {
         // tracked; onActivityResult keeps it for a completion or dismisses it otherwise.
         externalPlaybackTracker.raiseAutoNextOverlayOnReturn()
         super.onStart()
+        // NuvioTv-Clean: the opening animation, unless the app is coming back from something it opened
+        com.nuvio.tv.core.cleanstream.CleanStreamSettings.init(this)
+        com.nuvio.tv.core.cleanstream.CleanStreamOpening.onStart(
+            com.nuvio.tv.core.cleanstream.CleanStreamSettings.current.openingIntro
+        )
         startupSyncService.startPeriodicSurfacePulls()
         androidTvChannelSyncService.onForegroundChanged(true)
     }
@@ -1444,6 +1481,10 @@ open class MainActivity : ComponentActivity() {
     override fun onStop() {
         externalPlaybackTracker.onExternalPlayerCoveredApp()
         super.onStop()
+        com.nuvio.tv.core.cleanstream.CleanStreamOpening.onStop(
+            android.os.SystemClock.elapsedRealtime(),
+            isChangingConfigurations,
+        )
         startupSyncService.stopPeriodicSurfacePulls()
         // App going to background (e.g. user returning to the launcher): reconcile the
         // Continue Watching channel once so Projectivy repaints it with fresh progress.
@@ -1453,6 +1494,14 @@ open class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         PluginRuntimeHooks.onActivityDestroy()
+    }
+
+    // NuvioTv-Clean: this app opened a screen or another app (an outside player, the update
+    // installer, a sign-in page...): coming back from it doesn't play the opening animation.
+    // startActivity and the result launchers all come through here
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        com.nuvio.tv.core.cleanstream.CleanStreamOpening.onOwnLaunch(android.os.SystemClock.elapsedRealtime())
+        super.startActivityForResult(intent, requestCode, options)
     }
 }
 

@@ -62,6 +62,8 @@ internal object SyncLog {
                 }
                 if (send.resolveActivity(appContext.packageManager) != null) {
                     val chooser = Intent.createChooser(send, "Share audio sync log").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    // NuvioTv-Clean: coming back from it doesn't play the opening animation
+                    com.nuvio.tv.core.cleanstream.CleanStreamOpening.onOwnLaunch(android.os.SystemClock.elapsedRealtime())
                     if (runCatching { appContext.startActivity(chooser) }.isSuccess) return
                 }
                 // Most TVs have no app to share to: save the log and copy it, as AutoSync's debug log does.

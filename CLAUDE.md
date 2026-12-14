@@ -180,14 +180,29 @@ posters slide like film in a projector, `PinFilmStripBackdrop`, from the server'
 TMDB "Family" row mixed with new PG/PG-13 "Action (PG-13)" and "Drama (PG-13)" rows, without films not for children) shows one row: 1 2 3, 4 5 6 or
 7 8 9 (with 0 under it). ▲/▼ change the row (stopping at 1 2 3 and 7 8 9, no wrapping round); ◄ enters the row's left number,
 OK the middle one, ► the right one; ▼ on the 7 8 9 row enters 0. The wheel stays on its row after a number is entered; only ▲/▼ move it. Nothing shows which one was entered.
-After a correct PIN, or straight away when a profile without a PIN is chosen, a short welcome plays (`ProfileWelcomeOverlay`, "curtain call" in teal, the owner's pick B1: teal velvet curtains close and sweep open on the picture and "Welcome, name" in mint between blinking marquee bulbs. As the curtains open, the picture and the name fly in from the sides, spinning and blurred, and snap into place at 1.7 s (the motion of the white "logo reveal" tried in build 156; the owner kept the curtains and the dark teal stage), then "Nuvio Clean" and "Made with ♥ by Raad" (Arabic "صُنع بـ ♥ بواسطة رعد") fade in under the name and a light flare sweeps; the sign stays about 3.5 s so it can be read, then it zooms in, the pelmet lifts and Home opens at 6.1 s (about 7 s in all; made longer at the owner's request). Sound (Shimmer timed to it, `tools/make_logo_welcome_sound.py`): Settings > Nuvio Clean > "Welcome sound" (pressing the row changes it and plays it): Shimmer (default), Chime or Off, `CleanStreamWelcomeSound`. Saudi-style and real-oud sounds were tried and dropped; Mohammed Abdu and stock-video sounds were declined for copyright). Back deletes one (with none entered it closes). The boxes are plain white lines that change at once (no theme-coloured ring, no
+After a correct PIN, or straight away when a profile without a PIN is chosen, the app opens (the curtain welcome, `ProfileWelcomeOverlay`, was removed in December 2026: the opening animation replaced it, the owner's choice). Back deletes one (with none entered it closes). The boxes are plain white lines that change at once (no theme-coloured ring, no
 cross-fade), the blinking cursor is read only when drawing, and the dial keeps its space when
 hidden after the 4th number: the dial and boxes had flickered on each press (December 2026). After
-the 4th number the boxes stay filled while the PIN is checked, and the PIN screen stays under the
-welcome until it ends (closing it at once showed the profile cards for a moment as the curtains
-closed). No on-screen keyboard on a
+the 4th number the boxes stay filled while the PIN is checked, and the PIN screen stays until the
+app moves on (closing it at once showed the profile cards for a moment). No on-screen keyboard on a
 TV: the overlay takes the remote's keys itself and the hidden text field is
 focused only after a tap (touch screens). Number keys still work.
+
+**Opening animation (the owner's choice, December 2026: "like Netflix and Prime Video", our own logo,
+colours and sound).** Each time the app comes to the screen (a fresh start, or back from another app or
+the TV's home screen; the owner: "every run"), about 3.5 s over everything (`CleanStreamOpeningIntro`,
+drawn in Compose, no video): the night-blue stage with the banner's teal glow, the play mark's outline
+traces round in light and fills (green to teal, white arrow), "nuvio" and "clean" rise under it, a light
+flare sweeps, "Made with ♥ by Raad" (Arabic "صُنع بـ ♥ بواسطة رعد") fades in at the bottom, then it zooms
+towards the viewer and the app is underneath. Not after coming back from something the app opened
+itself (outside player, installer, sign-in pages: `startActivityForResult` in MainActivity and
+`ExternalPlayerLauncher` call `CleanStreamOpening.onOwnLaunch`; counts when the app is covered within
+10 s) and not when the screen is redrawn for a language change (`CleanStreamOpening`, pure Kotlin,
+tested). Any button (or a tap) skips it; keys are caught in `dispatchKeyEvent`, so it never takes focus,
+and the skipping key's key-up is used up too. Settings > Nuvio Clean: "Opening animation" On/Off (whole
+TV; turning it on shows it) and "Opening sound": Shimmer (default, `tools/make_opening_sound.py`, timed to
+it), Chime or Off (`CleanStreamWelcomeSound`). Saudi-style and real-oud sounds were tried and dropped
+for the old welcome; Mohammed Abdu and stock-video sounds were declined for copyright.
 
 **Profile pictures.** Besides Nuvio's own, the avatar picker has Nuvio Clean's set
 first (Cute animals, Characters, Cinema, Fun: 60 Fluent Emoji from the skip server,
@@ -449,8 +464,8 @@ without its own language uses the first start's answer (`setDefault`), else Engl
 before, it kept the last profile's language. Appearance > Language also sets Nuvio
 Clean's language for the open profile (`followAppLanguage`). Collection and folder
 names from the server are translated when drawn (`CleanStreamTitles`, by English name;
-names the viewer made stay as they are). The welcome is drawn left to right in every
-language (in Arabic the mirrored layout moved the curtains over the sign). Not
+names the viewer made stay as they are). The opening animation is drawn left to right in every
+language (in Arabic the mirrored layout had moved the old welcome's curtains over the sign). Not
 translated yet: Nuvio Clean's settings screen texts, Trakt list names inside folders.
 
 **Stream screen (choosing a copy).** A ratings box under the title: MDBList's ratings

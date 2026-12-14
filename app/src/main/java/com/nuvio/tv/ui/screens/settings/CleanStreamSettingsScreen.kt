@@ -273,13 +273,30 @@ fun CleanStreamSettingsContent(
                             modifier = Modifier
                         )
                     }
+                    item(key = "cleanstream_opening_intro") {
+                        SettingsToggleRow(
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Opening animation", "حركة الافتتاح"),
+                            subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
+                                "The Nuvio Clean logo and sound each time the app opens or you come back to it. Any button skips it",
+                                "شعار نوفيو كلين وصوته في كل مرة يُفتح فيها التطبيق أو تعود إليه. أي زر يتخطاه",
+                            ),
+                            checked = config.openingIntro,
+                            onToggle = {
+                                val on = !config.openingIntro
+                                CleanStreamSettings.setOpeningIntro(on)
+                                // Turned on: show it straight away
+                                if (on) com.nuvio.tv.core.cleanstream.CleanStreamOpening.preview()
+                            },
+                            modifier = Modifier
+                        )
+                    }
                     item(key = "cleanstream_welcome_sound") {
                         val sound = com.nuvio.tv.core.cleanstream.CleanStreamWelcomeSound
                         SettingsActionRow(
-                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Welcome sound", "صوت الترحيب"),
+                            title = com.nuvio.tv.core.cleanstream.CleanText.t("Opening sound", "صوت الافتتاح"),
                             subtitle = com.nuvio.tv.core.cleanstream.CleanText.t(
-                                "Plays with the welcome animation after a correct PIN. Press to change it (you hear it straight away)",
-                                "يُعزف مع حركة الستارة بعد إدخال رمز صحيح. اضغط لتغييره (تسمعه مباشرة)",
+                                "Plays with the opening animation. Press to change it (you hear it straight away)",
+                                "يُعزف مع حركة الافتتاح. اضغط لتغييره (تسمعه مباشرة)",
                             ),
                             value = sound.label(config.welcomeSoundStyle),
                             onClick = {

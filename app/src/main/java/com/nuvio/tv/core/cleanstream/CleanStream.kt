@@ -94,10 +94,12 @@ data class CleanStreamConfig(
     val aiBlurAll: Boolean = true,
     /** Editors' test: play films as if nobody had marked them, so only the AI hides scenes. */
     val aiAloneTest: Boolean = false,
-    /** The welcome sound with the welcome animation after a correct PIN (on by default). */
+    /** The opening sound with the opening animation (on by default). */
     val welcomeSound: Boolean = true,
-    /** Which welcome sound: "logo" (default), "chime" or "off" (CleanStreamWelcomeSound). */
+    /** Which opening sound: "logo" (Shimmer, default), "chime" or "off" (CleanStreamWelcomeSound). */
     val welcomeSoundStyle: String = "logo",
+    /** The opening animation each time the app comes to the screen (whole TV, on by default). */
+    val openingIntro: Boolean = true,
     /** Per profile: a "My Library" row on Home (on by default; the owner's request, December 2026). */
     val libraryRow: Boolean = true,
     /**
@@ -268,6 +270,7 @@ object CleanStreamSettings {
     private const val KEY_AI_SCENES = "ai_scenes_enabled"
     private const val KEY_WELCOME_SOUND = "welcome_sound"
     private const val KEY_WELCOME_SOUND_STYLE = "welcome_sound_style"
+    private const val KEY_OPENING_INTRO = "opening_intro"
 
     /** The Nuvio profile whose subtitle-muting settings are in use. */
     private var activeProfileId: Int = 1
@@ -322,12 +325,18 @@ object CleanStreamSettings {
             // The new "logo reveal" sound unless the viewer chose another (December 2026)
             welcomeSoundStyle = p.getString(KEY_WELCOME_SOUND_STYLE, null)
                 ?.takeIf { it in CleanStreamWelcomeSound.STYLES } ?: "logo",
+            openingIntro = p.getBoolean(KEY_OPENING_INTRO, true),
         )
     }
 
     fun setWelcomeSoundStyle(style: String) {
         prefs?.edit()?.putString(KEY_WELCOME_SOUND_STYLE, style)?.putBoolean(KEY_WELCOME_SOUND, style != "off")?.apply()
         state.value = state.value.copy(welcomeSoundStyle = style, welcomeSound = style != "off")
+    }
+
+    fun setOpeningIntro(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_OPENING_INTRO, enabled)?.apply()
+        state.value = state.value.copy(openingIntro = enabled)
     }
 
     fun setWelcomeSound(enabled: Boolean) {
