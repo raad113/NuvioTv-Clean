@@ -2787,14 +2787,22 @@ private fun ProfilePinWheel(
     val digitSize = if (compactMode) 22.sp else 30.sp
     val arrowSize = if (compactMode) 11.sp else 15.sp
     val ink = Color(0xFFEEF2F8)
-    val inkSoft = Color(0xFF9AA6B8)
+    val inkSoft = Color.White.copy(alpha = 0.70f)
     val teal = Color(0xFF3FD0C9)
     val edge = size * 0.10f
+    // Where light catches the glass (upper left)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val glintCenter = with(density) { androidx.compose.ui.geometry.Offset((size * 0.30f).toPx(), (size * 0.18f).toPx()) }
+    val glintRadius = with(density) { (size * 0.55f).toPx() }
 
     @Composable
     fun Digit(text: String, modifier: Modifier = Modifier) {
         Text(
             text = text, color = ink, fontSize = digitSize, fontWeight = FontWeight.SemiBold,
+            // A soft shadow keeps the numbers readable over bright posters behind the glass
+            style = androidx.compose.ui.text.TextStyle(
+                shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.55f), blurRadius = 8f)
+            ),
             modifier = modifier
                 .clip(CircleShape)
                 .pointerInput(text) { detectTapGestures { onDigit(text.first()) } } // taps only: never takes the remote's focus
@@ -2808,11 +2816,29 @@ private fun ProfilePinWheel(
         Box(
             modifier = Modifier
                 .size(size)
-                .shadow(elevation = 16.dp, shape = CircleShape)
                 .clip(CircleShape)
-                // Grey (the owner tried dark green and went back to grey)
-                .background(Brush.radialGradient(listOf(Color(0xFF2E3A4E), Color(0xFF1C2431))))
-                .border(BorderStroke(2.dp, Color(0xFF34435A)), CircleShape),
+                // Clear glass, no grey (the owner's choice, December 2026; grey and dark green
+                // before): a thin see-through body that lets the film posters show through,
+                // light catching its top, and a bright rim fading towards the bottom
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.10f))
+                    )
+                )
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.18f), Color.Transparent),
+                        center = glintCenter,
+                        radius = glintRadius,
+                    )
+                )
+                .border(
+                    width = 1.5.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.60f), Color.White.copy(alpha = 0.15f), Color.White.copy(alpha = 0.35f))
+                    ),
+                    shape = CircleShape,
+                ),
             contentAlignment = Alignment.Center
         ) {
             // ▲: the row above (none on the first row, where ▲ does nothing)
@@ -2832,8 +2858,19 @@ private fun ProfilePinWheel(
                 modifier = Modifier
                     .size(size * 0.40f)
                     .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(Color(0xFF3A4A63), Color(0xFF263142))))
-                    .border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.14f)), CircleShape),
+                    // A smaller bead of the same glass
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.08f))
+                        )
+                    )
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.65f), Color.White.copy(alpha = 0.12f))
+                        ),
+                        shape = CircleShape,
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Digit(row[row.length / 2].toString())

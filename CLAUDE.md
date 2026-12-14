@@ -175,7 +175,7 @@ scene" tile; the Preview Sync panel hides its picture when a scene is near.
 **Profile PIN.** The owner's design, after Google TV: the code boxes show
 only lines and dots. A round "remote dial" under them (look A of the mock-ups,
 the owner's pick: numbers where they are pressed, the middle one in a centre
-button, 0 at the bottom, row dots beside it; grey (green was tried and dropped); behind it, and behind the profile choice too, three strips of family film
+button, 0 at the bottom, row dots beside it; clear glass with a bright rim and white numbers with a soft shadow, the posters showing through (the owner's choice, December 2026; grey and green were tried and dropped); behind it, and behind the profile choice too, three strips of family film
 posters slide like film in a projector, `PinFilmStripBackdrop`, from the server's
 TMDB "Family" row mixed with new PG/PG-13 "Action (PG-13)" and "Drama (PG-13)" rows, without films not for children) shows one row: 1 2 3, 4 5 6 or
 7 8 9 (with 0 under it). ▲/▼ change the row (stopping at 1 2 3 and 7 8 9, no wrapping round); ◄ enters the row's left number,
