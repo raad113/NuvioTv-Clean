@@ -75,7 +75,7 @@ Every new build is first published as a **Nightly** for testing. Once it has bee
 
 - **Nuvio Clean rows on Home**, such as *Clean and Ready* and *Recently Added Skips*, list titles with confirmed scenes.
 - **Shields on posters** tell you at a glance whether a title plays clean.
-- **Schedule and "Coming up".** Next episodes of your shows and release dates of films you follow, with a reminder on the day.
+- **Schedule and "Coming up".** Next episodes of your shows and release dates of films you follow, with a reminder on the day. A small bell at the top right of the screen lists reminders and new episodes; press Up from the top of any screen to reach it.
 - **My Library row** with the titles you saved, newest first.
 - **Ratings and age rating** (for example "PG-13 · 13+") before you press play.
 
@@ -230,7 +230,7 @@ https://github.com/raad113/nuviotv-clean/releases/latest/download/NuvioTv-Clean.
 
 - **صفوف نوفيو كلين في الصفحة الرئيسية**، مثل *نظيف وجاهز* و*أحدث المشاهد المضافة*، فيها أعمال مشاهدها مؤكدة.
 - **درع على الملصقات** يخبرك من النظرة الأولى إن كان العمل يُعرض نظيفًا.
-- **الجدول و"قريبًا":** الحلقات القادمة لمسلسلاتك ومواعيد صدور الأفلام التي تتابعها، مع تذكير في يومها.
+- **الجدول و"قريبًا":** الحلقات القادمة لمسلسلاتك ومواعيد صدور الأفلام التي تتابعها، مع تذكير في يومها. جرس صغير أعلى يمين الشاشة يعرض التذكيرات والحلقات الجديدة؛ اضغط للأعلى من أعلى أي شاشة للوصول إليه.
 - **صف مكتبتي** بالأعمال التي حفظتها، الأحدث أولًا.
 - **التقييمات والفئة العمرية** (مثل "PG-13 · 13+") قبل أن تبدأ المشاهدة.
 

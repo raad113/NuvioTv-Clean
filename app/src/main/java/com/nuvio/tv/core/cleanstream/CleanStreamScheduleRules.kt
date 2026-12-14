@@ -39,6 +39,11 @@ object CleanStreamScheduleRules {
         val episodeType: String? = null,
         val runtime: Int? = null,
         val addonBaseUrl: String? = null,
+        /**
+         * A show's episode that came out in the last few days when the entry already shows the
+         * next one (the reminders window keeps it for 3 days; TMDB moves on the day after).
+         */
+        val latest: Entry? = null,
     ) {
         val episodeCode: String? get() = if (season != null && episode != null) "S${season}E$episode" else null
     }
@@ -139,6 +144,35 @@ object CleanStreamScheduleRules {
                 (daysUntil(e.date, today)?.let { it in -3..0 } ?: false) &&
                 noticeKey(e) !in shown
         }
+
+    /** One line of the reminders window: [reminder] true when the viewer asked for it. */
+    data class Notice(val entry: Entry, val reminder: Boolean) {
+        val key: String get() = noticeKey(entry)
+    }
+
+    /** How long an item stays in the reminders window after its day: today and 3 days back. */
+    const val NOTICE_DAYS = 3L
+
+    /**
+     * The reminders window (the owner's choice, December 2026): reminders whose day has come
+     * and new episodes of followed shows out in the last [NOTICE_DAYS] days, without the ones
+     * the viewer closed ([dismissed] keys). Newest first, reminders before plain new episodes
+     * on the same day.
+     */
+    fun notices(entries: List<Entry>, reminders: Set<String>, dismissed: Set<String>, today: LocalDate): List<Notice> =
+        entries.flatMap { listOfNotNull(it, it.latest) }.distinctBy { noticeKey(it) }.mapNotNull { e ->
+            if (e.kind == Kind.ENDED) return@mapNotNull null
+            val days = daysUntil(e.date, today) ?: return@mapNotNull null
+            if (days !in -NOTICE_DAYS..0) return@mapNotNull null
+            if (noticeKey(e) in dismissed) return@mapNotNull null
+            val reminded = e.id in reminders
+            val newEpisode = e.type == "series" && (e.kind == Kind.EPISODE || e.kind == Kind.PREMIERE)
+            if (reminded || newEpisode) Notice(e, reminded) else null
+        }.sortedWith(
+            compareBy<Notice> { -(daysUntil(it.entry.date, today) ?: 0) }
+                .thenBy { if (it.reminder) 0 else 1 }
+                .thenBy { it.entry.title.lowercase() }
+        )
 
     /** The days of [month] as a 6 x 7 grid starting on Sunday; null outside the month. */
     fun monthGrid(year: Int, month: Int): List<LocalDate?> {

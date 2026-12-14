@@ -545,11 +545,7 @@ fun HomeScreen(
         profileId = cleanProfileId,
         profileName = viewModel.profileManager.activeProfile?.name,
     )
-    // NuvioTv-Clean: the Schedule's reminder card, once on the day
-    com.nuvio.tv.ui.components.CleanStreamReminderCard(
-        schedule = viewModel.cleanSchedule,
-        onOpen = { id, type, addonBaseUrl -> onNavigateToDetail(id, type, addonBaseUrl) },
-    )
+    // NuvioTv-Clean: reminders now show in the reminders window (CleanStreamNoticeBell)
 }
 
 @Composable

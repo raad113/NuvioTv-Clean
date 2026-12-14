@@ -18,6 +18,13 @@ object CleanStreamOpening {
     private val showing = MutableStateFlow(false)
     val visible: StateFlow<Boolean> = showing
 
+    private val openings = MutableStateFlow(0)
+    /**
+     * Counts each time the app really comes to the screen (whether or not the animation is on),
+     * not a return from something it opened nor a redraw: the reminders window opens then.
+     */
+    val opens: StateFlow<Int> = openings
+
     private var ownLaunchAt = 0L
     private var skipNextStart = false
 
@@ -35,6 +42,7 @@ object CleanStreamOpening {
 
     /** The app came to the screen: start the opening when it is on and the rules allow it. */
     fun onStart(enabled: Boolean) {
+        if (!skipNextStart) openings.value = openings.value + 1
         val play = enabled && !skipNextStart
         skipNextStart = false
         ownLaunchAt = 0L

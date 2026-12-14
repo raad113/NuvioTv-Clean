@@ -72,6 +72,42 @@ class CleanStreamScheduleRulesTest {
         assertFalse(CleanStreamScheduleRules.canRemind(e("tt1", "2026-12-01"), today))
     }
 
+    @Test fun reminderWindowHasRemindersAndNewEpisodes() {
+        val film = Entry(id = "tt9", type = "movie", title = "Film", kind = Kind.DIGITAL, date = "2026-12-05")
+        val otherFilm = Entry(id = "tt8", type = "movie", title = "Other film", kind = Kind.DIGITAL, date = "2026-12-05")
+        val list = CleanStreamScheduleRules.notices(
+            listOf(
+                e("tt1", "2026-12-03", title = "Old show"),   // new episode 2 days ago
+                e("tt2", "2026-12-05", title = "Today show"), // new episode today
+                e("tt3", "2026-12-01", title = "Too old"),    // 4 days ago: gone
+                e("tt4", "2026-12-07", title = "Not yet"),    // still ahead
+                e("tt5", "2026-12-05", kind = Kind.ENDED),
+                film, otherFilm,
+            ),
+            reminders = setOf("tt9", "tt1"),
+            dismissed = emptySet(),
+            today = today,
+        )
+        // Newest first, a reminder before a plain new episode on the same day; films only with a reminder
+        assertEquals(listOf("tt9", "tt2", "tt1"), list.map { it.entry.id })
+        assertEquals(listOf(true, false, true), list.map { it.reminder })
+    }
+
+    @Test fun reminderWindowForgetsClosedItems() {
+        val show = e("tt1", "2026-12-05")
+        val closed = setOf(CleanStreamScheduleRules.noticeKey(show))
+        assertTrue(CleanStreamScheduleRules.notices(listOf(show), emptySet(), closed, today).isEmpty())
+        // The next episode is a new item
+        assertEquals(1, CleanStreamScheduleRules.notices(listOf(e("tt1", "2026-12-12").copy(latest = e("tt1", "2026-12-04"))), emptySet(), closed, today).size)
+    }
+
+    @Test fun reminderWindowKeepsLastEpisodeWhenTheNextIsKnown() {
+        // TMDB already gives next week's episode; the one from yesterday stays in the window
+        val show = e("tt1", "2026-12-11").copy(latest = e("tt1", "2026-12-04").copy(episode = 3))
+        val list = CleanStreamScheduleRules.notices(listOf(show), emptySet(), emptySet(), today)
+        assertEquals(listOf("2026-12-04"), list.map { it.entry.date })
+    }
+
     @Test fun monthGridStartsOnSunday() {
         val grid = CleanStreamScheduleRules.monthGrid(2026, 12) // 1 Dec 2026 is a Tuesday
         assertEquals(42, grid.size)

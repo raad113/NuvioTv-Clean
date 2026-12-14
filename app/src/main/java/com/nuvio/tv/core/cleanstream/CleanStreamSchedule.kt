@@ -75,6 +75,7 @@ class CleanStreamSchedule @Inject constructor(
         val profile = profileId
         if (profile != lastProfile) {
             _reminders.value = prefs.getStringSet("reminders_$profile", emptySet()).orEmpty().toSet()
+            _dismissed.value = prefs.getStringSet("dismissed_$profile", emptySet()).orEmpty().toSet()
             _entries.value = emptyList()
         }
         if (!force && profile == lastProfile && now - lastRefresh < 30 * 60_000L && _entries.value.isNotEmpty()) return
@@ -107,13 +108,29 @@ class CleanStreamSchedule @Inject constructor(
         return on
     }
 
-    /** Reminders whose day has come and that were not shown yet (see dueReminders). */
-    fun dueReminders(): List<Entry> {
-        val shown = prefs.getStringSet("shown_$profileId", emptySet()).orEmpty()
-        return CleanStreamScheduleRules.dueReminders(_entries.value, _reminders.value, shown, LocalDate.now())
+    /** True once the open profile's Schedule has loaded (the reminders window waits for it). */
+    fun loadedForActive(): Boolean = _loadedFor.value == profileId
+
+    private val _dismissed = MutableStateFlow<Set<String>>(emptySet())
+    /** Items of the reminders window the viewer closed (title and date), for the open profile. */
+    val dismissed: StateFlow<Set<String>> = _dismissed.asStateFlow()
+
+    /** The reminders window: reminders whose day has come and new episodes of followed shows. */
+    fun notices(today: LocalDate = LocalDate.now()): List<CleanStreamScheduleRules.Notice> =
+        CleanStreamScheduleRules.notices(_entries.value, _reminders.value, _dismissed.value, today)
+
+    /** Keys the reminders window has already shown (its number counts the others). */
+    fun seenKeys(): Set<String> = prefs.getStringSet("shown_$profileId", emptySet()).orEmpty()
+
+    /** The viewer closed this item of the reminders window. */
+    fun dismiss(notice: CleanStreamScheduleRules.Notice) {
+        val key = "dismissed_$profileId"
+        val now = (_dismissed.value + notice.key).toList().takeLast(200).toSet()
+        _dismissed.value = now
+        prefs.edit().putStringSet(key, now).apply()
     }
 
-    /** The Home card showed these: never again for the same date. */
+    /** The reminders window showed these (its number counts the others). */
     fun markShown(entries: List<Entry>) {
         val key = "shown_$profileId"
         val shown = prefs.getStringSet(key, emptySet()).orEmpty().toMutableSet()
@@ -197,6 +214,27 @@ class CleanStreamSchedule @Inject constructor(
             episodeType = ep?.optString("episode_type")?.takeIf { it.isNotBlank() },
             runtime = ep?.optInt("runtime")?.takeIf { it > 0 },
             addonBaseUrl = f.addonBaseUrl,
+            // The episode out in the last days, when the entry already shows the next one
+            // (the reminders window keeps it for 3 days)
+            latest = if (useNext && last != null &&
+                (CleanStreamScheduleRules.daysUntil(last.optString("air_date"), today) ?: 1L) in -CleanStreamScheduleRules.NOTICE_DAYS..-1L
+            ) {
+                Entry(
+                    id = f.id,
+                    type = "series",
+                    title = show.optString("name").ifBlank { f.name },
+                    poster = image(show.optString("poster_path"), "w342") ?: f.poster,
+                    backdrop = image(show.optString("backdrop_path"), "w1280") ?: f.background,
+                    still = image(last.optString("still_path"), "w780"),
+                    network = show.optJSONArray("networks")?.optJSONObject(0)?.optString("name")?.takeIf { it.isNotBlank() },
+                    kind = Kind.EPISODE,
+                    date = last.optString("air_date").takeIf { it.isNotBlank() },
+                    season = last.optInt("season_number").takeIf { it > 0 },
+                    episode = last.optInt("episode_number").takeIf { it > 0 },
+                    episodeName = last.optString("name").takeIf { it.isNotBlank() },
+                    addonBaseUrl = f.addonBaseUrl,
+                )
+            } else null,
         )
     }
 

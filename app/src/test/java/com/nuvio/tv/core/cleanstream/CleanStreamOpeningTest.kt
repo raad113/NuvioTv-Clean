@@ -64,6 +64,18 @@ class CleanStreamOpeningTest {
     }
 
     @Test
+    fun countsRealOpeningsOnlyForTheRemindersWindow() {
+        val before = o.opens.value
+        o.onStart(enabled = false)               // an opening even with the animation off
+        o.onOwnLaunch(nowMs = 1_000)
+        o.onStop(nowMs = 1_200, changingConfigurations = false)
+        o.onStart(enabled = true)                // back from something the app opened: not counted
+        o.onStop(nowMs = 9_000, changingConfigurations = true)
+        o.onStart(enabled = true)                // a redraw: not counted
+        assertTrue(o.opens.value == before + 1)
+    }
+
+    @Test
     fun notWhenTheScreenIsRedrawnForALanguageChange() {
         o.onStop(nowMs = 20_000, changingConfigurations = true)
         o.onStart(enabled = true)

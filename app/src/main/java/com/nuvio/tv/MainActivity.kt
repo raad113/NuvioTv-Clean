@@ -326,6 +326,10 @@ open class MainActivity : ComponentActivity() {
     @Inject
     lateinit var deepLinkHandler: DeepLinkHandler
 
+    // NuvioTv-Clean: the reminders window (bell at the top right)
+    @Inject
+    lateinit var cleanSchedule: com.nuvio.tv.core.cleanstream.CleanStreamSchedule
+
     @Inject
     lateinit var partyRepository: PartyRepository
 
@@ -1196,7 +1200,23 @@ open class MainActivity : ComponentActivity() {
                         LaunchedEffect(Unit) {
                             com.nuvio.tv.core.cleanstream.CleanStreamProfileSwitch.requests.collect { handleSwitchProfile() }
                         }
-                        Box(modifier = Modifier.fillMaxSize()) {
+                        val bannerOnTop = updateBannerState.showBanner && updateBannerState.update != null
+                        val cleanFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                // NuvioTv-Clean: Up from the top of a screen, with nowhere else to go,
+                                // reaches the reminders bell (the update banner goes first when shown)
+                                .onKeyEvent { event ->
+                                    if (bannerOnTop || event.type != KeyEventType.KeyDown || event.key != Key.DirectionUp) {
+                                        false
+                                    } else if (cleanFocusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Up)) {
+                                        true
+                                    } else {
+                                        com.nuvio.tv.ui.components.CleanStreamNoticeBell.focusFromTop()
+                                    }
+                                }
+                        ) {
                             CompositionLocalProvider(LocalNavViewModelStoreOwner provides navViewModelStoreOwner) {
                                 // Nuvio RS hook: optional top pill menu replaces the sidebar
                                 if (com.nuvio.tv.ui.reshaped.pillnav.rememberPillNavEnabled()) {
@@ -1263,6 +1283,30 @@ open class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
+
+                            // NuvioTv-Clean: the reminders window, on every screen but the player
+                            val cleanProfileId by profileManager.activeProfileId.collectAsState()
+                            com.nuvio.tv.ui.components.CleanStreamNoticeBell.Host(
+                                schedule = cleanSchedule,
+                                profileId = cleanProfileId,
+                                hidden = currentRoute?.startsWith("player/") == true ||
+                                    currentRoute == Screen.ProfileSelection.route ||
+                                    autoNextOverlay != null,
+                                onOpen = { entry ->
+                                    navController.navigate(
+                                        Screen.Detail.createRoute(
+                                            itemId = entry.id,
+                                            itemType = entry.type,
+                                            addonBaseUrl = entry.addonBaseUrl,
+                                            returnFocusSeason = entry.season,
+                                            returnFocusEpisode = entry.episode,
+                                        )
+                                    )
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 18.dp, end = 24.dp),
+                            )
 
                             val isTrailerPlaying by trailerPlayerPool.isTrailerPlaying.collectAsState()
                             LaunchedEffect(isTrailerPlaying) {
@@ -1444,6 +1488,15 @@ open class MainActivity : ComponentActivity() {
         }
         openingSkipKey = null
         if (ambientIdleController.consumeKeyEvent(event)) return true
+        // NuvioTv-Clean: remotes with a Guide, Info, Bookmark or Notifications key open the reminders window
+        if (event.keyCode == KeyEvent.KEYCODE_GUIDE || event.keyCode == KeyEvent.KEYCODE_INFO ||
+            event.keyCode == KeyEvent.KEYCODE_BOOKMARK || event.keyCode == KeyEvent.KEYCODE_NOTIFICATION
+        ) {
+            if (com.nuvio.tv.ui.components.CleanStreamNoticeBell.shown) {
+                if (event.action == KeyEvent.ACTION_UP) com.nuvio.tv.ui.components.CleanStreamNoticeBell.requestOpen()
+                return true
+            }
+        }
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (longPressBackHeld.value) {
                 if (event.action == KeyEvent.ACTION_UP) longPressBackHeld.value = false

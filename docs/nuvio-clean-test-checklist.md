@@ -17,6 +17,13 @@ scenes. One with two scenes close together is best.
    the build you want to test (1.0.<build number>).
 3. Open Settings > Nuvio Clean and check that the settings you had before
    are still there.
+4. **Reminders window:** a small bell should sit at the top right of Home
+   (not while a film plays). If a followed show has a new episode or a
+   reminder's day has come, the list under the bell should open by itself
+   for about 15 seconds after the opening animation, then shrink back to
+   the bell. Press Up from the top row of Home: focus should move to the
+   bell. Press OK to open the list, Right to reach ✕, OK on an item to open
+   it, and Back to close the list.
 
 ## 2. Children's profile: scenes are skipped by themselves
 

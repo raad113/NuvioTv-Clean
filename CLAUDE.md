@@ -504,8 +504,19 @@ screen (`ui/screens/schedule/`): the focused title large on the left (episode pi
 episode, when, network, Nuvio Clean shield line), on the right a List (Out this week /
 Today / Tomorrow / This week / Later / Not announced / Ended) or a Month grid. OK: Open
 (goes to that episode) and "Remind me". A TV app gets no notifications while closed, so a
-reminder is a card on Home on the day (or up to 3 days later), once per episode
-(`CleanStreamReminderCard`; reminders per profile on the TV). Home's "Coming up" row
+reminder shows in the **reminders window** (the owner's design, December 2026;
+`ui/components/CleanStreamNoticeBell.kt`, replaced the Home reminder card): a small glass bell at
+the top right of every screen but the player, with the number of new items. It lists reminders whose
+day has come and new episodes of followed shows (the episode out in the last 3 days is kept in
+`Entry.latest` after TMDB moves on), each for 3 days, with Open and ✕ (`CleanStreamScheduleRules.notices`,
+reminders and closed items per profile on the TV). It opens by itself for 15 s each time the app comes to
+the screen (after the opening animation, `CleanStreamOpening.opens`) when there is something to show, and
+for 10 s when a new item appears (a film playing: after it stops); it never takes focus by itself. No button
+is on every remote, so Up from the top of any screen reaches the bell (the update banner first when shown;
+the bell can't take focus otherwise, so ordinary moves never land on it), and Guide / Info / Bookmark /
+Notifications keys open it on remotes that have one (not Menu: that is the poster menu). OK opens or closes
+the list, Back closes it. TMDB gives days, not times, so an item arrives when its day comes (checked at
+midnight while the app is open). Home's "Coming up" row
 (up to 14, placed after the Nuvio Clean rows, `HomeViewModelCleanSchedule.kt`).
 A "My Library" row (Settings > Nuvio Clean, per profile, on by default (the owner's choice); newest
 added first, up to 30; "See all" opens Library) goes next to it.
