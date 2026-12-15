@@ -22,7 +22,8 @@ import javax.inject.Singleton
 /**
  * NuvioTv-Clean: film reminders by a real stream (the owner's choice, December 2026, after
  * nuvio-native-legacy's Agenda). A film's digital date often comes before any add-on has it, so
- * for each film with "Remind me" the TV asks the installed stream add-ons, every 6 hours while
+ * for each film with "Remind me" whose digital date has come, the TV asks the installed stream
+ * add-ons (never before that date; the owner's rule), every 6 hours while
  * the app is open and no film plays, whether they have it, and in 4K. A 4K stream = "Now
  * available in 4K"; streams without 4K for 14 days = "Now available in HD" (the owner's option 2,
  * so no reminder waits forever). The rules are `CleanStreamScheduleRules.filmCheck`; the result
@@ -59,6 +60,8 @@ class CleanStreamFilmWatch @Inject constructor(
         val now = System.currentTimeMillis()
         for (film in schedule.remindedFilms()) {
             if (paused || profileManager.activeProfileId.value != profile) return
+            // Not before its digital (at home) date: nothing found earlier counts
+            if (!CleanStreamScheduleRules.outAtHome(film, java.time.LocalDate.now())) continue
             val (state, checkedAt) = schedule.filmState(profile, film.id)
             if (state.found != null || now - checkedAt < CHECK_EVERY_MS) continue
             val best = bestHeight(film.id) ?: continue // add-ons couldn't be asked: try at the next tick

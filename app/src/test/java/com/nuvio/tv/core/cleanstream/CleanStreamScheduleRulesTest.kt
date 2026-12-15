@@ -107,6 +107,16 @@ class CleanStreamScheduleRulesTest {
         // ✕ closes it for good
         val closed = setOf(list[0].key)
         assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(film, show), setOf("tt9"), closed, today, found).map { it.entry.id })
+        // Not before its digital date, even when an add-on lists it
+        val early = film.copy(date = "2026-12-12")
+        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(early, show), setOf("tt9"), emptySet(), today, found).map { it.entry.id })
+        val cinema = film.copy(kind = Kind.CINEMA, date = null)
+        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(cinema, show), setOf("tt9"), emptySet(), today, found).map { it.entry.id })
+        // On the day itself it comes
+        val onTheDay = film.copy(date = "2026-12-05")
+        assertEquals(listOf("tt9", "tt2"), CleanStreamScheduleRules.notices(listOf(onTheDay, show), setOf("tt9"), emptySet(), today, found).map { it.entry.id })
+        assertFalse(CleanStreamScheduleRules.outAtHome(early, today))
+        assertTrue(CleanStreamScheduleRules.outAtHome(onTheDay, today))
         // Without a reminder a film never comes, even when found
         assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(film, show), emptySet(), emptySet(), today, found).map { it.entry.id })
     }

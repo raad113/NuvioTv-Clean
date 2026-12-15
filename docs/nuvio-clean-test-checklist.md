@@ -29,7 +29,9 @@ scenes. One with two scenes close together is best.
    that is already out at home and that your add-ons have in 4K. About a
    minute after the app opens, the list should say "Now available
    in 4K" for it. OK should open the film, and the reminder should be gone
-   from the Schedule afterwards. New-episode items should show one line of
+   from the Schedule afterwards. A reminded film whose digital
+   release date is still ahead should not show "Now available", even if
+   your add-ons already list it. New-episode items should show one line of
    the story. If "Add the recommended add-ons?" or the update banner is on
    screen, the list should wait until it is gone.
 

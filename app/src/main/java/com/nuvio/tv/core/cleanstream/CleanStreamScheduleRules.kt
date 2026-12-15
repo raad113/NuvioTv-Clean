@@ -140,6 +140,15 @@ object CleanStreamScheduleRules {
         return (digital ?: base.filter { it.type != 1 }.mapNotNull { parse(it.date) }.minOrNull())?.toString()
     }
 
+    /**
+     * A film is out at home once its digital date has come (today or before). Before that a
+     * stream the add-ons list (a cinema copy, a wrong match) doesn't count, and the film isn't
+     * asked about (the owner: "available when it is really available and after the date of
+     * digital release, not before").
+     */
+    fun outAtHome(entry: Entry, today: LocalDate): Boolean =
+        entry.type == "movie" && entry.kind == Kind.DIGITAL && (daysUntil(entry.date, today)?.let { it <= 0 } ?: false)
+
     /** A reminder can be set while the date is still ahead (or today). */
     fun canRemind(entry: Entry, today: LocalDate): Boolean =
         entry.kind != Kind.ENDED && (daysUntil(entry.date, today)?.let { it >= 0 } ?: (entry.kind == Kind.NO_DATE || entry.kind == Kind.CINEMA))
@@ -212,6 +221,8 @@ object CleanStreamScheduleRules {
             if (e.kind == Kind.ENDED) return@mapNotNull null
             // A reminded film comes when an add-on has a stream for it, not on its date
             if (e.type == "movie" && e.id in reminders) {
+                // ...and only once its digital (at home) date has come (the owner, December 2026)
+                if (!outAtHome(e, today)) return@mapNotNull null
                 val found = available[e.id] ?: return@mapNotNull null
                 val notice = Notice(e, true, found)
                 return@mapNotNull if (notice.key in dismissed) null else notice

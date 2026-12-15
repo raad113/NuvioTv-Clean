@@ -529,8 +529,10 @@ nuvio-native-legacy, "but be sure it is available as 4K"): for each film with "R
 installed stream add-ons (one request each, `getStreamsFromAddon`, not local plugins) every 6 hours while the
 app is open and no film plays (`CleanStreamFilmWatch`, `paused` from MainActivity). A stream named 2160p / 4K /
 UHD = "Now available in 4K"; streams without 4K for 14 days = "Now available in HD" (the owner's option 2, so no
-reminder waits forever; `CleanStreamScheduleRules.filmCheck`, `HD_WAIT_MS`). Film reminders no longer come on
-their TMDB date; a reminded film stays in the Schedule after its date until then (`outAtHomeSince`). In the
+reminder waits forever; `CleanStreamScheduleRules.filmCheck`, `HD_WAIT_MS`). Never before the film's digital (at home) date: the
+add-ons aren't asked earlier and nothing found earlier counts (`outAtHome`; the owner, after build 274: "available
+when it is really available and after the date of digital release, not before"). Film reminders no longer come on
+their TMDB date alone; a reminded film stays in the Schedule after its date until then (`outAtHomeSince`). In the
 window it comes first, with no day limit; Open goes to the film and ends the reminder, ✕ ends it too
 (`finishFilmReminder`). New-episode items show one line of the episode's story (`episodeOverview`). The window
 waits while "Add the recommended add-ons?", "What to skip" or the update banner is on screen (`busy`), and a
