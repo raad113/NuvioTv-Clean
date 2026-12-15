@@ -303,7 +303,8 @@ decoder, 20 dropped pictures of the film within 30 s stop it for that playback (
 rounds; `cleanAiHardwareDrops`, `...CleanStreamHealth.kt`): the owner saw sound and picture drift apart
 (Troy, build 246); the report's "Playback:" line gives "dropped pictures N". If the film still drops 20 pictures within 30 s while the AI filter runs any other way (from the
 screen), the AI filter stops for the rest of that film, keeping what it found, with a note on screen ("The film was
-stuttering, so the AI scene check stopped for this film...", the owner's request) (`cleanAiStutterStopped`,
+stuttering, so the AI scene check stopped for this film...", the owner's request; the editors' AI hint checks
+stop the same way, `cleanAiHintsStutterStopped`, after build 282) (`cleanAiStutterStopped`,
 `stopCleanStreamAiForStutter`; the owner's choice after I Play Rocky, build 277: 4K, 6 s a picture from the
 screen, 146 dropped pictures in 3 minutes, a tiny freeze every 2 s). A flag is kept while the
 TV's decoder is in use (`hardware_running`); found set at the next reader start with an Android crash record

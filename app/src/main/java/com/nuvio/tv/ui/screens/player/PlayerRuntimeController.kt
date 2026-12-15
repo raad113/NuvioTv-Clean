@@ -738,6 +738,9 @@ class PlayerRuntimeController(
     @Volatile internal var cleanAiHardwareDrops: Boolean = false
     /** NuvioTv-Clean: the AI filter stopped for this film because the film stuttered. */
     @Volatile internal var cleanAiStutterStopped: Boolean = false
+    /** NuvioTv-Clean: the editors' AI hint checks run for this film / stopped because it stuttered. */
+    @Volatile internal var cleanAiHintsActive: Boolean = false
+    @Volatile internal var cleanAiHintsStutterStopped: Boolean = false
     internal var cleanDropWindowAt: Long = 0L
     internal var cleanDropWindowStart: Int = 0
     // Skips as the server sent them, before lining them up with this copy of the film

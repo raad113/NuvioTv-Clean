@@ -62,6 +62,7 @@ private const val FRAME_WIDTH = 320
 
 /** Called on each progress tick. */
 internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
+    cleanAiHintsActive = false
     val config = CleanStreamSettings.current
     if (config.editorKey.isBlank() || !config.aiHintsEnabled || cleanAiDisabled) return
     // NuvioTv-Clean: paused while "Find scenes with AI (test)" runs. Both on one TV made each check
@@ -100,9 +101,13 @@ internal fun PlayerRuntimeController.checkCleanStreamAiHints(positionMs: Long) {
         cleanAiBigBest = 0f
         cleanAiBigBestLabel = null
         cleanAiNextStepMs = CleanStreamAiHintRules.FRAME_STEP_MS
+        cleanAiHintsStutterStopped = false
         com.nuvio.tv.core.cleanstream.CleanStreamNudeNet.startNewTitle()
         cleanDiag("AI hints: on; checking the picture every 3 s (${if (isUsingMpvEngine()) "mpv player: the picture can't be checked" else "normal player"})")
     }
+    // Stopped for this film because the film stuttered (the owner's choice, December 2026)
+    if (cleanAiHintsStutterStopped) return
+    cleanAiHintsActive = true
     // The big model downloads once in the background (editors with the AI setting on)
     CleanStreamNudeNet.ensureBigModel(context)
     if (!_uiState.value.isPlaying) return

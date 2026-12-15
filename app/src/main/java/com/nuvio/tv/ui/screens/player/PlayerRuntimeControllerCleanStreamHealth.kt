@@ -52,7 +52,10 @@ internal fun PlayerRuntimeController.cleanDroppedPictures(): Int =
 private fun PlayerRuntimeController.watchCleanStreamDroppedPictures(player: androidx.media3.exoplayer.ExoPlayer, now: Long) {
     val hardwareWatch = cleanAiReaderOnHardware && !cleanAiHardwareDrops
     val aiWatch = cleanAiScanJob?.isActive == true && !cleanAiStutterStopped
-    if (!hardwareWatch && !aiWatch) {
+    // The editors' AI hint checks (a screen copy every 3 s) made films stutter too (I Play Rocky,
+    // build 282, with the AI scene filter off: 20 dropped pictures in 12 s)
+    val hintsWatch = cleanAiHintsActive && !cleanAiHintsStutterStopped
+    if (!hardwareWatch && !aiWatch && !hintsWatch) {
         cleanDropWindowAt = 0L
         return
     }
@@ -71,8 +74,16 @@ private fun PlayerRuntimeController.watchCleanStreamDroppedPictures(player: andr
         if (hardwareWatch) {
             cleanAiHardwareDrops = true
             cleanDiag("AI filter: the film dropped $inWindow pictures in $seconds s while the reader used the TV's decoder (picture and sound can drift apart); the reader stops using it")
-        } else {
+        } else if (aiWatch) {
             stopCleanStreamAiForStutter(inWindow, seconds)
+        } else {
+            cleanAiHintsStutterStopped = true
+            cleanAiHintsActive = false
+            cleanDiag("AI hints: the film dropped $inWindow pictures in $seconds s while the picture was checked; the checks stop for this film so it plays smoothly")
+            showCleanStreamNotice(important = true, text = com.nuvio.tv.core.cleanstream.CleanText.t(
+                "The film was stuttering, so the AI picture check (editors) stopped for this film.",
+                "كان الفيلم يتقطّع، لذلك توقف فحص الصورة بالذكاء الاصطناعي (للمحررين) لهذا الفيلم.",
+            ))
         }
     }
 }
