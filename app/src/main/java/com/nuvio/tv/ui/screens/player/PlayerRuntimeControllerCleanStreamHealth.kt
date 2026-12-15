@@ -43,10 +43,16 @@ internal fun PlayerRuntimeController.cleanDroppedPictures(): Int =
  * NuvioTv-Clean: while the AI reader shares the TV's video decoder, the film must not suffer.
  * Many dropped pictures in a short time mean the decoder can't keep up with both, and picture
  * and sound drift apart (Troy, build 246, 4K Dolby Vision on a MediaTek TV): the reader then
- * stops using the TV's decoder for this playback ([cleanAiHardwareDrops]).
+ * stops using the TV's decoder for this playback ([cleanAiHardwareDrops]). If the film still
+ * drops as many while the AI filter runs any other way (from the screen), the AI filter stops
+ * for the rest of this film ([cleanAiStutterStopped]; the owner's choice after I Play Rocky,
+ * build 277: 4K, 6 s a picture from the screen, 146 dropped pictures in 3 minutes, a tiny
+ * freeze every 2 s).
  */
 private fun PlayerRuntimeController.watchCleanStreamDroppedPictures(player: androidx.media3.exoplayer.ExoPlayer, now: Long) {
-    if (!cleanAiReaderOnHardware || cleanAiHardwareDrops) {
+    val hardwareWatch = cleanAiReaderOnHardware && !cleanAiHardwareDrops
+    val aiWatch = cleanAiScanJob?.isActive == true && !cleanAiStutterStopped
+    if (!hardwareWatch && !aiWatch) {
         cleanDropWindowAt = 0L
         return
     }
@@ -59,8 +65,15 @@ private fun PlayerRuntimeController.watchCleanStreamDroppedPictures(player: andr
     }
     val inWindow = dropped - cleanDropWindowStart
     if (inWindow >= DROPS_TOO_MANY) {
-        cleanAiHardwareDrops = true
-        cleanDiag("AI filter: the film dropped $inWindow pictures in ${(now - cleanDropWindowAt) / 1000} s while the reader used the TV's decoder (picture and sound can drift apart); the reader stops using it")
+        val seconds = (now - cleanDropWindowAt) / 1000
+        // A fresh count for the next step
+        cleanDropWindowAt = 0L
+        if (hardwareWatch) {
+            cleanAiHardwareDrops = true
+            cleanDiag("AI filter: the film dropped $inWindow pictures in $seconds s while the reader used the TV's decoder (picture and sound can drift apart); the reader stops using it")
+        } else {
+            stopCleanStreamAiForStutter(inWindow, seconds)
+        }
     }
 }
 

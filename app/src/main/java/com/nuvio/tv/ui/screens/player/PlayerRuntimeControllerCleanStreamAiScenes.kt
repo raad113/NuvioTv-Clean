@@ -130,6 +130,11 @@ internal fun PlayerRuntimeController.checkCleanStreamAiScenes(positionMs: Long) 
         return
     }
     val stream = currentStreamUrl
+    // Stopped for this film because it made the film stutter: what it found still applies
+    if (cleanAiStutterStopped && cleanAiScanStream == stream) {
+        refreshCleanStreamAiBlur(positionMs)
+        return
+    }
     if (cleanAiScanStream != stream) {
         stopCleanStreamAiScenes()
         cleanAiScanStream = stream
@@ -267,6 +272,21 @@ internal fun PlayerRuntimeController.answerCleanStreamBlurCard(notNudity: Boolea
     _uiState.update { it.copy(cleanAiBlur = false) }
 }
 
+/**
+ * The film dropped many pictures while the AI filter ran: it stops for the rest of this film
+ * (the owner's choice, December 2026). Scenes it already found stay blurred or skipped.
+ */
+internal fun PlayerRuntimeController.stopCleanStreamAiForStutter(dropped: Int, seconds: Long) {
+    if (cleanAiStutterStopped) return
+    cleanAiStutterStopped = true
+    cleanAiScanJob?.cancel()
+    cleanAiScanJob = null
+    val was = cleanAiFilterWay
+    cleanAiFilterWay = "stopped for this film: it dropped $dropped pictures in $seconds s (the film stuttered)" +
+        (was?.let { "; before: $it" } ?: "")
+    cleanDiag("AI filter: the film dropped $dropped pictures in $seconds s while the AI filter ran; the AI filter stops for this film so it plays smoothly")
+}
+
 /** Stops the AI filter and forgets this film's AI scenes (setting off, new stream, Nuvio Clean off). */
 internal fun PlayerRuntimeController.stopCleanStreamAiScenes() {
     // What the AI found is remembered for the next viewing of this copy
@@ -276,6 +296,7 @@ internal fun PlayerRuntimeController.stopCleanStreamAiScenes() {
     cleanAiScanJob?.cancel()
     cleanAiScanJob = null
     cleanAiScanStream = null
+    cleanAiStutterStopped = false
     cleanAiScenes = emptyList()
     cleanAiSceneFrames.clear()
     resetCleanStreamTeach()

@@ -53,6 +53,9 @@ private fun PlayerRuntimeController.showAutoSyncToast(
     duration: Int = Toast.LENGTH_SHORT,
 ) {
     showAutoSyncMessage(context, kind, message, duration)
+    // NuvioTv-Clean: every AutoSync message goes in the sync report too (I Play Rocky, after build
+    // 277: the report said nothing about why no subtitle synced)
+    cleanDiag("AutoSync: ${kind.name.lowercase()} · $message")
     // NuvioTv-Clean: remember a subtitle that synced; try the next best one after a failure
     when (kind) {
         AutoSyncBubbleKind.Success -> onCleanStreamSubtitleSynced()
@@ -137,19 +140,28 @@ internal fun PlayerRuntimeController.maybeRunAutomaticSubtitleSync(
     candidateScope: AutoSyncCandidateScope = AutoSyncCandidateScope.STARTUP_SEARCH,
 ) {
     AutoSyncPreferences.ensureLoaded(context)
-    if (!AutoSyncPreferences.isEnabled(context)) return
-    if (selectedSubtitle.lang.isBlank()) return
+    if (!AutoSyncPreferences.isEnabled(context)) {
+        cleanDiag("AutoSync: not run (AutoSync is off in Settings)")
+        return
+    }
+    if (selectedSubtitle.lang.isBlank()) {
+        cleanDiag("AutoSync: not run (the subtitle has no language)")
+        return
+    }
     if (!currentStreamUrl.startsWith("http://", ignoreCase = true) &&
         !currentStreamUrl.startsWith("https://", ignoreCase = true)
     ) {
+        cleanDiag("AutoSync: not run (the video isn't a web address)")
         return
     }
     if (
         candidateScope == AutoSyncCandidateScope.STARTUP_SEARCH &&
         !AutoSyncPreferences.claimStartupRun(hashCode(), currentStreamUrl)
     ) {
+        cleanDiag("AutoSync: not run again (it already ran when this video started)")
         return
     }
+    cleanDiag("AutoSync: checking ${selectedSubtitle.lang} (${selectedSubtitle.id.take(30)}), ${if (candidateScope == AutoSyncCandidateScope.STARTUP_SEARCH) "may pick another subtitle" else "this subtitle only"}")
     if (isUsingMpvEngine()) {
         runMpvAutomaticSubtitleSync(selectedSubtitle, candidateScope)
         return
@@ -334,6 +346,17 @@ internal fun PlayerRuntimeController.maybeRunAutomaticSubtitleSync(
                 AutoSyncDebugLog.finishAndCopy(
                     context,
                     "REJECT V2 - original subtitle timing kept",
+                )
+                // NuvioTv-Clean: why, in the sync report
+                cleanDiag(
+                    "AutoSync: no match for ${selectedSubtitle.id.take(30)} (" + when (analysisOutcome) {
+                        AutoSyncAnalysisOutcome.NO_SUBTITLE_TRACKS -> "the video has no subtitle track to compare with"
+                        AutoSyncAnalysisOutcome.NO_USABLE_REFERENCE -> "the video's own subtitles couldn't be read in time"
+                        AutoSyncAnalysisOutcome.NO_FIT -> "no timing fits the whole film: likely made for another version"
+                        AutoSyncAnalysisOutcome.INCONCLUSIVE -> "the match was too weak"
+                        AutoSyncAnalysisOutcome.SUBTITLE_UNAVAILABLE -> "the subtitle file couldn't be downloaded"
+                        null -> "no result"
+                    } + (if (audioTakesOver) "); the sync by sound takes over" else ")"),
                 )
                 showAutoSyncToast(
                     if (audioTakesOver) AutoSyncBubbleKind.Working else AutoSyncBubbleKind.Failure,

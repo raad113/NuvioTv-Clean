@@ -298,7 +298,10 @@ as clean (`Result.Same`; Troy build 243 had runs of three identical scores and t
 scene at 7:13); the report says "N repeated picture(s) skipped". While the reader uses the TV's
 decoder, 20 dropped pictures of the film within 30 s stop it for that playback (screen instead, no more
 rounds; `cleanAiHardwareDrops`, `...CleanStreamHealth.kt`): the owner saw sound and picture drift apart
-(Troy, build 246); the report's "Playback:" line gives "dropped pictures N". A flag is kept while the
+(Troy, build 246); the report's "Playback:" line gives "dropped pictures N". If the film still drops 20 pictures within 30 s while the AI filter runs any other way (from the
+screen), the AI filter stops for the rest of that film, keeping what it found (`cleanAiStutterStopped`,
+`stopCleanStreamAiForStutter`; the owner's choice after I Play Rocky, build 277: 4K, 6 s a picture from the
+screen, 146 dropped pictures in 3 minutes, a tiny freeze every 2 s). A flag is kept while the
 TV's decoder is in use (`hardware_running`); found set at the next reader start with an Android crash record
 since = never again on this TV (`hardware_disturbed`) and an error report. Software pictures that won't come
 as 8-bit are read as P010 (Android 13+, `useP010`); the report names the reader's decoder and how pictures are
@@ -617,7 +620,9 @@ first (`rankedByRelease`). When AutoSync can't match a subtitle, the next best i
 the same language is tried (up to 2 more per video) and AutoSync runs on it too (before
 build 223 it was shown unsynced), and one that synced is
 remembered for that film and file and chosen first next time
-(`PlayerRuntimeControllerSubtitleBestMatch.kt`). Subtitle AutoSync is on by default.
+(`PlayerRuntimeControllerSubtitleBestMatch.kt`). Subtitle AutoSync is on by default. Every AutoSync start, message and "no match" reason (no subtitle track, couldn't read the video's
+own subtitles, no fit = another version, too weak, couldn't download) goes in the sync report as "AutoSync:"
+steps (after build 277 the report said nothing about why no subtitle synced).
 
 ## Timing: how scenes are placed on the viewer's copy
 

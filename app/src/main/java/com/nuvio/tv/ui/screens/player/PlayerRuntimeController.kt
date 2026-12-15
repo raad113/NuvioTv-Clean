@@ -736,6 +736,8 @@ class PlayerRuntimeController(
     // The AI reader is using the TV's video decoder now / the film dropped too many pictures meanwhile
     @Volatile internal var cleanAiReaderOnHardware: Boolean = false
     @Volatile internal var cleanAiHardwareDrops: Boolean = false
+    /** NuvioTv-Clean: the AI filter stopped for this film because the film stuttered. */
+    @Volatile internal var cleanAiStutterStopped: Boolean = false
     internal var cleanDropWindowAt: Long = 0L
     internal var cleanDropWindowStart: Int = 0
     // Skips as the server sent them, before lining them up with this copy of the film
