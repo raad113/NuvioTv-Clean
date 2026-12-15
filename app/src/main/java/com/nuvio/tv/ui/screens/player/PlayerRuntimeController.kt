@@ -713,6 +713,8 @@ class PlayerRuntimeController(
     internal var cleanImportantNoticeUntil: Long = 0L
     internal var cleanSubtitleMutes: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()
     internal var cleanSubtitleSourceKey: String? = null
+    /** NuvioTv-Clean: the subtitle-mute run in progress (a newer one cancels it). */
+    internal var cleanMuteJob: kotlinx.coroutines.Job? = null
     // NuvioTv-Clean: mutes from the video's own English/Arabic subtitle text (CleanStreamEmbeddedMutes)
     @Volatile internal var cleanEmbeddedMutes: List<com.nuvio.tv.core.cleanstream.CleanSkip> = emptyList()
     internal var cleanEmbeddedMutesStream: String? = null

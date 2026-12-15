@@ -43,6 +43,9 @@ internal object CleanStreamAligner {
     /** Largest shift considered between two copies (added logos, intros, cut scenes). */
     private const val MAX_SHIFT_MS = 20 * 60_000L
 
+    /** Shift bins on each side of zero (votes are within MAX_SHIFT_MS, plus one for rounding). */
+    private const val VOTE_HALF_BINS = 6_001 // MAX_SHIFT_MS / VOTE_BIN_MS + 1
+
     /** At least this share of the surrounding lines must line up... */
     private const val MIN_MATCH_SHARE = 0.5
     private const val MIN_MATCHES = 10
@@ -111,36 +114,44 @@ internal object CleanStreamAligner {
         for (scale in SCALES) {
             // Every pairing of a nearby line with a line of the watched copy (within
             // MAX_SHIFT_MS) votes for a shift; the true shift collects most votes
-            val bins = ArrayList<Long>(window.size * 64)
+            // Votes are counted in one table of shift bins (December 2026: a list of every vote
+            // made millions of objects; lining up a film's swear words took about 5 s of full
+            // processor work on a computer, much longer on a TV, and the film dropped pictures)
+            val counts = IntArray(2 * VOTE_HALF_BINS + 1)
+            var any = false
             for (r in window) {
                 val scaled = r * scale
                 val from = lowerBound(localStarts, (scaled - MAX_SHIFT_MS).roundToLong())
                 val to = lowerBound(localStarts, (scaled + MAX_SHIFT_MS).roundToLong())
-                for (i in from until to) bins += ((localStarts[i] - scaled) / VOTE_BIN_MS).roundToLong()
+                for (i in from until to) {
+                    val idx = ((localStarts[i] - scaled) / VOTE_BIN_MS).roundToLong() + VOTE_HALF_BINS
+                    if (idx in 0 until counts.size) {
+                        counts[idx.toInt()]++
+                        any = true
+                    }
+                }
             }
-            if (bins.isEmpty()) continue
-            val sorted = bins.toLongArray().also { it.sort() }
-            // Count each bin, then score it together with its neighbours
-            val keys = ArrayList<Long>()
-            val counts = ArrayList<Int>()
-            var i = 0
-            while (i < sorted.size) {
-                var j = i
-                while (j < sorted.size && sorted[j] == sorted[i]) j++
-                keys += sorted[i]; counts += j - i
-                i = j
+            if (!any) continue
+            // Each bin that got votes is scored together with its neighbours; the best one, then the
+            // best one clearly apart from it (to judge how clear the winner is). Ties go to the
+            // smaller shift, as before.
+            fun scoreAt(k: Int) = counts[k] + (if (k > 0) counts[k - 1] else 0) + (if (k + 1 < counts.size) counts[k + 1] else 0)
+            var top = -1
+            var topScore = -1
+            for (k in counts.indices) {
+                if (counts[k] == 0) continue
+                val score = scoreAt(k)
+                if (score > topScore) { topScore = score; top = k }
             }
-            fun countAt(k: Int) = if (k in keys.indices) counts[k] else 0
-            val scores = keys.indices.map { k ->
-                var score = counts[k]
-                if (k > 0 && keys[k - 1] == keys[k] - 1) score += countAt(k - 1)
-                if (k + 1 < keys.size && keys[k + 1] == keys[k] + 1) score += countAt(k + 1)
-                keys[k] to score
-            }.sortedByDescending { it.second }
-            val top = scores.first()
-            // The best shift, and the best one clearly apart from it (to judge how clear the winner is)
-            listOfNotNull(top, scores.firstOrNull { abs(it.first - top.first) * VOTE_BIN_MS > 2_000L }).forEach { (bin, _) ->
-                val offset = bin * VOTE_BIN_MS
+            var second = -1
+            var secondScore = -1
+            for (k in counts.indices) {
+                if (counts[k] == 0 || abs(k - top).toLong() * VOTE_BIN_MS <= 2_000L) continue
+                val score = scoreAt(k)
+                if (score > secondScore) { secondScore = score; second = k }
+            }
+            listOf(top, second).filter { it >= 0 }.forEach { k ->
+                val offset = (k - VOTE_HALF_BINS).toLong() * VOTE_BIN_MS
                 candidates += Candidate(scale, offset, countMatches(window, localStarts, scale, offset))
             }
         }

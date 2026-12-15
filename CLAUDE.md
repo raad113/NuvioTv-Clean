@@ -228,7 +228,11 @@ Nocturne S1E7) muted nothing. Subtitle mutes are one per swear word, not the who
 request, December 2026: a 3-6 s line was muted for one word): the word's place in the line's text gives
 its time in the line, padded 0.4 s each side, at least 0.7 s, never outside the line; lines of 2 s or
 less are muted whole (`SubtitleProfanity.findMutes`, `WORD_PAD_MS`; the sync report's "Mutes:" lines give
-the average length). On by
+the average length). Lining the English words up (`CleanStreamAligner`) counts its votes in one table
+of shift bins: until build 283 it made a list of every vote (millions of objects), about 5 s of full work on a
+computer for one film's words, and the runs started again every few seconds while the last were still working;
+the TV dropped pictures on every copy, AI and subtitles off (I Play Rocky). Same answers, about 15 times
+faster (checked on 520 cases); mute runs go one at a time (`cleanMuteJob`, only the newest waiting run goes on). On by
 default for every profile. A "safety margin" setting (default 1 s) pads skips
 and mutes. **Mute button** (the owner's request, December 2026): in the player controls, after the timing
 button, on adults' profiles only: switches all word muting off for this film (icon amber, "Muting off for this

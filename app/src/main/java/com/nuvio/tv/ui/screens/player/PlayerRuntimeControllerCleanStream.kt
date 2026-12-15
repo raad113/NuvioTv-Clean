@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import kotlinx.coroutines.ensureActive
 import android.os.SystemClock
 import androidx.media3.exoplayer.SeekParameters
 import com.nuvio.tv.core.cleanstream.CleanSkip
@@ -497,7 +498,13 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
     val previousMutes = if (sameVideo) cleanSubtitleMutes else emptyList()
     if (!sameVideo) cleanSubtitleMutes = emptyList()
 
-    launchCleanStream("subtitle mutes") {
+    // One at a time (December 2026: runs piled up every few seconds while the English words were
+    // lined up, all working at once, and the film dropped pictures). A new run waits for the one
+    // working to finish, and only the newest waiting run goes on.
+    val previousRun = cleanMuteJob
+    cleanMuteJob = launchCleanStream("subtitle mutes") {
+        previousRun?.join()
+        if (cleanSubtitleSourceKey != key) return@launchCleanStream
         val words = config.customMuteWords
         val mutes = mutableListOf<CleanSkip>()
 
@@ -549,6 +556,7 @@ private fun PlayerRuntimeController.refreshCleanStreamSubtitleMutes(config: com.
                         // Lines close together share one match, to save work
                         var last: Pair<Long, CleanStreamAligner.Transform?>? = null
                         found.mapNotNull { m ->
+                            ensureActive()
                             val transform = last?.takeIf { abs(it.first - m.startMs) <= 60_000L }?.second
                                 ?: CleanStreamAligner.transformAt(local, englishRef, m.startMs).also { last = m.startMs to it }
                                 ?: wholeFilm?.also { usedWholeFilm = true }
