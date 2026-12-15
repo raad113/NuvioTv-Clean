@@ -68,8 +68,8 @@ import java.time.LocalDate
  * 3 days (`CleanStreamScheduleRules.notices`), then the Schedule's own titles from tomorrow on
  * (`upcoming`). It opens by itself for 5 s each time the app comes to the screen, once the
  * Schedule has loaded with something to show, and for 5 s when a new item appears. A reminded
- * film comes on its digital (at home) date, never before, and stays until opened or closed, which
- * ends its reminder. New episodes show one line
+ * film comes on its digital (at home) date, never before, highlighted in gold as released, for
+ * 3 days or until opened or closed, which ends its reminder. New episodes show one line
  * of their story. It waits while another question or the update banner is on screen ([Host] busy).
  *
  * It never uses the screen's focus. Up from the top of a screen, or a Guide / Info / Bookmark /
@@ -527,13 +527,27 @@ object CleanStreamNoticeBell {
     ) {
         val entry = notice.entry
         val shape = RoundedCornerShape(10.dp)
+        // A reminded film that is out stands out (the owner, December 2026): gold glow and border
+        val released = notice.atHome
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .clip(shape)
-                    .background(if (rowLit) Color.White.copy(alpha = 0.18f) else Color.Transparent, shape)
-                    .border(if (rowLit) 2.dp else 0.dp, if (rowLit) Color.White else Color.Transparent, shape)
+                    .background(
+                        when {
+                            rowLit && released -> Brush.horizontalGradient(listOf(Gold.copy(alpha = 0.45f), Color.White.copy(alpha = 0.18f)))
+                            rowLit -> Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.18f)))
+                            released -> Brush.horizontalGradient(listOf(Gold.copy(alpha = 0.32f), Gold.copy(alpha = 0.08f)))
+                            else -> Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                        },
+                        shape,
+                    )
+                    .border(
+                        if (rowLit) 2.dp else if (released) 1.5.dp else 0.dp,
+                        if (rowLit) Color.White else if (released) Gold else Color.Transparent,
+                        shape,
+                    )
                     .then(NoFocus)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onOpen)
                     .padding(4.dp),
@@ -559,9 +573,16 @@ object CleanStreamNoticeBell {
                         overflow = TextOverflow.Ellipsis,
                     )
                     // Episode and day on one line, to keep the list small
-                    val line = if (notice.atHome) CleanText.t("Now available to watch at home", "متاح الآن للمشاهدة المنزلية")
+                    val line = if (released) CleanText.t("🎬 Released · now at home", "🎬 صدر · متاح الآن للمشاهدة المنزلية")
                     else listOfNotNull(entry.episodeCode, outLine(entry, today)).joinToString(" · ")
-                    Text(line, color = Mint, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        line,
+                        color = if (released) Gold else Mint,
+                        fontSize = 10.sp,
+                        fontWeight = if (released) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     if (!story.isNullOrBlank()) {
                         Text(story, color = Color(0xFFB4BFCE), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -621,6 +642,7 @@ object CleanStreamNoticeBell {
 
     private val Teal = Color(0xFF3FD0C9)
     private val Mint = Color(0xFF7FE0C8)
+    private val Gold = Color(0xFFFFC857)
     private val GlassText = androidx.compose.ui.text.TextStyle(
         shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.5f), blurRadius = 6f)
     )

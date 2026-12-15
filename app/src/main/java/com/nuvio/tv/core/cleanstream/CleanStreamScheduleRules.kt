@@ -168,7 +168,7 @@ object CleanStreamScheduleRules {
 
     /**
      * One line of the reminders window: [reminder] true when the viewer asked for it; [atHome] set
-     * for a reminded film whose digital (at home) date has come: it stays until opened or closed.
+     * for a reminded film whose digital (at home) date has come: for 3 days, or until opened or closed.
      */
     data class Notice(val entry: Entry, val reminder: Boolean, val atHome: Boolean = false) {
         val key: String get() = if (atHome) "${entry.id}|athome" else noticeKey(entry)
@@ -191,10 +191,11 @@ object CleanStreamScheduleRules {
     ): List<Notice> =
         entries.flatMap { listOfNotNull(it, it.latest) }.distinctBy { noticeKey(it) }.mapNotNull { e ->
             if (e.kind == Kind.ENDED) return@mapNotNull null
-            // A reminded film comes on its digital (at home) date, never before (the owner,
-            // December 2026), and stays until opened or closed
+            // A reminded film comes on its digital (at home) date, never before, and stays for
+            // 3 days or until opened (the owner, December 2026), highlighted as released
             if (e.type == "movie" && e.id in reminders) {
                 if (!outAtHome(e, today)) return@mapNotNull null
+                if ((daysUntil(e.date, today) ?: 0L) < -NOTICE_DAYS) return@mapNotNull null
                 val notice = Notice(e, true, atHome = true)
                 return@mapNotNull if (notice.key in dismissed) null else notice
             }

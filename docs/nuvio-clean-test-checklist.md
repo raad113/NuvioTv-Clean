@@ -27,8 +27,8 @@ scenes. One with two scenes close together is best.
    "Open the Schedule", and Back closes the list.
 5. **Film reminder:** in the Schedule, turn on "Remind me" for a film whose
    home release date is still ahead. It should not appear in the list before
-   that date. On that date (or later), the list should say "Now available to
-   watch at home" for it. OK should open the film, and the reminder should be
+   that date. From that date, for 3 days, it should be first in the list,
+   in gold, saying "Released · now at home". OK should open the film, and the reminder should be
    gone from the Schedule afterwards. New-episode items should show one line
    of the story. If "Add the recommended add-ons?" or the update banner is on
    screen, the list should wait until it is gone.

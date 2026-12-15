@@ -95,8 +95,8 @@ class CleanStreamScheduleRulesTest {
 
     @Test fun reminderWindowBringsAFilmOnItsDigitalDate() {
         val show = e("tt2", "2026-12-05", title = "Today show")
-        // Out at home for weeks already: it stays until opened or closed
-        val film = Entry(id = "tt9", type = "movie", title = "Film", kind = Kind.DIGITAL, date = "2026-10-01")
+        // Out at home 2 days ago: it is there (3 days, or until opened or closed)
+        val film = Entry(id = "tt9", type = "movie", title = "Film", kind = Kind.DIGITAL, date = "2026-12-03")
         val list = CleanStreamScheduleRules.notices(listOf(film, show), setOf("tt9"), emptySet(), today)
         assertEquals(listOf("tt9", "tt2"), list.map { it.entry.id })
         assertTrue(list[0].atHome)
@@ -117,6 +117,11 @@ class CleanStreamScheduleRulesTest {
         assertTrue(CleanStreamScheduleRules.outAtHome(onTheDay, today))
         // Without a reminder a film never comes
         assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(film, show), emptySet(), emptySet(), today).map { it.entry.id })
+        // 3 days after its date it is still there, 4 days after it is gone
+        val threeDays = film.copy(date = "2026-12-02")
+        assertEquals(listOf("tt9", "tt2"), CleanStreamScheduleRules.notices(listOf(threeDays, show), setOf("tt9"), emptySet(), today).map { it.entry.id })
+        val fourDays = film.copy(date = "2026-12-01")
+        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(fourDays, show), setOf("tt9"), emptySet(), today).map { it.entry.id })
     }
 
     @Test fun outAtHomeSinceUsesTheDigitalDate() {

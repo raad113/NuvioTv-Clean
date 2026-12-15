@@ -271,6 +271,10 @@ class CleanStreamSchedule @Inject constructor(
         // opened (the reminders window keeps it until then)
         val (kind, date) = CleanStreamScheduleRules.movieUpcoming(releases, today)
             ?: if (reminded) Kind.DIGITAL to CleanStreamScheduleRules.outAtHomeSince(releases) else return null
+        // ...for the reminders window's 3 days only
+        if (kind == Kind.DIGITAL && (CleanStreamScheduleRules.daysUntil(date, today) ?: 0L) < -CleanStreamScheduleRules.NOTICE_DAYS &&
+            CleanStreamScheduleRules.movieUpcoming(releases, today) == null
+        ) return null
         return Entry(
             id = f.id,
             type = "movie",
