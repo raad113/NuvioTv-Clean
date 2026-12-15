@@ -631,7 +631,9 @@ build 223 it was shown unsynced), and one that synced is
 remembered for that film and file and chosen first next time
 (`PlayerRuntimeControllerSubtitleBestMatch.kt`). Subtitle AutoSync is on by default. Every AutoSync start, message and "no match" reason (no subtitle track, couldn't read the video's
 own subtitles, no fit = another version, too weak, couldn't download) goes in the sync report as "AutoSync:"
-steps (after build 277 the report said nothing about why no subtitle synced).
+steps (after build 277 the report said nothing about why no subtitle synced). AutoSync's own INFO/WARN/ERROR lines are always kept in a short log (last 60, no
+subtitle text; `AutoSyncDebugLog.briefReport`) and added at the end of the sync report as "AutoSync details"
+(after build 285 AutoSync started and never finished on I Play Rocky, and nothing said why).
 
 ## Timing: how scenes are placed on the viewer's copy
 

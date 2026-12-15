@@ -54,10 +54,31 @@ internal object AutoSyncDebugLog {
     private var startedElapsedMs: Long = 0L
     private var active: Boolean = false
 
+    // NuvioTv-Clean: a short log that is always kept (the INFO / WARN / ERROR lines of the last
+    // runs, no subtitle text), so the sync report can say where AutoSync stopped even with the
+    // debug setting off (I Play Rocky, build 285: AutoSync started twice and never finished)
+    private val brief = java.util.ArrayDeque<String>()
+    private const val MAX_BRIEF_LINES = 60
+    private const val MAX_BRIEF_LINE_CHARS = 220
+    @Volatile private var briefStartedMs: Long = 0L
+
+    private fun brief(level: String, message: String) {
+        val at = if (briefStartedMs > 0L) "+${(SystemClock.elapsedRealtime() - briefStartedMs) / 100 / 10.0}s" else clockTime()
+        synchronized(brief) {
+            brief.addLast("[$at][$level] ${message.take(MAX_BRIEF_LINE_CHARS)}")
+            while (brief.size > MAX_BRIEF_LINES) brief.removeFirst()
+        }
+    }
+
+    /** The short log of the last AutoSync runs, for the sync report. */
+    fun briefReport(): List<String> = synchronized(brief) { brief.toList() }
+
     fun start(
         sourceKey: String,
         subtitleUrl: String,
     ) {
+        briefStartedMs = SystemClock.elapsedRealtime()
+        brief("RUN", "AutoSync run started")
         if (!ENABLED) return
         synchronized(lock) {
             sessionId = UUID.randomUUID().toString().take(8)
@@ -84,29 +105,35 @@ internal object AutoSyncDebugLog {
     }
 
     fun section(title: () -> String) {
+        brief("STEP", title())
         if (!ENABLED) return
         appendRaw("")
         appendRaw("=== ${title()} ===")
     }
 
     fun info(message: () -> String) {
+        val text = message()
+        brief("INFO", text)
         if (!ENABLED) return
-        append("INFO", message())
+        append("INFO", text)
     }
 
     fun warn(message: () -> String) {
+        val text = message()
+        brief("WARN", text)
         if (!ENABLED) return
-        append("WARN", message())
+        append("WARN", text)
     }
 
     fun error(throwable: Throwable? = null, message: () -> String) {
-        if (!ENABLED) return
         val text = message()
         val detail = if (throwable == null) {
             text
         } else {
             "$text | ${throwable::class.simpleName}: ${throwable.message.orEmpty()}"
         }
+        brief("ERROR", detail)
+        if (!ENABLED) return
         append("ERROR", detail)
     }
 

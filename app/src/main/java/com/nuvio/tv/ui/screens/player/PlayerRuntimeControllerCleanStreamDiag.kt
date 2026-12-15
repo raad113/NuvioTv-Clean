@@ -91,8 +91,11 @@ internal fun PlayerRuntimeController.sendCleanStreamSyncReport() {
         appendLine("Steps:")
     }
     val steps = synchronized(cleanDiagLines) { cleanDiagLines.joinToString("\n") }
+    // NuvioTv-Clean: AutoSync's own short log (where it got to, why it stopped)
+    val autoSyncLines = runCatching { com.nuvio.tv.ui.screens.player.autosync.AutoSyncDebugLog.briefReport() }.getOrDefault(emptyList())
+    val autoSync = if (autoSyncLines.isEmpty()) "" else "\nAutoSync details (last runs):\n" + autoSyncLines.joinToString("\n")
     launchCleanStream("cleanstream report") {
-        val sent = withContext(Dispatchers.IO) { CleanStreamClient.sendReportNow("sync", header + steps) }
+        val sent = withContext(Dispatchers.IO) { CleanStreamClient.sendReportNow("sync", header + steps + autoSync) }
         showCleanStreamNotice(
             important = true,
             text = if (sent) com.nuvio.tv.core.cleanstream.CleanText.t("Sync report sent. Thank you!", "تم إرسال تقرير التوقيت. شكراً!")
