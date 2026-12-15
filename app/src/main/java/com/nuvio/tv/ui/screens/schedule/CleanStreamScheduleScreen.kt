@@ -534,7 +534,7 @@ private fun EntryDialog(
                             text = if (entry.episodeCode != null) CleanText.t("Open ${entry.episodeCode}", "فتح ${entry.episodeCode}") else CleanText.t("Open", "فتح"),
                             focusRequester = if (index == 0) first else null,
                         ) { onOpen(entry) }
-                        // A film reminder waiting for an add-on can still be turned off after the date
+                        // A film reminder waiting to be opened can still be turned off after the date
                         if (CleanStreamScheduleRules.canRemind(entry, today) || entry.id in reminders) {
                             val on = entry.id in reminders
                             DialogButton(
@@ -547,8 +547,8 @@ private fun EntryDialog(
             }
             Text(
                 CleanText.t(
-                    "A TV app can't notify you while it is closed: a reminder shows in the reminders window (the bell) the next time Nuvio Clean is opened. A film's reminder comes once one of your add-ons has it in 4K (or in HD after 14 days).",
-                    "لا يستطيع التطبيق التنبيه وهو مغلق: يظهر التذكير في نافذة التذكيرات (الجرس) عند فتح نوفيو كلين. تذكير الفيلم يأتي عندما تتوفر نسخة 4K في إحدى إضافاتك (أو HD بعد 14 يوماً).",
+                    "A TV app can't notify you while it is closed: a reminder shows in the reminders window (the bell) the next time Nuvio Clean is opened. A film's reminder comes on the day it is out to watch at home.",
+                    "لا يستطيع التطبيق التنبيه وهو مغلق: يظهر التذكير في نافذة التذكيرات (الجرس) عند فتح نوفيو كلين. تذكير الفيلم يأتي في يوم توفره للمشاهدة المنزلية.",
                 ),
                 color = Soft.copy(alpha = 0.8f),
                 fontSize = 12.sp,

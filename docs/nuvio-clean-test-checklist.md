@@ -25,14 +25,12 @@ scenes. One with two scenes close together is best.
    the first title lit. Up and Down move inside the list (never to the rows
    behind it), Right reaches ✕ on new items, OK opens the lit title or
    "Open the Schedule", and Back closes the list.
-5. **Film reminder in 4K:** in the Schedule, turn on "Remind me" for a film
-   that is already out at home and that your add-ons have in 4K. About a
-   minute after the app opens, the list should say "Now available
-   in 4K" for it. OK should open the film, and the reminder should be gone
-   from the Schedule afterwards. A reminded film whose digital
-   release date is still ahead should not show "Now available", even if
-   your add-ons already list it. New-episode items should show one line of
-   the story. If "Add the recommended add-ons?" or the update banner is on
+5. **Film reminder:** in the Schedule, turn on "Remind me" for a film whose
+   home release date is still ahead. It should not appear in the list before
+   that date. On that date (or later), the list should say "Now available to
+   watch at home" for it. OK should open the film, and the reminder should be
+   gone from the Schedule afterwards. New-episode items should show one line
+   of the story. If "Add the recommended add-ons?" or the update banner is on
    screen, the list should wait until it is gone.
 
 ## 2. Children's profile: scenes are skipped by themselves

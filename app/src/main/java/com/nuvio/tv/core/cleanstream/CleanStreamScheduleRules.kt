@@ -141,10 +141,9 @@ object CleanStreamScheduleRules {
     }
 
     /**
-     * A film is out at home once its digital date has come (today or before). Before that a
-     * stream the add-ons list (a cinema copy, a wrong match) doesn't count, and the film isn't
-     * asked about (the owner: "available when it is really available and after the date of
-     * digital release, not before").
+     * A film is out at home once its digital date has come (today or before); in cinemas only, or
+     * with the date still ahead, it is not (the owner: "after the date of digital release, not
+     * before"; add-ons are not asked, the owner's choice after build 275).
      */
     fun outAtHome(entry: Entry, today: LocalDate): Boolean =
         entry.type == "movie" && entry.kind == Kind.DIGITAL && (daysUntil(entry.date, today)?.let { it <= 0 } ?: false)
@@ -167,38 +166,12 @@ object CleanStreamScheduleRules {
                 noticeKey(e) !in shown
         }
 
-    /** What the add-ons have for a reminded film (see [filmCheck]). */
-    enum class Found { UHD, HD }
-
     /**
-     * One line of the reminders window: [reminder] true when the viewer asked for it; [available]
-     * set for a reminded film one of the add-ons now has a stream for.
+     * One line of the reminders window: [reminder] true when the viewer asked for it; [atHome] set
+     * for a reminded film whose digital (at home) date has come: it stays until opened or closed.
      */
-    data class Notice(val entry: Entry, val reminder: Boolean, val available: Found? = null) {
-        val key: String get() = if (available != null) "${entry.id}|available" else noticeKey(entry)
-    }
-
-    /** A reminded film's stream check: since when streams without 4K exist, and what was found. */
-    data class FilmCheck(val hdSince: Long? = null, val found: Found? = null)
-
-    /** How long a film may have streams without 4K before "Now available in HD" (the owner's option 2). */
-    const val HD_WAIT_MS = 14L * 24 * 60 * 60 * 1000
-
-    /** The picture height a stream's name says (2160 for 2160p / 4K / UHD), 0 when it says none. */
-    fun streamHeight(text: String): Int = CleanStreamBestCopy.describe(CleanStreamBestCopy.Candidate(text, null)).height
-
-    /**
-     * The next state of a reminded film's check (the owner, December 2026, after nuvio-native-legacy:
-     * a film counts as out only when an add-on has it, and in 4K). [bestHeight] is the best height
-     * the add-ons offered now, [anyStream] whether they offered anything at all. 4K = UHD at once;
-     * streams without 4K start a clock and give HD after [HD_WAIT_MS]. A found result stays.
-     */
-    fun filmCheck(prev: FilmCheck, bestHeight: Int, anyStream: Boolean, now: Long): FilmCheck {
-        if (prev.found != null) return prev
-        if (bestHeight >= 2160) return prev.copy(found = Found.UHD)
-        if (!anyStream) return prev
-        val since = prev.hdSince ?: now
-        return FilmCheck(since, if (now - since >= HD_WAIT_MS) Found.HD else null)
+    data class Notice(val entry: Entry, val reminder: Boolean, val atHome: Boolean = false) {
+        val key: String get() = if (atHome) "${entry.id}|athome" else noticeKey(entry)
     }
 
     /** How long an item stays in the reminders window after its day: today and 3 days back. */
@@ -215,16 +188,14 @@ object CleanStreamScheduleRules {
         reminders: Set<String>,
         dismissed: Set<String>,
         today: LocalDate,
-        available: Map<String, Found> = emptyMap(),
     ): List<Notice> =
         entries.flatMap { listOfNotNull(it, it.latest) }.distinctBy { noticeKey(it) }.mapNotNull { e ->
             if (e.kind == Kind.ENDED) return@mapNotNull null
-            // A reminded film comes when an add-on has a stream for it, not on its date
+            // A reminded film comes on its digital (at home) date, never before (the owner,
+            // December 2026), and stays until opened or closed
             if (e.type == "movie" && e.id in reminders) {
-                // ...and only once its digital (at home) date has come (the owner, December 2026)
                 if (!outAtHome(e, today)) return@mapNotNull null
-                val found = available[e.id] ?: return@mapNotNull null
-                val notice = Notice(e, true, found)
+                val notice = Notice(e, true, atHome = true)
                 return@mapNotNull if (notice.key in dismissed) null else notice
             }
             val days = daysUntil(e.date, today) ?: return@mapNotNull null
@@ -234,7 +205,7 @@ object CleanStreamScheduleRules {
             val newEpisode = e.type == "series" && (e.kind == Kind.EPISODE || e.kind == Kind.PREMIERE)
             if (reminded || newEpisode) Notice(e, reminded) else null
         }.sortedWith(
-            compareBy<Notice> { if (it.available != null) 0 else 1 }
+            compareBy<Notice> { if (it.atHome) 0 else 1 }
                 .thenBy { -(daysUntil(it.entry.date, today) ?: 0) }
                 .thenBy { if (it.reminder) 0 else 1 }
                 .thenBy { it.entry.title.lowercase() }

@@ -330,10 +330,6 @@ open class MainActivity : ComponentActivity() {
     @Inject
     lateinit var cleanSchedule: com.nuvio.tv.core.cleanstream.CleanStreamSchedule
 
-    // NuvioTv-Clean: film reminders come when an add-on has the film in 4K
-    @Inject
-    lateinit var cleanFilmWatch: com.nuvio.tv.core.cleanstream.CleanStreamFilmWatch
-
     @Inject
     lateinit var partyRepository: PartyRepository
 
@@ -382,7 +378,6 @@ open class MainActivity : ComponentActivity() {
         externalPlaybackTracker.activityLauncher = externalPlayerLauncher
 
         PluginRuntimeHooks.onActivityCreate(this)
-        cleanFilmWatch.start()
         // NuvioTv-Clean: a profile with another language opened: draw the screen in it
         lifecycleScope.launch {
             com.nuvio.tv.core.cleanstream.CleanStreamLanguage.recreateRequests.collect { recreate() }
@@ -1294,8 +1289,6 @@ open class MainActivity : ComponentActivity() {
                             val cleanBellHidden = currentRoute?.startsWith("player/") == true ||
                                 currentRoute == Screen.ProfileSelection.route ||
                                 autoNextOverlay != null
-                            // No film checks while a film plays (as nuvio-native-legacy)
-                            androidx.compose.runtime.SideEffect { com.nuvio.tv.core.cleanstream.CleanStreamFilmWatch.paused = cleanBellHidden }
                             // It waits while another question or the update banner is on screen
                             val cleanStarterOffer by com.nuvio.tv.core.cleanstream.CleanStreamStarterAddons.offer.collectAsState()
                             val cleanFilterAsking by com.nuvio.tv.ui.components.CleanStreamFilterQuestion.showing.collectAsState()

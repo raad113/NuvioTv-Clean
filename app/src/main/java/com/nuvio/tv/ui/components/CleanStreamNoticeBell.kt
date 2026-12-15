@@ -68,8 +68,8 @@ import java.time.LocalDate
  * 3 days (`CleanStreamScheduleRules.notices`), then the Schedule's own titles from tomorrow on
  * (`upcoming`). It opens by itself for 5 s each time the app comes to the screen, once the
  * Schedule has loaded with something to show, and for 5 s when a new item appears. A reminded
- * film comes only once an add-on has it in 4K (or in HD after 14 days; CleanStreamFilmWatch):
- * "Now available in 4K", and opening or closing it ends its reminder. New episodes show one line
+ * film comes on its digital (at home) date, never before, and stays until opened or closed, which
+ * ends its reminder. New episodes show one line
  * of their story. It waits while another question or the update banner is on screen ([Host] busy).
  *
  * It never uses the screen's focus. Up from the top of a screen, or a Guide / Info / Bookmark /
@@ -184,13 +184,12 @@ object CleanStreamNoticeBell {
         val entries by schedule.entries.collectAsState()
         val reminders by schedule.reminders.collectAsState()
         val dismissed by schedule.dismissed.collectAsState()
-        val available by schedule.available.collectAsState()
         val loadedFor by schedule.loadedFor.collectAsState()
         val loading by schedule.loading.collectAsState()
         val opens by CleanStreamOpening.opens.collectAsState()
         val openingVisible by CleanStreamOpening.visible.collectAsState()
         var today by remember { mutableStateOf(LocalDate.now()) }
-        val notices = remember(entries, reminders, dismissed, available, today) { schedule.notices(today) }
+        val notices = remember(entries, reminders, dismissed, today) { schedule.notices(today) }
         val busyNow by rememberUpdatedState(busy)
         val upcoming = remember(entries, reminders, today) { schedule.upcoming(today) }
         val layout = remember(notices, upcoming) { layoutOf(notices, upcoming) }
@@ -227,13 +226,13 @@ object CleanStreamNoticeBell {
             leave()
             expanded = false
         }
-        // Opening a film the add-ons have, or closing it, ends its reminder (as nuvio-native-legacy)
+        // Opening a reminded film that is out at home, or closing it, ends its reminder (as nuvio-native-legacy)
         fun open(notice: Notice) {
-            if (notice.available != null) schedule.finishFilmReminder(notice.entry.id)
+            if (notice.atHome) schedule.finishFilmReminder(notice.entry.id)
         }
         fun dismiss(notice: Notice) {
             schedule.dismiss(notice)
-            if (notice.available != null) schedule.finishFilmReminder(notice.entry.id)
+            if (notice.atHome) schedule.finishFilmReminder(notice.entry.id)
         }
 
         // A new day at midnight while the app is open
@@ -560,11 +559,8 @@ object CleanStreamNoticeBell {
                         overflow = TextOverflow.Ellipsis,
                     )
                     // Episode and day on one line, to keep the list small
-                    val line = when (notice.available) {
-                        CleanStreamScheduleRules.Found.UHD -> CleanText.t("Now available in 4K", "متاح الآن بدقة 4K")
-                        CleanStreamScheduleRules.Found.HD -> CleanText.t("Now available in HD", "متاح الآن بجودة HD")
-                        null -> listOfNotNull(entry.episodeCode, outLine(entry, today)).joinToString(" · ")
-                    }
+                    val line = if (notice.atHome) CleanText.t("Now available to watch at home", "متاح الآن للمشاهدة المنزلية")
+                    else listOfNotNull(entry.episodeCode, outLine(entry, today)).joinToString(" · ")
                     Text(line, color = Mint, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!story.isNullOrBlank()) {
                         Text(story, color = Color(0xFFB4BFCE), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

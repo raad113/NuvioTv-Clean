@@ -30,3 +30,8 @@ sometimes not true. nuvio-native-legacy asks the add-ons instead; the owner want
   HD after `HD_WAIT_MS` (14 days); a found result stays.
 - `notices(..., available)`: reminded films only when `available` has them, with no day limit.
 - `outAtHomeSince(releases)`: date kept for a reminded film TMDB already counts as out at home.
+
+## Change after build 275 (the owner)
+"Just number 1 without checking the add-ons": a reminded film comes on its digital (at home) date,
+never before, and the add-ons are not asked. `CleanStreamFilmWatch`, `filmCheck` and the 4K/HD rules
+were removed. The story line and waiting behind pop-ups stay.

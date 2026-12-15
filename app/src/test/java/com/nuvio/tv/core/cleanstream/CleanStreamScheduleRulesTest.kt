@@ -88,68 +88,35 @@ class CleanStreamScheduleRulesTest {
             dismissed = emptySet(),
             today = today,
         )
-        // Newest first; a reminded film waits for a stream (not its date), other films never come
-        assertEquals(listOf("tt2", "tt1"), list.map { it.entry.id })
-        assertEquals(listOf(false, true), list.map { it.reminder })
+        // Newest first; a reminded film comes on its digital date, other films never come
+        assertEquals(listOf("tt9", "tt2", "tt1"), list.map { it.entry.id })
+        assertEquals(listOf(true, false, true), list.map { it.reminder })
     }
 
-    @Test fun reminderWindowBringsAFilmOnceAnAddonHasIt() {
-        // Out at home for weeks already: only the add-ons' stream decides
-        val film = Entry(id = "tt9", type = "movie", title = "Film", kind = Kind.DIGITAL, date = "2026-10-01")
+    @Test fun reminderWindowBringsAFilmOnItsDigitalDate() {
         val show = e("tt2", "2026-12-05", title = "Today show")
-        val none = CleanStreamScheduleRules.notices(listOf(film, show), setOf("tt9"), emptySet(), today)
-        assertEquals(listOf("tt2"), none.map { it.entry.id })
-        val found = mapOf("tt9" to CleanStreamScheduleRules.Found.UHD)
-        val list = CleanStreamScheduleRules.notices(listOf(film, show), setOf("tt9"), emptySet(), today, found)
-        // Films that came first
+        // Out at home for weeks already: it stays until opened or closed
+        val film = Entry(id = "tt9", type = "movie", title = "Film", kind = Kind.DIGITAL, date = "2026-10-01")
+        val list = CleanStreamScheduleRules.notices(listOf(film, show), setOf("tt9"), emptySet(), today)
         assertEquals(listOf("tt9", "tt2"), list.map { it.entry.id })
-        assertEquals(CleanStreamScheduleRules.Found.UHD, list[0].available)
+        assertTrue(list[0].atHome)
         // ✕ closes it for good
         val closed = setOf(list[0].key)
-        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(film, show), setOf("tt9"), closed, today, found).map { it.entry.id })
-        // Not before its digital date, even when an add-on lists it
+        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(film, show), setOf("tt9"), closed, today).map { it.entry.id })
+        // Not before its digital date, and not while only in cinemas
         val early = film.copy(date = "2026-12-12")
-        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(early, show), setOf("tt9"), emptySet(), today, found).map { it.entry.id })
+        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(early, show), setOf("tt9"), emptySet(), today).map { it.entry.id })
         val cinema = film.copy(kind = Kind.CINEMA, date = null)
-        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(cinema, show), setOf("tt9"), emptySet(), today, found).map { it.entry.id })
+        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(cinema, show), setOf("tt9"), emptySet(), today).map { it.entry.id })
+        val release = film.copy(kind = Kind.RELEASE, date = "2026-12-01")
+        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(release, show), setOf("tt9"), emptySet(), today).map { it.entry.id })
         // On the day itself it comes
         val onTheDay = film.copy(date = "2026-12-05")
-        assertEquals(listOf("tt9", "tt2"), CleanStreamScheduleRules.notices(listOf(onTheDay, show), setOf("tt9"), emptySet(), today, found).map { it.entry.id })
+        assertEquals(listOf("tt9", "tt2"), CleanStreamScheduleRules.notices(listOf(onTheDay, show), setOf("tt9"), emptySet(), today).map { it.entry.id })
         assertFalse(CleanStreamScheduleRules.outAtHome(early, today))
         assertTrue(CleanStreamScheduleRules.outAtHome(onTheDay, today))
-        // Without a reminder a film never comes, even when found
-        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(film, show), emptySet(), emptySet(), today, found).map { it.entry.id })
-    }
-
-    @Test fun filmCheckWaitsForFourK() {
-        val day = 24L * 60 * 60 * 1000
-        val start = CleanStreamScheduleRules.FilmCheck()
-        // Nothing yet
-        assertEquals(start, CleanStreamScheduleRules.filmCheck(start, 0, false, 0))
-        // 4K at once
-        assertEquals(CleanStreamScheduleRules.Found.UHD, CleanStreamScheduleRules.filmCheck(start, 2160, true, 0).found)
-        // 1080p: the clock starts, HD only after 14 days
-        val hd = CleanStreamScheduleRules.filmCheck(start, 1080, true, 10 * day)
-        assertEquals(10 * day, hd.hdSince)
-        assertNull(hd.found)
-        val later = CleanStreamScheduleRules.filmCheck(hd, 1080, true, 23 * day)
-        assertNull(later.found)
-        assertEquals(10 * day, later.hdSince)
-        assertEquals(CleanStreamScheduleRules.Found.HD, CleanStreamScheduleRules.filmCheck(later, 720, true, 24 * day).found)
-        // 4K before the 14 days are up still wins
-        assertEquals(CleanStreamScheduleRules.Found.UHD, CleanStreamScheduleRules.filmCheck(later, 2160, true, 20 * day).found)
-        // Streams gone for a while: the clock is kept
-        assertEquals(later, CleanStreamScheduleRules.filmCheck(later, 0, false, 30 * day))
-        // A found result stays
-        val found = CleanStreamScheduleRules.FilmCheck(null, CleanStreamScheduleRules.Found.UHD)
-        assertEquals(found, CleanStreamScheduleRules.filmCheck(found, 0, false, 99 * day))
-    }
-
-    @Test fun streamNamesGiveTheHeight() {
-        assertEquals(2160, CleanStreamScheduleRules.streamHeight("Torrentio 4K DV | Film.2026.2160p.WEB-DL.DDP5.1"))
-        assertEquals(2160, CleanStreamScheduleRules.streamHeight("UHD HDR"))
-        assertEquals(1080, CleanStreamScheduleRules.streamHeight("Film 2026 1080p WEBRip"))
-        assertEquals(0, CleanStreamScheduleRules.streamHeight("Film 2026"))
+        // Without a reminder a film never comes
+        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(film, show), emptySet(), emptySet(), today).map { it.entry.id })
     }
 
     @Test fun outAtHomeSinceUsesTheDigitalDate() {
