@@ -1303,6 +1303,7 @@ open class MainActivity : ComponentActivity() {
                                         )
                                     )
                                 },
+                                onOpenSchedule = { navController.navigate(Screen.Schedule.route) },
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .padding(top = 18.dp, end = 24.dp),

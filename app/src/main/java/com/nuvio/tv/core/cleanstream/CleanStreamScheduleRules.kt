@@ -174,6 +174,24 @@ object CleanStreamScheduleRules {
                 .thenBy { it.entry.title.lowercase() }
         )
 
+    /**
+     * The reminders window's Schedule part (the owner, December 2026: "let it show what is in the
+     * Schedule itself"): every followed title with a date from tomorrow on (today's are new items),
+     * shows and films, soonest first, as in the Schedule; titles without a date and ended shows
+     * are left out.
+     */
+    fun upcoming(entries: List<Entry>, reminders: Set<String>, today: LocalDate): List<Notice> =
+        entries.mapNotNull { e ->
+            if (e.kind == Kind.ENDED) return@mapNotNull null
+            val days = daysUntil(e.date, today) ?: return@mapNotNull null
+            if (days < 1) return@mapNotNull null
+            Notice(e, e.id in reminders)
+        }.sortedWith(
+            compareBy<Notice> { daysUntil(it.entry.date, today) ?: 0 }
+                .thenBy { if (it.reminder) 0 else 1 }
+                .thenBy { it.entry.title.lowercase() }
+        )
+
     /** The days of [month] as a 6 x 7 grid starting on Sunday; null outside the month. */
     fun monthGrid(year: Int, month: Int): List<LocalDate?> {
         val first = LocalDate.of(year, month, 1)

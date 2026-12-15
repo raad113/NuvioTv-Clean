@@ -108,6 +108,7 @@ object CleanStreamNoticeBell {
         profileId: Int,
         hidden: Boolean,
         onOpen: (Entry) -> Unit,
+        onOpenSchedule: () -> Unit,
         modifier: Modifier = Modifier,
     ) {
         val entries by schedule.entries.collectAsState()
@@ -118,6 +119,8 @@ object CleanStreamNoticeBell {
         val openingVisible by CleanStreamOpening.visible.collectAsState()
         var today by remember { mutableStateOf(LocalDate.now()) }
         val notices = remember(entries, reminders, dismissed, today) { schedule.notices(today) }
+        val upcoming = remember(entries, reminders, today) { schedule.upcoming(today) }
+        val loading by schedule.loading.collectAsState()
         var seen by remember(profileId) { mutableStateOf(schedule.seenKeys()) }
         // Keys already announced in this run (a new one opens the window for 10 s)
         var known by remember(profileId) { mutableStateOf<Set<String>?>(null) }
@@ -164,17 +167,16 @@ object CleanStreamNoticeBell {
         // Each time the app comes to the screen (and when the profile changes): open for 15 s
         LaunchedEffect(opens, profileId) {
             today = LocalDate.now()
+            known = null
             schedule.refresh()
-            // Wait for the Schedule of this profile (TMDB dates), at most 30 s
+            // Every time the app opens (the owner's wish), even with nothing new: then it shows
+            // what is coming up. Not on top of the opening animation or a playing film.
+            while (CleanStreamOpening.visible.value || !shown) delay(300L)
+            showFor(OPENING_SHOW_MS)
+            // Items there once the Schedule has loaded count as known (not "new" again)
             val start = System.currentTimeMillis()
             while (schedule.loadedFor.value != profileId && System.currentTimeMillis() - start < LOAD_WAIT_MS) delay(500L)
-            val list = schedule.notices(LocalDate.now())
-            known = list.map { it.key }.toSet()
-            if (list.isNotEmpty()) {
-                // Not on top of the opening animation or a playing film
-                while (CleanStreamOpening.visible.value || !shown) delay(300L)
-                showFor(OPENING_SHOW_MS)
-            }
+            known = schedule.notices(LocalDate.now()).map { it.key }.toSet()
         }
 
         // Something new while the app is open: open for 10 s (waits until a film stops)
@@ -257,11 +259,17 @@ object CleanStreamNoticeBell {
             ) {
                 Panel(
                     notices = notices,
+                    upcoming = upcoming,
+                    loading = loading || loadedFor != profileId,
                     today = today,
                     armed = armed,
                     onOpen = { notice ->
                         expanded = false
                         onOpen(notice.entry)
+                    },
+                    onOpenSchedule = {
+                        expanded = false
+                        onOpenSchedule()
                     },
                     onDismiss = { notice ->
                         schedule.dismiss(notice)
@@ -339,9 +347,12 @@ object CleanStreamNoticeBell {
     @Composable
     private fun Panel(
         notices: List<Notice>,
+        upcoming: List<Notice>,
+        loading: Boolean,
         today: LocalDate,
         armed: Boolean,
         onOpen: (Notice) -> Unit,
+        onOpenSchedule: () -> Unit,
         onDismiss: (Notice) -> Unit,
     ) {
         val shape = RoundedCornerShape(18.dp)
@@ -373,10 +384,14 @@ object CleanStreamNoticeBell {
             )
             if (notices.isEmpty()) {
                 Text(
-                    text = CleanText.t(
-                        "Nothing new. Reminders you set in the Schedule and new episodes of the shows you follow show here.",
-                        "لا جديد. تظهر هنا التذكيرات التي تضبطها في الجدول والحلقات الجديدة من المسلسلات التي تتابعها.",
-                    ),
+                    text = when {
+                        loading && upcoming.isEmpty() -> CleanText.t("Checking your shows…", "جارٍ فحص مسلسلاتك…")
+                        upcoming.isEmpty() -> CleanText.t(
+                            "Your Schedule is empty. Shows and films in your Library and shows you watch appear here; set reminders in the Schedule.",
+                            "جدولك فارغ. تظهر هنا المسلسلات والأفلام في مكتبتك والمسلسلات التي تشاهدها؛ اضبط التذكيرات من الجدول.",
+                        )
+                        else -> CleanText.t("Nothing new today.", "لا جديد اليوم.")
+                    },
                     color = Color(0xFFB4BFCE),
                     fontSize = 13.sp,
                 )
@@ -384,21 +399,31 @@ object CleanStreamNoticeBell {
             notices.take(MAX_ROWS).forEach { notice ->
                 NoticeRow(notice, today, armed, onOpen = { onOpen(notice) }, onDismiss = { onDismiss(notice) })
             }
-            if (notices.size > MAX_ROWS) {
+            val room = (MAX_ROWS - notices.size).coerceAtLeast(0).coerceAtMost(3).let { if (notices.isEmpty()) MAX_ROWS else it }
+            if (upcoming.isNotEmpty() && room > 0) {
                 Text(
-                    text = CleanText.t(
-                        "And ${notices.size - MAX_ROWS} more in the Schedule.",
-                        "و${notices.size - MAX_ROWS} أخرى في الجدول.",
-                    ),
-                    color = Color(0xFF8D99AB),
-                    fontSize = 12.sp,
+                    text = CleanText.t("In your Schedule", "في جدولك"),
+                    color = Mint,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
+                upcoming.take(room).forEach { notice ->
+                    NoticeRow(notice, today, armed, onOpen = { onOpen(notice) }, onDismiss = null)
+                }
             }
+            val hidden = (notices.size - MAX_ROWS).coerceAtLeast(0) + (upcoming.size - room).coerceAtLeast(0)
+            ScheduleButton(
+                text = if (hidden > 0) CleanText.t("Open the Schedule · $hidden more", "افتح الجدول · $hidden أخرى")
+                else CleanText.t("Open the Schedule", "افتح الجدول"),
+                armed = armed,
+                onClick = onOpenSchedule,
+            )
         }
     }
 
     @Composable
-    private fun NoticeRow(notice: Notice, today: LocalDate, armed: Boolean, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    private fun NoticeRow(notice: Notice, today: LocalDate, armed: Boolean, onOpen: () -> Unit, onDismiss: (() -> Unit)?) {
         val entry = notice.entry
         var focused by remember { mutableStateOf(false) }
         val shape = RoundedCornerShape(12.dp)
@@ -440,8 +465,34 @@ object CleanStreamNoticeBell {
                     Text(outLine(entry, today), color = Mint, fontSize = 12.sp, maxLines = 1)
                 }
             }
-            Spacer(Modifier.width(6.dp))
-            DismissButton(armed = armed, onClick = onDismiss)
+            if (onDismiss != null) {
+                Spacer(Modifier.width(6.dp))
+                DismissButton(armed = armed, onClick = onDismiss)
+            }
+        }
+    }
+
+    @Composable
+    private fun ScheduleButton(text: String, armed: Boolean, onClick: () -> Unit) {
+        var focused by remember { mutableStateOf(false) }
+        val shape = RoundedCornerShape(50)
+        Box(
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .clip(shape)
+                .background(if (focused) Teal else Color.White.copy(alpha = 0.08f), shape)
+                .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.25f), shape)
+                .focusProperties { canFocus = armed }
+                .onFocusChanged { focused = it.isFocused }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+        ) {
+            Text(
+                text = text,
+                color = if (focused) Color(0xFF0D1117) else Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
         }
     }
 
@@ -467,6 +518,7 @@ object CleanStreamNoticeBell {
         val days = CleanStreamScheduleRules.daysUntil(entry.date, today) ?: 0
         val home = entry.kind == CleanStreamScheduleRules.Kind.DIGITAL
         return when {
+            days > 0 -> ScheduleText.relative(entry.date, today) ?: ""
             days == 0L && home -> CleanText.t("Out at home today", "متاح للمشاهدة المنزلية اليوم")
             days == 0L && entry.type == "movie" -> CleanText.t("Out today", "يصدر اليوم")
             days == 0L -> CleanText.t("New episode out today", "حلقة جديدة اليوم")

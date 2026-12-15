@@ -119,6 +119,10 @@ class CleanStreamSchedule @Inject constructor(
     fun notices(today: LocalDate = LocalDate.now()): List<CleanStreamScheduleRules.Notice> =
         CleanStreamScheduleRules.notices(_entries.value, _reminders.value, _dismissed.value, today)
 
+    /** The reminders window's "Coming up" part: the next 7 days. */
+    fun upcoming(today: LocalDate = LocalDate.now()): List<CleanStreamScheduleRules.Notice> =
+        CleanStreamScheduleRules.upcoming(_entries.value, _reminders.value, today)
+
     /** Keys the reminders window has already shown (its number counts the others). */
     fun seenKeys(): Set<String> = prefs.getStringSet("shown_$profileId", emptySet()).orEmpty()
 

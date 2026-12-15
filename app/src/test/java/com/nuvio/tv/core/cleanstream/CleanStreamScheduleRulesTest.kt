@@ -108,6 +108,23 @@ class CleanStreamScheduleRulesTest {
         assertEquals(listOf("2026-12-04"), list.map { it.entry.date })
     }
 
+    @Test fun reminderWindowShowsTheScheduleFromTomorrow() {
+        val film = Entry(id = "tt5", type = "movie", title = "Film", kind = Kind.DIGITAL, date = "2026-12-08")
+        val list = CleanStreamScheduleRules.upcoming(
+            listOf(
+                e("tt1", "2026-12-09"), e("tt2", "2026-12-06"),
+                e("tt3", "2026-12-05"), // today: a new item, not in this part
+                e("tt4", "2027-02-13"), // far ahead: still in the Schedule
+                e("tt7", "2026-12-07", kind = Kind.ENDED), e("tt8", null, kind = Kind.NO_DATE),
+                film,
+            ),
+            setOf("tt5"),
+            today,
+        )
+        assertEquals(listOf("tt2", "tt5", "tt1", "tt4"), list.map { it.entry.id })
+        assertEquals(listOf(false, true, false, false), list.map { it.reminder })
+    }
+
     @Test fun monthGridStartsOnSunday() {
         val grid = CleanStreamScheduleRules.monthGrid(2026, 12) // 1 Dec 2026 is a Tuesday
         assertEquals(42, grid.size)

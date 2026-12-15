@@ -509,8 +509,11 @@ reminder shows in the **reminders window** (the owner's design, December 2026;
 the top right of every screen but the player, with the number of new items. It lists reminders whose
 day has come and new episodes of followed shows (the episode out in the last 3 days is kept in
 `Entry.latest` after TMDB moves on), each for 3 days, with Open and ✕ (`CleanStreamScheduleRules.notices`,
-reminders and closed items per profile on the TV). It opens by itself for 15 s each time the app comes to
-the screen (after the opening animation, `CleanStreamOpening.opens`) when there is something to show, and
+reminders and closed items per profile on the TV), then "In your Schedule": the Schedule's own titles
+from tomorrow on, soonest first (`CleanStreamScheduleRules.upcoming`; the owner found it empty on a day
+with nothing new and asked for the Schedule itself), and "Open the Schedule · N more". It opens by itself
+for 15 s each time the app comes to the screen (after the opening animation, `CleanStreamOpening.opens`;
+always, the owner's wish; build 270 opened only with new items), and
 for 10 s when a new item appears (a film playing: after it stops); it never takes focus by itself. No button
 is on every remote, so Up from the top of any screen reaches the bell (the update banner first when shown;
 the bell can't take focus otherwise, so ordinary moves never land on it), and Guide / Info / Bookmark /
