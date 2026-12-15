@@ -228,7 +228,11 @@ object CleanStreamNoticeBell {
         }
         // Opening a reminded film that is out at home, or closing it, ends its reminder (as nuvio-native-legacy)
         fun open(notice: Notice) {
-            if (notice.atHome) schedule.finishFilmReminder(notice.entry.id)
+            // Opened = seen: it leaves the window (Library films have no reminder to end)
+            if (notice.atHome) {
+                schedule.dismiss(notice)
+                schedule.finishFilmReminder(notice.entry.id)
+            }
         }
         fun dismiss(notice: Notice) {
             schedule.dismiss(notice)

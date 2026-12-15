@@ -25,8 +25,8 @@ scenes. One with two scenes close together is best.
    the first title lit. Up and Down move inside the list (never to the rows
    behind it), Right reaches ✕ on new items, OK opens the lit title or
    "Open the Schedule", and Back closes the list.
-5. **Film reminder:** in the Schedule, turn on "Remind me" for a film whose
-   home release date is still ahead. It should not appear in the list before
+5. **Film reminder:** add a film to your Library (a "Remind me" is not
+   needed) whose home release date is still ahead. It should not appear in the list before
    that date. From that date, for 3 days, it should be first in the list,
    in gold, saying "Released · now at home". OK should open the film, and the reminder should be
    gone from the Schedule afterwards. New-episode items should show one line

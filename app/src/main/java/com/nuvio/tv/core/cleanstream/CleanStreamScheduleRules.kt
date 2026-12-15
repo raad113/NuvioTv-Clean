@@ -201,12 +201,13 @@ object CleanStreamScheduleRules {
     ): List<Notice> =
         entries.flatMap { listOfNotNull(it, it.latest) }.distinctBy { noticeKey(it) }.mapNotNull { e ->
             if (e.kind == Kind.ENDED) return@mapNotNull null
-            // A reminded film comes on its digital (at home) date, never before, and stays for
-            // 3 days or until opened (the owner, December 2026), highlighted as released
-            if (e.type == "movie" && e.id in reminders) {
+            // A followed film (in the Library, reminder or not; the owner after build 277) comes on
+            // its digital (at home) date, never before, and stays for 3 days or until opened
+            // (the owner, December 2026), highlighted as released
+            if (e.type == "movie") {
                 if (!outAtHome(e, today)) return@mapNotNull null
                 if ((daysUntil(e.date, today) ?: 0L) < -NOTICE_DAYS) return@mapNotNull null
-                val notice = Notice(e, true, atHome = true)
+                val notice = Notice(e, e.id in reminders, atHome = true)
                 return@mapNotNull if (notice.key in dismissed) null else notice
             }
             val days = daysUntil(e.date, today) ?: return@mapNotNull null

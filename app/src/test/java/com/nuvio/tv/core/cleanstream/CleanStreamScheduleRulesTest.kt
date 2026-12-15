@@ -96,9 +96,9 @@ class CleanStreamScheduleRulesTest {
             dismissed = emptySet(),
             today = today,
         )
-        // Newest first; a reminded film comes on its digital date, other films never come
-        assertEquals(listOf("tt9", "tt2", "tt1"), list.map { it.entry.id })
-        assertEquals(listOf(true, false, true), list.map { it.reminder })
+        // Released films first (followed films, reminder or not), then newest first
+        assertEquals(listOf("tt9", "tt8", "tt2", "tt1"), list.map { it.entry.id })
+        assertEquals(listOf(true, false, false, true), list.map { it.reminder })
     }
 
     @Test fun reminderWindowBringsAFilmOnItsDigitalDate() {
@@ -123,8 +123,8 @@ class CleanStreamScheduleRulesTest {
         assertEquals(listOf("tt9", "tt2"), CleanStreamScheduleRules.notices(listOf(onTheDay, show), setOf("tt9"), emptySet(), today).map { it.entry.id })
         assertFalse(CleanStreamScheduleRules.outAtHome(early, today))
         assertTrue(CleanStreamScheduleRules.outAtHome(onTheDay, today))
-        // Without a reminder a film never comes
-        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(film, show), emptySet(), emptySet(), today).map { it.entry.id })
+        // A Library film without a reminder comes too
+        assertEquals(listOf("tt9", "tt2"), CleanStreamScheduleRules.notices(listOf(film, show), emptySet(), emptySet(), today).map { it.entry.id })
         // 3 days after its date it is still there, 4 days after it is gone
         val threeDays = film.copy(date = "2026-12-02")
         assertEquals(listOf("tt9", "tt2"), CleanStreamScheduleRules.notices(listOf(threeDays, show), setOf("tt9"), emptySet(), today).map { it.entry.id })
