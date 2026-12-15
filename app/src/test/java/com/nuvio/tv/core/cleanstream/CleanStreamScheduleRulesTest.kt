@@ -88,9 +88,65 @@ class CleanStreamScheduleRulesTest {
             dismissed = emptySet(),
             today = today,
         )
-        // Newest first, a reminder before a plain new episode on the same day; films only with a reminder
-        assertEquals(listOf("tt9", "tt2", "tt1"), list.map { it.entry.id })
-        assertEquals(listOf(true, false, true), list.map { it.reminder })
+        // Newest first; a reminded film waits for a stream (not its date), other films never come
+        assertEquals(listOf("tt2", "tt1"), list.map { it.entry.id })
+        assertEquals(listOf(false, true), list.map { it.reminder })
+    }
+
+    @Test fun reminderWindowBringsAFilmOnceAnAddonHasIt() {
+        // Out at home for weeks already: only the add-ons' stream decides
+        val film = Entry(id = "tt9", type = "movie", title = "Film", kind = Kind.DIGITAL, date = "2026-10-01")
+        val show = e("tt2", "2026-12-05", title = "Today show")
+        val none = CleanStreamScheduleRules.notices(listOf(film, show), setOf("tt9"), emptySet(), today)
+        assertEquals(listOf("tt2"), none.map { it.entry.id })
+        val found = mapOf("tt9" to CleanStreamScheduleRules.Found.UHD)
+        val list = CleanStreamScheduleRules.notices(listOf(film, show), setOf("tt9"), emptySet(), today, found)
+        // Films that came first
+        assertEquals(listOf("tt9", "tt2"), list.map { it.entry.id })
+        assertEquals(CleanStreamScheduleRules.Found.UHD, list[0].available)
+        // ✕ closes it for good
+        val closed = setOf(list[0].key)
+        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(film, show), setOf("tt9"), closed, today, found).map { it.entry.id })
+        // Without a reminder a film never comes, even when found
+        assertEquals(listOf("tt2"), CleanStreamScheduleRules.notices(listOf(film, show), emptySet(), emptySet(), today, found).map { it.entry.id })
+    }
+
+    @Test fun filmCheckWaitsForFourK() {
+        val day = 24L * 60 * 60 * 1000
+        val start = CleanStreamScheduleRules.FilmCheck()
+        // Nothing yet
+        assertEquals(start, CleanStreamScheduleRules.filmCheck(start, 0, false, 0))
+        // 4K at once
+        assertEquals(CleanStreamScheduleRules.Found.UHD, CleanStreamScheduleRules.filmCheck(start, 2160, true, 0).found)
+        // 1080p: the clock starts, HD only after 14 days
+        val hd = CleanStreamScheduleRules.filmCheck(start, 1080, true, 10 * day)
+        assertEquals(10 * day, hd.hdSince)
+        assertNull(hd.found)
+        val later = CleanStreamScheduleRules.filmCheck(hd, 1080, true, 23 * day)
+        assertNull(later.found)
+        assertEquals(10 * day, later.hdSince)
+        assertEquals(CleanStreamScheduleRules.Found.HD, CleanStreamScheduleRules.filmCheck(later, 720, true, 24 * day).found)
+        // 4K before the 14 days are up still wins
+        assertEquals(CleanStreamScheduleRules.Found.UHD, CleanStreamScheduleRules.filmCheck(later, 2160, true, 20 * day).found)
+        // Streams gone for a while: the clock is kept
+        assertEquals(later, CleanStreamScheduleRules.filmCheck(later, 0, false, 30 * day))
+        // A found result stays
+        val found = CleanStreamScheduleRules.FilmCheck(null, CleanStreamScheduleRules.Found.UHD)
+        assertEquals(found, CleanStreamScheduleRules.filmCheck(found, 0, false, 99 * day))
+    }
+
+    @Test fun streamNamesGiveTheHeight() {
+        assertEquals(2160, CleanStreamScheduleRules.streamHeight("Torrentio 4K DV | Film.2026.2160p.WEB-DL.DDP5.1"))
+        assertEquals(2160, CleanStreamScheduleRules.streamHeight("UHD HDR"))
+        assertEquals(1080, CleanStreamScheduleRules.streamHeight("Film 2026 1080p WEBRip"))
+        assertEquals(0, CleanStreamScheduleRules.streamHeight("Film 2026"))
+    }
+
+    @Test fun outAtHomeSinceUsesTheDigitalDate() {
+        val releases = listOf(Release("US", 3, "2026-08-01T00:00:00.000Z"), Release("US", 4, "2026-10-01T00:00:00.000Z"), Release("GB", 4, "2026-09-01"))
+        assertEquals("2026-10-01", CleanStreamScheduleRules.outAtHomeSince(releases))
+        assertEquals("2026-08-01", CleanStreamScheduleRules.outAtHomeSince(listOf(Release("US", 3, "2026-08-01"))))
+        assertNull(CleanStreamScheduleRules.outAtHomeSince(emptyList()))
     }
 
     @Test fun reminderWindowForgetsClosedItems() {

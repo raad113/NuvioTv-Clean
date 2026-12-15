@@ -67,7 +67,10 @@ import java.time.LocalDate
  * lists the Schedule's reminders whose day has come and new episodes of followed shows, for
  * 3 days (`CleanStreamScheduleRules.notices`), then the Schedule's own titles from tomorrow on
  * (`upcoming`). It opens by itself for 5 s each time the app comes to the screen, once the
- * Schedule has loaded with something to show, and for 5 s when a new item appears.
+ * Schedule has loaded with something to show, and for 5 s when a new item appears. A reminded
+ * film comes only once an add-on has it in 4K (or in HD after 14 days; CleanStreamFilmWatch):
+ * "Now available in 4K", and opening or closing it ends its reminder. New episodes show one line
+ * of their story. It waits while another question or the update banner is on screen ([Host] busy).
  *
  * It never uses the screen's focus. Up from the top of a screen, or a Guide / Info / Bookmark /
  * Notifications key, opens it "for the remote": from then on MainActivity hands the arrows, OK
@@ -172,6 +175,8 @@ object CleanStreamNoticeBell {
         schedule: CleanStreamSchedule,
         profileId: Int,
         hidden: Boolean,
+        /** Another question or the update banner is on screen: the window waits. */
+        busy: Boolean = false,
         onOpen: (Entry) -> Unit,
         onOpenSchedule: () -> Unit,
         modifier: Modifier = Modifier,
@@ -179,12 +184,14 @@ object CleanStreamNoticeBell {
         val entries by schedule.entries.collectAsState()
         val reminders by schedule.reminders.collectAsState()
         val dismissed by schedule.dismissed.collectAsState()
+        val available by schedule.available.collectAsState()
         val loadedFor by schedule.loadedFor.collectAsState()
         val loading by schedule.loading.collectAsState()
         val opens by CleanStreamOpening.opens.collectAsState()
         val openingVisible by CleanStreamOpening.visible.collectAsState()
         var today by remember { mutableStateOf(LocalDate.now()) }
-        val notices = remember(entries, reminders, dismissed, today) { schedule.notices(today) }
+        val notices = remember(entries, reminders, dismissed, available, today) { schedule.notices(today) }
+        val busyNow by rememberUpdatedState(busy)
         val upcoming = remember(entries, reminders, today) { schedule.upcoming(today) }
         val layout = remember(notices, upcoming) { layoutOf(notices, upcoming) }
         var seen by remember(profileId) { mutableStateOf(schedule.seenKeys()) }
@@ -204,7 +211,7 @@ object CleanStreamNoticeBell {
 
         fun markSeen(list: List<Notice>) {
             if (list.isEmpty()) return
-            schedule.markShown(list.map { it.entry })
+            schedule.markShown(list)
             seen = seen + list.map { it.key }
         }
         fun showFor(ms: Long) {
@@ -219,6 +226,14 @@ object CleanStreamNoticeBell {
             active = false
             leave()
             expanded = false
+        }
+        // Opening a film the add-ons have, or closing it, ends its reminder (as nuvio-native-legacy)
+        fun open(notice: Notice) {
+            if (notice.available != null) schedule.finishFilmReminder(notice.entry.id)
+        }
+        fun dismiss(notice: Notice) {
+            schedule.dismiss(notice)
+            if (notice.available != null) schedule.finishFilmReminder(notice.entry.id)
         }
 
         // A new day at midnight while the app is open
@@ -247,15 +262,15 @@ object CleanStreamNoticeBell {
             known = schedule.notices(now).map { it.key }.toSet()
             if (schedule.loadedFor.value != profileId) return@LaunchedEffect
             if (schedule.notices(now).isEmpty() && schedule.upcoming(now).isEmpty()) return@LaunchedEffect
-            while (CleanStreamOpening.visible.value || !shown) delay(300L)
+            while (CleanStreamOpening.visible.value || !shown || busyNow) delay(300L)
             if (!active) showFor(OPENING_SHOW_MS)
         }
 
         // Something new while the app is open (waits until a film stops)
-        LaunchedEffect(notices, visible, loadedFor) {
+        LaunchedEffect(notices, visible, loadedFor, busy) {
             val before = known ?: return@LaunchedEffect
             val fresh = notices.filter { it.key !in before }
-            if (fresh.isEmpty() || !visible) return@LaunchedEffect
+            if (fresh.isEmpty() || !visible || busy) return@LaunchedEffect
             known = before + fresh.map { it.key }
             if (!expanded) showFor(NEW_ITEM_SHOW_MS)
         }
@@ -266,6 +281,8 @@ object CleanStreamNoticeBell {
         }
 
         LaunchedEffect(hidden) { if (hidden) close() }
+        // A question or the update banner came up: the window shown by itself steps aside
+        LaunchedEffect(busy) { if (busy && !active) expanded = false }
 
         // The selection stays on a real item when the list changes
         LaunchedEffect(layout) {
@@ -308,13 +325,14 @@ object CleanStreamNoticeBell {
                                 currentOnOpenSchedule()
                             }
                             col == 1 && l.hasClose(sel) -> {
-                                schedule.dismiss(rows[sel])
+                                dismiss(rows[sel])
                                 col = 0
                             }
                             else -> {
-                                val entry = rows[sel].entry
+                                val notice = rows[sel]
                                 close()
-                                currentOnOpen(entry)
+                                open(notice)
+                                currentOnOpen(notice.entry)
                             }
                         }
                     }
@@ -346,13 +364,14 @@ object CleanStreamNoticeBell {
                     col = col,
                     onOpen = { notice ->
                         close()
+                        open(notice)
                         onOpen(notice.entry)
                     },
                     onOpenSchedule = {
                         close()
                         onOpenSchedule()
                     },
-                    onDismiss = { notice -> schedule.dismiss(notice) },
+                    onDismiss = { notice -> dismiss(notice) },
                 )
             }
         }
@@ -473,6 +492,8 @@ object CleanStreamNoticeBell {
                     notice = notice,
                     today = today,
                     rowLit = sel == i && col == 0,
+                    // One line of the story for new episodes (the owner, December 2026)
+                    story = if (i < layout.newRows.size && notice.entry.type == "series") notice.entry.episodeOverview else null,
                     closeLit = sel == i && col == 1,
                     onOpen = { onOpen(notice) },
                     onDismiss = if (layout.hasClose(i)) ({ onDismiss(notice) }) else null,
@@ -500,6 +521,7 @@ object CleanStreamNoticeBell {
         notice: Notice,
         today: LocalDate,
         rowLit: Boolean,
+        story: String?,
         closeLit: Boolean,
         onOpen: () -> Unit,
         onDismiss: (() -> Unit)?,
@@ -538,8 +560,15 @@ object CleanStreamNoticeBell {
                         overflow = TextOverflow.Ellipsis,
                     )
                     // Episode and day on one line, to keep the list small
-                    val line = listOfNotNull(entry.episodeCode, outLine(entry, today)).joinToString(" · ")
+                    val line = when (notice.available) {
+                        CleanStreamScheduleRules.Found.UHD -> CleanText.t("Now available in 4K", "متاح الآن بدقة 4K")
+                        CleanStreamScheduleRules.Found.HD -> CleanText.t("Now available in HD", "متاح الآن بجودة HD")
+                        null -> listOfNotNull(entry.episodeCode, outLine(entry, today)).joinToString(" · ")
+                    }
                     Text(line, color = Mint, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!story.isNullOrBlank()) {
+                        Text(story, color = Color(0xFFB4BFCE), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
             if (onDismiss != null) {

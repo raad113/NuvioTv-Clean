@@ -76,6 +76,7 @@ class CleanStreamSchedule @Inject constructor(
         if (profile != lastProfile) {
             _reminders.value = prefs.getStringSet("reminders_$profile", emptySet()).orEmpty().toSet()
             _dismissed.value = prefs.getStringSet("dismissed_$profile", emptySet()).orEmpty().toSet()
+            _available.value = loadAvailable(profile)
             _entries.value = emptyList()
         }
         if (!force && profile == lastProfile && now - lastRefresh < 30 * 60_000L && _entries.value.isNotEmpty()) return
@@ -103,6 +104,12 @@ class CleanStreamSchedule @Inject constructor(
     fun toggleReminder(id: String): Boolean {
         val now = _reminders.value.toMutableSet()
         val on = if (id in now) { now.remove(id); false } else { now.add(id); true }
+        // A film reminder turned off forgets its stream check; turned on, the film stays listed
+        // after its date until an add-on has it, so its Schedule entry is loaded again
+        if (!on) {
+            prefs.edit().remove(filmKey(profileId, id)).apply()
+            _available.value = _available.value - id
+        }
         _reminders.value = now
         prefs.edit().putStringSet("reminders_$profileId", now).apply()
         return on
@@ -115,9 +122,50 @@ class CleanStreamSchedule @Inject constructor(
     /** Items of the reminders window the viewer closed (title and date), for the open profile. */
     val dismissed: StateFlow<Set<String>> = _dismissed.asStateFlow()
 
-    /** The reminders window: reminders whose day has come and new episodes of followed shows. */
+    /** The reminders window: reminders whose day has come, new episodes, films an add-on now has. */
     fun notices(today: LocalDate = LocalDate.now()): List<CleanStreamScheduleRules.Notice> =
-        CleanStreamScheduleRules.notices(_entries.value, _reminders.value, _dismissed.value, today)
+        CleanStreamScheduleRules.notices(_entries.value, _reminders.value, _dismissed.value, today, _available.value)
+
+    // ---- film reminders by a real stream (see CleanStreamFilmWatch) ---------
+
+    private val _available = MutableStateFlow<Map<String, CleanStreamScheduleRules.Found>>(emptyMap())
+    /** Reminded films one of the add-ons has a stream for (4K, or HD after 14 days), open profile. */
+    val available: StateFlow<Map<String, CleanStreamScheduleRules.Found>> = _available.asStateFlow()
+
+    private fun filmKey(profile: Int, id: String) = "film_${profile}_$id"
+
+    private fun loadAvailable(profile: Int): Map<String, CleanStreamScheduleRules.Found> {
+        val ids = prefs.getStringSet("reminders_$profile", emptySet()).orEmpty()
+        return ids.mapNotNull { id -> filmState(profile, id).first.found?.let { id to it } }.toMap()
+    }
+
+    /** A reminded film's check and when it was last asked (0 = never). */
+    fun filmState(profile: Int, id: String): Pair<CleanStreamScheduleRules.FilmCheck, Long> {
+        val parts = prefs.getString(filmKey(profile, id), null)?.split(';').orEmpty()
+        val since = parts.getOrNull(0)?.toLongOrNull()
+        val found = parts.getOrNull(1)?.let { f -> CleanStreamScheduleRules.Found.entries.firstOrNull { it.name == f } }
+        val checked = parts.getOrNull(2)?.toLongOrNull() ?: 0L
+        return CleanStreamScheduleRules.FilmCheck(since, found) to checked
+    }
+
+    fun saveFilmState(profile: Int, id: String, check: CleanStreamScheduleRules.FilmCheck, checkedAt: Long) {
+        prefs.edit().putString(filmKey(profile, id), "${check.hdSince ?: ""};${check.found?.name ?: ""};$checkedAt").apply()
+        if (profile == profileId && check.found != null) _available.value = _available.value + (id to check.found)
+    }
+
+    /** The open profile's reminded films, as the Schedule lists them. */
+    fun remindedFilms(): List<Entry> = _entries.value.filter { it.type == "movie" && it.id in _reminders.value }
+
+    /**
+     * The viewer opened (or closed) a film the add-ons have: its reminder is done (as in
+     * nuvio-native-legacy, the reminder is removed once the film is opened).
+     */
+    fun finishFilmReminder(id: String) {
+        val profile = profileId
+        if (id in _reminders.value) toggleReminder(id)
+        prefs.edit().remove(filmKey(profile, id)).apply()
+        _available.value = _available.value - id
+    }
 
     /** The reminders window's "Coming up" part: the next 7 days. */
     fun upcoming(today: LocalDate = LocalDate.now()): List<CleanStreamScheduleRules.Notice> =
@@ -135,10 +183,10 @@ class CleanStreamSchedule @Inject constructor(
     }
 
     /** The reminders window showed these (its number counts the others). */
-    fun markShown(entries: List<Entry>) {
+    fun markShown(notices: List<CleanStreamScheduleRules.Notice>) {
         val key = "shown_$profileId"
         val shown = prefs.getStringSet(key, emptySet()).orEmpty().toMutableSet()
-        entries.forEach { shown += CleanStreamScheduleRules.noticeKey(it) }
+        notices.forEach { shown += it.key }
         // Keep the list short: only the last 200
         prefs.edit().putStringSet(key, shown.toList().takeLast(200).toSet()).apply()
     }
@@ -179,10 +227,12 @@ class CleanStreamSchedule @Inject constructor(
     }
 
     private suspend fun entryFor(f: Followed, language: String, today: LocalDate): Entry? {
-        val cacheKey = "${f.id}|$language"
+        // A reminded film is kept after its date (until an add-on has it), so the reminder is part of the key
+        val reminded = f.type == "movie" && f.id in _reminders.value
+        val cacheKey = "${f.id}|$language|$reminded"
         cache[cacheKey]?.let { (at, entry) -> if (System.currentTimeMillis() - at < CACHE_MS) return entry }
         val tmdbId = tmdbService.ensureTmdbId(f.id, if (f.type == "series") "tv" else "movie")?.toIntOrNull() ?: return null
-        val entry = if (f.type == "series") showEntry(f, tmdbId, language, today) else movieEntry(f, tmdbId, language, today)
+        val entry = if (f.type == "series") showEntry(f, tmdbId, language, today) else movieEntry(f, tmdbId, language, today, reminded)
         cache[cacheKey] = System.currentTimeMillis() to entry
         return entry
     }
@@ -218,6 +268,7 @@ class CleanStreamSchedule @Inject constructor(
             episodeType = ep?.optString("episode_type")?.takeIf { it.isNotBlank() },
             runtime = ep?.optInt("runtime")?.takeIf { it > 0 },
             addonBaseUrl = f.addonBaseUrl,
+            episodeOverview = ep?.optString("overview")?.takeIf { it.isNotBlank() },
             // The episode out in the last days, when the entry already shows the next one
             // (the reminders window keeps it for 3 days)
             latest = if (useNext && last != null &&
@@ -236,13 +287,14 @@ class CleanStreamSchedule @Inject constructor(
                     season = last.optInt("season_number").takeIf { it > 0 },
                     episode = last.optInt("episode_number").takeIf { it > 0 },
                     episodeName = last.optString("name").takeIf { it.isNotBlank() },
+                    episodeOverview = last.optString("overview").takeIf { it.isNotBlank() },
                     addonBaseUrl = f.addonBaseUrl,
                 )
             } else null,
         )
     }
 
-    private fun movieEntry(f: Followed, tmdbId: Int, language: String, today: LocalDate): Entry? {
+    private fun movieEntry(f: Followed, tmdbId: Int, language: String, today: LocalDate, reminded: Boolean): Entry? {
         val movie = tmdb("movie/$tmdbId", language, "release_dates") ?: return null
         val releases = mutableListOf<CleanStreamScheduleRules.Release>()
         val results = movie.optJSONObject("release_dates")?.optJSONArray("results")
@@ -255,8 +307,10 @@ class CleanStreamSchedule @Inject constructor(
                 releases += CleanStreamScheduleRules.Release(region, r.optInt("type"), r.optString("release_date"))
             }
         }
-        // Films already out at home are not followed any more
-        val (kind, date) = CleanStreamScheduleRules.movieUpcoming(releases, today) ?: return null
+        // Films already out at home are not followed any more, unless a reminder waits for an
+        // add-on to have them (CleanStreamFilmWatch)
+        val (kind, date) = CleanStreamScheduleRules.movieUpcoming(releases, today)
+            ?: if (reminded) Kind.DIGITAL to CleanStreamScheduleRules.outAtHomeSince(releases) else return null
         return Entry(
             id = f.id,
             type = "movie",
