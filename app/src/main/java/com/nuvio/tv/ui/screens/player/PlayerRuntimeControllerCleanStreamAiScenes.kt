@@ -285,6 +285,11 @@ internal fun PlayerRuntimeController.stopCleanStreamAiForStutter(dropped: Int, s
     cleanAiFilterWay = "stopped for this film: it dropped $dropped pictures in $seconds s (the film stuttered)" +
         (was?.let { "; before: $it" } ?: "")
     cleanDiag("AI filter: the film dropped $dropped pictures in $seconds s while the AI filter ran; the AI filter stops for this film so it plays smoothly")
+    // A note on screen, so the viewer knows why the AI stopped (the owner's request)
+    showCleanStreamNotice(important = true, text = com.nuvio.tv.core.cleanstream.CleanText.t(
+        "The film was stuttering, so the AI scene check stopped for this film. Scenes it already found stay hidden.",
+        "كان الفيلم يتقطّع، لذلك توقف فحص المشاهد بالذكاء الاصطناعي لهذا الفيلم. المشاهد التي وجدها تبقى مخفية.",
+    ))
 }
 
 /** Stops the AI filter and forgets this film's AI scenes (setting off, new stream, Nuvio Clean off). */
