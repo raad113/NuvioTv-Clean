@@ -1489,6 +1489,8 @@ open class MainActivity : ComponentActivity() {
         }
         openingSkipKey = null
         if (ambientIdleController.consumeKeyEvent(event)) return true
+        // NuvioTv-Clean: while the reminders window is open for the remote, it takes the arrows, OK and Back
+        if (com.nuvio.tv.ui.components.CleanStreamNoticeBell.handleKey(event)) return true
         // NuvioTv-Clean: remotes with a Guide, Info, Bookmark or Notifications key open the reminders window
         if (event.keyCode == KeyEvent.KEYCODE_GUIDE || event.keyCode == KeyEvent.KEYCODE_INFO ||
             event.keyCode == KeyEvent.KEYCODE_BOOKMARK || event.keyCode == KeyEvent.KEYCODE_NOTIFICATION

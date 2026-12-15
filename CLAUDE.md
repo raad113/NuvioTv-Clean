@@ -515,13 +515,15 @@ with nothing new and asked for the Schedule itself), and "Open the Schedule · N
 for 5 s each time the app comes to the screen (after the opening animation, `CleanStreamOpening.opens`),
 once the Schedule has loaded and has something to show (build 271 opened while still searching, for 15 s,
 too long; the owner), and for 5 s when a new item appears (a film playing: after it stops); it never takes
-focus by itself. It is small (at most 330 dp wide, 4 rows, episode and day on one line). Every arrow move
-inside it is set by hand (`Moves`): the screen's rows lie behind it and the usual focus search jumped to them
-(build 271); Down from the bell enters the list, Left/Right/Down at its edges go nowhere, Back leaves. No button
-is on every remote, so Up from the top of any screen reaches the bell (the update banner first when shown;
-the bell can't take focus otherwise, so ordinary moves never land on it), and Guide / Info / Bookmark /
-Notifications keys open it on remotes that have one (not Menu: that is the poster menu). OK opens or closes
-the list, Back closes it. TMDB gives days, not times, so an item arrives when its day comes (checked at
+focus by itself. It is small (at most 330 dp wide, 4 rows, episode and day on one line). It never takes the
+screen's focus: once opened for the remote, MainActivity hands the arrows, OK and Back to it
+(`CleanStreamNoticeBell.handleKey`, the key-up of a used key is swallowed too) and it draws its own highlight.
+Builds 271-272 moved focus into it, and Home pulled focus back to its rows whenever they refreshed (opening the
+list refreshes the Schedule, so "Coming up" changed); the owner could choose nothing. nuvio-native-legacy's
+reminder card reads the keys the same way. Up/Down move, Right reaches ✕ on new items, OK opens, Back closes. No button
+is on every remote, so Up from the top of any screen opens it for the remote (the update banner first when
+shown), and Guide / Info / Bookmark / Notifications keys do too on remotes that have one (not Menu: that is the
+poster menu). TMDB gives days, not times, so an item arrives when its day comes (checked at
 midnight while the app is open). Home's "Coming up" row
 (up to 14, placed after the Nuvio Clean rows, `HomeViewModelCleanSchedule.kt`).
 A "My Library" row (Settings > Nuvio Clean, per profile, on by default (the owner's choice); newest
