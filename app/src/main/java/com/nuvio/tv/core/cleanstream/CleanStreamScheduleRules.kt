@@ -118,7 +118,7 @@ object CleanStreamScheduleRules {
         if (dates.none { !it.isAfter(today) }) {
             return Kind.RELEASE to dates.minOrNull()?.toString()
         }
-        val digital = base.filter { it.type == 4 }.mapNotNull { parse(it.date) }.minOrNull()
+        val digital = homeDate(base, valid)
         return when {
             digital != null && digital.isAfter(today) -> Kind.DIGITAL to digital.toString()
             digital != null && ChronoUnit.DAYS.between(digital, today) <= 7 -> Kind.DIGITAL to digital.toString()
@@ -136,8 +136,18 @@ object CleanStreamScheduleRules {
     fun outAtHomeSince(releases: List<Release>, region: String = "US"): String? {
         val valid = releases.filter { parse(it.date) != null }
         val base = valid.filter { it.region.equals(region, true) }.ifEmpty { valid }
-        val digital = base.filter { it.type == 4 }.mapNotNull { parse(it.date) }.minOrNull()
+        val digital = homeDate(base, valid)
         return (digital ?: base.filter { it.type != 1 }.mapNotNull { parse(it.date) }.minOrNull())?.toString()
+    }
+
+    /**
+     * When a film is out at home: the region's digital date, else the earliest digital date of any
+     * country, else the region's disc date, else any country's (the owner, December 2026: a film out
+     * at home was missed because TMDB had no US digital date, only other countries' or a disc date).
+     */
+    private fun homeDate(base: List<Release>, all: List<Release>): LocalDate? {
+        fun earliest(list: List<Release>, type: Int) = list.filter { it.type == type }.mapNotNull { parse(it.date) }.minOrNull()
+        return earliest(base, 4) ?: earliest(all, 4) ?: earliest(base, 5) ?: earliest(all, 5)
     }
 
     /**

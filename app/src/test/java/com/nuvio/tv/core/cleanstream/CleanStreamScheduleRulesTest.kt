@@ -55,6 +55,14 @@ class CleanStreamScheduleRulesTest {
             CleanStreamScheduleRules.movieUpcoming(listOf(Release("US", 3, "2026-11-20")), today))
         // Out digitally long ago
         assertNull(CleanStreamScheduleRules.movieUpcoming(listOf(Release("US", 3, "2026-01-01"), Release("US", 4, "2026-03-01")), today))
+        // No US digital date: another country's digital date counts, then a disc date
+        assertEquals(Kind.DIGITAL to "2026-12-03",
+            CleanStreamScheduleRules.movieUpcoming(listOf(Release("US", 3, "2026-10-01"), Release("GB", 4, "2026-12-03"), Release("DE", 4, "2026-12-04")), today))
+        assertEquals(Kind.DIGITAL to "2026-12-02",
+            CleanStreamScheduleRules.movieUpcoming(listOf(Release("US", 3, "2026-10-01"), Release("US", 5, "2026-12-02")), today))
+        // The US digital date still comes first
+        assertEquals(Kind.DIGITAL to "2026-12-20",
+            CleanStreamScheduleRules.movieUpcoming(listOf(Release("US", 3, "2026-11-01"), Release("US", 4, "2026-12-20"), Release("GB", 4, "2026-12-01")), today))
         // A festival premiere abroad doesn't count as out
         assertEquals(Kind.RELEASE to "2026-12-25",
             CleanStreamScheduleRules.movieUpcoming(listOf(Release("FR", 1, "2026-05-20"), Release("US", 3, "2026-12-25")), today))

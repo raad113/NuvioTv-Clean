@@ -526,7 +526,8 @@ shown), and Guide / Info / Bookmark / Notifications keys do too on remotes that 
 poster menu). TMDB gives days, not times, so an item arrives when its day comes (checked at
 midnight while the app is open). **Film reminders come on the digital (at home) date** (the owner's choice, December 2026, after
 nuvio-native-legacy): a reminded film comes into the window once TMDB's digital date has come, never before and
-never while only in cinemas (`CleanStreamScheduleRules.outAtHome`), highlighted in gold ("🎬 Released · now at home", gold
+never while only in cinemas (`CleanStreamScheduleRules.outAtHome`; the home date is the US digital date, else
+the earliest digital date of any country, else a disc date, `homeDate`: after build 277 "I Play Rocky" was missed), highlighted in gold ("🎬 Released · now at home", gold
 glow and border; the owner's request after build 276) for 3 days from that date or until opened or closed
 (`NOTICE_DAYS`); a reminded film stays in the Schedule after its date for those days (`outAtHomeSince`). Open goes to the film and ends the reminder, ✕ ends it too (`finishFilmReminder`). Builds 274-275
 also asked the add-ons every 6 hours for a 4K stream (`CleanStreamFilmWatch`); the owner dropped that: "just the
