@@ -97,9 +97,10 @@ object CleanStreamNoticeBell {
         return true
     }
 
-    const val OPENING_SHOW_MS = 15_000L
-    const val NEW_ITEM_SHOW_MS = 10_000L
-    private const val MAX_ROWS = 5
+    // 5 s each (the owner, after build 271: 15 s and 10 s were too long)
+    const val OPENING_SHOW_MS = 5_000L
+    const val NEW_ITEM_SHOW_MS = 5_000L
+    private const val MAX_ROWS = 4
     private const val LOAD_WAIT_MS = 30_000L
 
     @Composable
@@ -134,6 +135,7 @@ object CleanStreamNoticeBell {
         val scope = rememberCoroutineScope()
         var autoJob by remember { mutableStateOf<Job?>(null) }
         val bellFocus = remember { FocusRequester() }
+        val panelFirst = remember { FocusRequester() }
         val focusManager = LocalFocusManager.current
         val visible = !hidden && !openingVisible
         androidx.compose.runtime.SideEffect { shown = visible }
@@ -169,14 +171,17 @@ object CleanStreamNoticeBell {
             today = LocalDate.now()
             known = null
             schedule.refresh()
-            // Every time the app opens (the owner's wish), even with nothing new: then it shows
-            // what is coming up. Not on top of the opening animation or a playing film.
-            while (CleanStreamOpening.visible.value || !shown) delay(300L)
-            showFor(OPENING_SHOW_MS)
-            // Items there once the Schedule has loaded count as known (not "new" again)
+            // Only once the Schedule has loaded and has something to show (the owner, after
+            // build 271: it had opened while still searching); not on top of the opening
+            // animation or a playing film.
             val start = System.currentTimeMillis()
             while (schedule.loadedFor.value != profileId && System.currentTimeMillis() - start < LOAD_WAIT_MS) delay(500L)
-            known = schedule.notices(LocalDate.now()).map { it.key }.toSet()
+            val now = LocalDate.now()
+            known = schedule.notices(now).map { it.key }.toSet()
+            if (schedule.loadedFor.value != profileId) return@LaunchedEffect
+            if (schedule.notices(now).isEmpty() && schedule.upcoming(now).isEmpty()) return@LaunchedEffect
+            while (CleanStreamOpening.visible.value || !shown) delay(300L)
+            showFor(OPENING_SHOW_MS)
         }
 
         // Something new while the app is open: open for 10 s (waits until a film stops)
@@ -240,6 +245,15 @@ object CleanStreamNoticeBell {
                 armed = armed,
                 modifier = Modifier
                     .focusRequester(bellFocus)
+                    // Down from the bell goes into the list, never to the screen behind it
+                    .focusProperties {
+                        if (expanded) {
+                            down = panelFirst
+                            left = FocusRequester.Cancel
+                            right = FocusRequester.Cancel
+                            up = FocusRequester.Cancel
+                        }
+                    }
                     .onPreviewKeyEvent { event ->
                         // Back on the closed bell returns to the screen
                         if (event.key == Key.Back && !expanded) {
@@ -263,6 +277,8 @@ object CleanStreamNoticeBell {
                     loading = loading || loadedFor != profileId,
                     today = today,
                     armed = armed,
+                    bellFocus = bellFocus,
+                    firstFocus = panelFirst,
                     onOpen = { notice ->
                         expanded = false
                         onOpen(notice.entry)
@@ -298,7 +314,7 @@ object CleanStreamNoticeBell {
         Box(contentAlignment = Alignment.TopEnd) {
             Box(
                 modifier = modifier
-                    .size(44.dp)
+                    .size(40.dp)
                     .clip(shape)
                     .background(
                         Brush.verticalGradient(
@@ -321,7 +337,7 @@ object CleanStreamNoticeBell {
                     imageVector = Icons.Outlined.Notifications,
                     contentDescription = CleanText.t("Reminders", "التذكيرات"),
                     tint = Color.White,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
             if (count > 0) {
@@ -351,15 +367,30 @@ object CleanStreamNoticeBell {
         loading: Boolean,
         today: LocalDate,
         armed: Boolean,
+        bellFocus: FocusRequester,
+        firstFocus: FocusRequester,
         onOpen: (Notice) -> Unit,
         onOpenSchedule: () -> Unit,
         onDismiss: (Notice) -> Unit,
     ) {
+        val room = if (notices.isEmpty()) MAX_ROWS else (MAX_ROWS - notices.size).coerceIn(0, 2)
+        val newRows = notices.take(MAX_ROWS)
+        val laterRows = if (room > 0) upcoming.take(room) else emptyList()
+        val rows = newRows + laterRows
+        val n = rows.size
+        // Every move inside the list is set by hand: the screen's rows lie behind the list, and
+        // the usual focus search had jumped to them (the owner, build 271).
+        val opens = remember(n) { List(n) { FocusRequester() } }
+        val closes = remember(n) { List(n) { FocusRequester() } }
+        val scheduleFocus = remember { FocusRequester() }
+        fun openOf(i: Int) = if (i == 0) firstFocus else opens[i]
+        fun hasClose(i: Int) = i < newRows.size
+        fun moveOf(i: Int, close: Boolean) = if (close && hasClose(i)) closes[i] else openOf(i)
         val shape = RoundedCornerShape(18.dp)
         Column(
             modifier = Modifier
-                .padding(top = 10.dp)
-                .widthIn(min = 300.dp, max = 430.dp)
+                .padding(top = 8.dp)
+                .widthIn(min = 240.dp, max = 330.dp)
                 .clip(shape)
                 .background(
                     Brush.verticalGradient(
@@ -372,15 +403,16 @@ object CleanStreamNoticeBell {
                     Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.10f))),
                     shape,
                 )
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = CleanText.t("Reminders and new episodes", "التذكيرات والحلقات الجديدة"),
                 color = Color.White,
-                fontSize = 16.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 style = GlassText,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
             if (notices.isEmpty()) {
                 Text(
@@ -393,40 +425,87 @@ object CleanStreamNoticeBell {
                         else -> CleanText.t("Nothing new today.", "لا جديد اليوم.")
                     },
                     color = Color(0xFFB4BFCE),
-                    fontSize = 13.sp,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
-            notices.take(MAX_ROWS).forEach { notice ->
-                NoticeRow(notice, today, armed, onOpen = { onOpen(notice) }, onDismiss = { onDismiss(notice) })
-            }
-            val room = (MAX_ROWS - notices.size).coerceAtLeast(0).coerceAtMost(3).let { if (notices.isEmpty()) MAX_ROWS else it }
-            if (upcoming.isNotEmpty() && room > 0) {
-                Text(
-                    text = CleanText.t("In your Schedule", "في جدولك"),
-                    color = Mint,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                upcoming.take(room).forEach { notice ->
-                    NoticeRow(notice, today, armed, onOpen = { onOpen(notice) }, onDismiss = null)
+            rows.forEachIndexed { i, notice ->
+                if (i == newRows.size && laterRows.isNotEmpty()) {
+                    Text(
+                        text = CleanText.t("In your Schedule", "في جدولك"),
+                        color = Mint,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                    )
                 }
+                val up = if (i == 0) bellFocus else null
+                val down = if (i == n - 1) scheduleFocus else null
+                NoticeRow(
+                    notice = notice,
+                    today = today,
+                    armed = armed,
+                    openFocus = openOf(i),
+                    openMoves = Moves(
+                        up = up ?: openOf(i - 1),
+                        down = down ?: openOf(i + 1),
+                        left = FocusRequester.Cancel,
+                        right = if (hasClose(i)) closes[i] else FocusRequester.Cancel,
+                    ),
+                    closeFocus = closes[i],
+                    closeMoves = Moves(
+                        up = up ?: moveOf(i - 1, close = true),
+                        down = down ?: moveOf(i + 1, close = true),
+                        left = openOf(i),
+                        right = FocusRequester.Cancel,
+                    ),
+                    onOpen = { onOpen(notice) },
+                    onDismiss = if (hasClose(i)) ({ onDismiss(notice) }) else null,
+                )
             }
-            val hidden = (notices.size - MAX_ROWS).coerceAtLeast(0) + (upcoming.size - room).coerceAtLeast(0)
+            val hidden = (notices.size - newRows.size) + (upcoming.size - laterRows.size)
             ScheduleButton(
                 text = if (hidden > 0) CleanText.t("Open the Schedule · $hidden more", "افتح الجدول · $hidden أخرى")
                 else CleanText.t("Open the Schedule", "افتح الجدول"),
                 armed = armed,
+                focus = if (n == 0) firstFocus else scheduleFocus,
+                moves = Moves(
+                    up = if (n == 0) bellFocus else openOf(n - 1),
+                    down = FocusRequester.Cancel,
+                    left = FocusRequester.Cancel,
+                    right = FocusRequester.Cancel,
+                ),
                 onClick = onOpenSchedule,
             )
         }
     }
 
+    /** Where each remote arrow goes from one item of the list. */
+    private class Moves(val up: FocusRequester, val down: FocusRequester, val left: FocusRequester, val right: FocusRequester)
+
+    private fun Modifier.moves(armed: Boolean, m: Moves) = focusProperties {
+        canFocus = armed
+        up = m.up
+        down = m.down
+        left = m.left
+        right = m.right
+    }
+
     @Composable
-    private fun NoticeRow(notice: Notice, today: LocalDate, armed: Boolean, onOpen: () -> Unit, onDismiss: (() -> Unit)?) {
+    private fun NoticeRow(
+        notice: Notice,
+        today: LocalDate,
+        armed: Boolean,
+        openFocus: FocusRequester,
+        openMoves: Moves,
+        closeFocus: FocusRequester,
+        closeMoves: Moves,
+        onOpen: () -> Unit,
+        onDismiss: (() -> Unit)?,
+    ) {
         val entry = notice.entry
         var focused by remember { mutableStateOf(false) }
-        val shape = RoundedCornerShape(12.dp)
+        val shape = RoundedCornerShape(10.dp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
                 modifier = Modifier
@@ -434,10 +513,11 @@ object CleanStreamNoticeBell {
                     .clip(shape)
                     .background(if (focused) Color.White.copy(alpha = 0.16f) else Color.Transparent, shape)
                     .border(if (focused) 2.dp else 0.dp, if (focused) Color.White else Color.Transparent, shape)
-                    .focusProperties { canFocus = armed }
+                    .focusRequester(openFocus)
+                    .moves(armed, openMoves)
                     .onFocusChanged { focused = it.isFocused }
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onOpen)
-                    .padding(6.dp),
+                    .padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AsyncImage(
@@ -445,35 +525,34 @@ object CleanStreamNoticeBell {
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(width = 84.dp, height = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .size(width = 60.dp, height = 34.dp)
+                        .clip(RoundedCornerShape(6.dp))
                         .background(Color(0xFF1A2129)),
                 )
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = (if (notice.reminder) "⏰ " else "") + entry.title,
                         color = Color.White,
-                        fontSize = 15.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    ScheduleText.episodeLine(entry)?.let {
-                        Text(it, color = Color(0xFFB4BFCE), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Text(outLine(entry, today), color = Mint, fontSize = 12.sp, maxLines = 1)
+                    // Episode and day on one line, to keep the list small
+                    val line = listOfNotNull(entry.episodeCode, outLine(entry, today)).joinToString(" · ")
+                    Text(line, color = Mint, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (onDismiss != null) {
-                Spacer(Modifier.width(6.dp))
-                DismissButton(armed = armed, onClick = onDismiss)
+                Spacer(Modifier.width(4.dp))
+                DismissButton(armed = armed, focus = closeFocus, moves = closeMoves, onClick = onDismiss)
             }
         }
     }
 
     @Composable
-    private fun ScheduleButton(text: String, armed: Boolean, onClick: () -> Unit) {
+    private fun ScheduleButton(text: String, armed: Boolean, focus: FocusRequester, moves: Moves, onClick: () -> Unit) {
         var focused by remember { mutableStateOf(false) }
         val shape = RoundedCornerShape(50)
         Box(
@@ -482,10 +561,11 @@ object CleanStreamNoticeBell {
                 .clip(shape)
                 .background(if (focused) Teal else Color.White.copy(alpha = 0.08f), shape)
                 .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.25f), shape)
-                .focusProperties { canFocus = armed }
+                .focusRequester(focus)
+                .moves(armed, moves)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-                .padding(horizontal = 18.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
             Text(
                 text = text,
@@ -497,20 +577,21 @@ object CleanStreamNoticeBell {
     }
 
     @Composable
-    private fun DismissButton(armed: Boolean, onClick: () -> Unit) {
+    private fun DismissButton(armed: Boolean, focus: FocusRequester, moves: Moves, onClick: () -> Unit) {
         var focused by remember { mutableStateOf(false) }
         Box(
             modifier = Modifier
-                .size(32.dp)
+                .size(26.dp)
                 .clip(CircleShape)
                 .background(if (focused) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.06f), CircleShape)
                 .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color.White.copy(alpha = 0.25f), CircleShape)
-                .focusProperties { canFocus = armed }
+                .focusRequester(focus)
+                .moves(armed, moves)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Text("✕", color = Color.White, fontSize = 14.sp)
+            Text("✕", color = Color.White, fontSize = 12.sp)
         }
     }
 
