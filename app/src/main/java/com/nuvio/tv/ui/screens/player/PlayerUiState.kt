@@ -230,6 +230,10 @@ data class PlayerUiState(
     val cleanAiBlurAsk: Boolean = false,
     /** NuvioTv-Clean: validation mode is in effect on this profile (editors, adults' profiles). */
     val cleanValidation: Boolean = false,
+    // NuvioTv-Clean: the mute button in the player controls (adults' profiles), and muting
+    // switched off by it for this film
+    val cleanMuteButton: Boolean = false,
+    val cleanMuteOff: Boolean = false,
     val cleanAiCardStartMs: Long? = null,
     /** "Was this scene right?" after an unconfirmed scene played (review setting), or null. */
     val cleanReview: CleanStreamReviewPrompt? = null,

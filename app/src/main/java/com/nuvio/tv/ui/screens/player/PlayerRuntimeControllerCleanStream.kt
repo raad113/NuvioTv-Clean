@@ -131,6 +131,8 @@ internal fun PlayerRuntimeController.fetchCleanStreamSkips(id: String?, season: 
     cleanAiHardwareDrops = false
     cleanEmbeddedMutes = emptyList()
     releaseCleanStreamMute()
+    // Each new film starts with muting on again
+    _uiState.update { it.copy(cleanMuteOff = false) }
     cleanHintsStarted = false
 
     cleanSkipsSource = com.nuvio.tv.core.cleanstream.SkipsSource.SERVER
@@ -333,6 +335,9 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     // Make sure an "Arabic" subtitle really is Arabic (works whatever Nuvio Clean's settings)
     checkShownSubtitleLanguage()
     val config = CleanStreamSettings.current
+    // The mute button: on adults' profiles only (a child can't switch the muting off)
+    val muteButton = config.enabled && config.skipWithButton
+    if (_uiState.value.cleanMuteButton != muteButton) _uiState.update { it.copy(cleanMuteButton = muteButton) }
     refreshCleanStreamSubtitleMutes(config)
     refreshCleanStreamEmbeddedMutes(config)
     maybeAlignCleanStreamSkips()
@@ -398,6 +403,8 @@ private fun PlayerRuntimeController.applyCleanStreamSkipsUnsafe(positionMs: Long
     )
 
     val muteTarget: CleanSkip? = when {
+        // Switched off with the mute button for this film (adults' profiles)
+        _uiState.value.cleanMuteOff && config.skipWithButton -> null
         dataMute != null -> dataMute
         subtitleMute != null -> subtitleMute
         else -> null
@@ -591,6 +598,25 @@ internal fun pickEnglishSubtitle(subtitles: List<Subtitle>): Subtitle? = subtitl
     sub.lang.trim().lowercase().let { lang ->
         setOf("en", "eng", "english").any { lang == it || lang.startsWith("$it-") || lang.startsWith("$it ") }
     }
+}
+
+/**
+ * NuvioTv-Clean: the mute button in the player controls (the owner's request, December 2026):
+ * switches Nuvio Clean's word muting off or on again for this film. Adults' profiles only.
+ */
+internal fun PlayerRuntimeController.toggleCleanStreamMute() {
+    if (!CleanStreamSettings.current.skipWithButton) return
+    val off = !_uiState.value.cleanMuteOff
+    _uiState.update { it.copy(cleanMuteOff = off) }
+    if (off) releaseCleanStreamMute()
+    cleanDiag(if (off) "Muting switched off with the mute button" else "Muting switched on again with the mute button")
+    showCleanStreamNotice(text = if (off) com.nuvio.tv.core.cleanstream.CleanText.t(
+        "Muting off for this film",
+        "الكتم متوقف لهذا الفيلم",
+    ) else com.nuvio.tv.core.cleanstream.CleanText.t(
+        "Muting on",
+        "الكتم يعمل",
+    ))
 }
 
 internal fun PlayerRuntimeController.releaseCleanStreamMute() {

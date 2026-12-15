@@ -271,6 +271,7 @@ class PlayerViewModel @Inject constructor(
     /** NuvioTv-Clean: the subtitle list best release match first. */
     fun rankSubtitles(list: List<com.nuvio.tv.domain.model.Subtitle>) = controller.rankedByRelease(list)
     fun onCleanStreamTimingOpen() = controller.openCleanStreamTiming()
+    fun onCleanStreamMuteToggle() = controller.toggleCleanStreamMute()
     fun onCleanStreamTimingAdjust(deltaMs: Long) = controller.adjustCleanStreamTiming(deltaMs)
     fun onCleanStreamTimingReset() = controller.resetCleanStreamTiming()
     fun onCleanStreamTimingClose() = controller.closeCleanStreamTiming()

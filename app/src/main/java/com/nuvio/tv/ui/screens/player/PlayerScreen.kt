@@ -1670,6 +1670,7 @@ fun PlayerScreen(
                 onShowSpeedDialog = { viewModel.onEvent(PlayerEvent.OnShowSpeedDialog) },
                 onCleanStreamMark = { viewModel.onCleanStreamMark() },
                 onCleanStreamTiming = { viewModel.onCleanStreamTimingOpen() },
+                onCleanStreamMuteToggle = { viewModel.onCleanStreamMuteToggle() },
                 cleanStreamMarking = uiState.cleanStreamMarking,
                 onToggleAspectRatio = {
                     Log.d("PlayerScreen", "onToggleAspectRatio called - dispatching event")
@@ -2993,6 +2994,7 @@ private fun PlayerControlsOverlay(
     onShowSpeedDialog: () -> Unit,
     onCleanStreamMark: () -> Unit = {},
     onCleanStreamTiming: () -> Unit = {},
+    onCleanStreamMuteToggle: () -> Unit = {},
     cleanStreamMarking: Boolean = false,
     onToggleAspectRatio: () -> Unit,
     onSwitchPlayerEngine: () -> Unit,
@@ -3246,6 +3248,21 @@ private fun PlayerControlsOverlay(
                         onDownKey = onHideControls,
                         onFocused = onResetHideTimer
                     )
+
+                    // NuvioTv-Clean: switch the word muting off or on for this film (adults'
+                    // profiles; the owner's request). Amber while muting is off.
+                    if (uiState.cleanMuteButton) {
+                        ControlButton(
+                            icon = if (uiState.cleanMuteOff) androidx.compose.material.icons.Icons.AutoMirrored.Filled.VolumeUp
+                            else androidx.compose.material.icons.Icons.AutoMirrored.Filled.VolumeOff,
+                            contentDescription = if (uiState.cleanMuteOff) "Muting is off: turn it on" else "Muting is on: turn it off",
+                            onClick = onCleanStreamMuteToggle,
+                            upFocusRequester = progressUpTarget,
+                            onDownKey = onHideControls,
+                            onFocused = onResetHideTimer,
+                            contentColor = if (uiState.cleanMuteOff) Color(0xFFFFC857) else Color.White,
+                        )
+                    }
 
                     if (showNextEpisodeButton) {
                         ControlButton(

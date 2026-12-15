@@ -230,7 +230,10 @@ its time in the line, padded 0.4 s each side, at least 0.7 s, never outside the 
 less are muted whole (`SubtitleProfanity.findMutes`, `WORD_PAD_MS`; the sync report's "Mutes:" lines give
 the average length). On by
 default for every profile. A "safety margin" setting (default 1 s) pads skips
-and mutes.
+and mutes. **Mute button** (the owner's request, December 2026): in the player controls, after the timing
+button, on adults' profiles only: switches all word muting off for this film (icon amber, "Muting off for this
+film") and on again; each new film starts with muting on (`toggleCleanStreamMute`, `cleanMuteOff`; report:
+"(switched off with the mute button)").
 
 **Editors.** An editor key (created on the server's admin page) makes marks,
 votes and timing fixes count straight away. Holding OK on a poster offers
