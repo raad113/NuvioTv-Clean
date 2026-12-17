@@ -88,6 +88,12 @@ jobs:
             printf '%s\n' "$LOCAL_PROPERTIES"
             printf '%s\n' "$PROJECT_KEYS"
           } > local.properties
+          # Every value is masked: a failing compile prints the -D key defines (multi-line secrets are
+          # masked line by line as KEY=value, so the bare value would show)
+          while IFS= read -r line; do
+            v="${line#*=}"; v="${v%$'\r'}"
+            [ "$line" != "$v" ] && [ -n "$v" ] && echo "::add-mask::$v"
+          done < local.properties
           # Nuvio Clean's own fallback for the TV sign-in page
           grep -q '^TV_LOGIN_WEB_BASE_URL=.' local.properties || echo "TV_LOGIN_WEB_BASE_URL=https://nuvio.tv/tv-login" >> local.properties
           # Names only, never values
