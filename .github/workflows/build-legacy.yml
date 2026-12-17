@@ -105,7 +105,12 @@ jobs:
           done < local.properties
           # The skip server (Nuvio Clean Legacy, stage 1), masked, never printed
           CSU=$(sed -n 's/.*DEFAULT_SERVER_URL *= *"\([^"]*\)".*/\1/p' ../nuvioclean/app/src/main/java/com/nuvio/tv/core/cleanstream/CleanStream.kt | head -1)
-          if [ -n "$CSU" ]; then echo "::add-mask::$CSU"; echo "NUVIO_CLEANSTREAM_URL=$CSU" >> local.properties; else echo "::warning::No skip server address found"; fi
+          if [ -n "$CSU" ]; then echo "::add-mask::$CSU"; echo "NUVIO_CLEANSTREAM_URL=$CSU" >> local.properties
+          else
+            F=../nuvioclean/app/src/main/java/com/nuvio/tv/core/cleanstream/CleanStream.kt
+            echo "::warning::No skip server address found (file there: $([ -f "$F" ] && echo yes || echo no), lines naming it: $(grep -c 'DEFAULT_SERVER_URL' "$F" 2>/dev/null))"
+            ls -la .. | head -10
+          fi
           # Nuvio Clean's own fallback for the TV sign-in page
           grep -q '^TV_LOGIN_WEB_BASE_URL=.' local.properties || echo "TV_LOGIN_WEB_BASE_URL=https://nuvio.tv/tv-login" >> local.properties
           # Names only, never values
