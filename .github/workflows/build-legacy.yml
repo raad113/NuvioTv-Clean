@@ -146,10 +146,15 @@ jobs:
           fi
           APK="build/android/Nuvio-$V-android.apk"
           SUM=$(sha256sum "$APK" | cut -d' ' -f1)
+          # The same APK under a fixed name, for one address that always gives the newest version
+          # (.../releases/latest/download/NuvioCleanLegacy.apk, the Downloader code). It doesn't end in
+          # "-android.apk", so the in-app updater never picks it.
+          FIXED="$RUNNER_TEMP/NuvioCleanLegacy.apk"
+          cp "$APK" "$FIXED"
           if gh release view "v$V" --repo raad113/nuvio-native-legacy >/dev/null 2>&1; then
-            gh release upload "v$V" "$APK" --clobber --repo raad113/nuvio-native-legacy
+            gh release upload "v$V" "$APK" "$FIXED" --clobber --repo raad113/nuvio-native-legacy
           else
-            gh release create "v$V" "$APK" --repo raad113/nuvio-native-legacy --target "$SHA" --latest \
+            gh release create "v$V" "$APK" "$FIXED" --repo raad113/nuvio-native-legacy --target "$SHA" --latest \
               --title "Nuvio Clean Legacy $V" \
               --notes "Nuvio Clean Legacy $V for Android TV / Google TV (built from ${SHA:0:7}).
 
