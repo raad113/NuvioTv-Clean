@@ -37,6 +37,15 @@ jobs:
           ref: ${{ inputs.ref }}
           path: legacy
 
+      # Nuvio Clean's own code, only for the skip server's address (DEFAULT_SERVER_URL): it never
+      # goes into the public fork
+      - name: Check out Nuvio Clean (server address only)
+        uses: actions/checkout@v4
+        with:
+          path: nuvioclean
+          sparse-checkout: app/src/main/java/com/nuvio/tv/core/cleanstream/CleanStream.kt
+          sparse-checkout-cone-mode: false
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -94,10 +103,13 @@ jobs:
             v="${line#*=}"; v="${v%$'\r'}"
             [ "$line" != "$v" ] && [ -n "$v" ] && echo "::add-mask::$v"
           done < local.properties
+          # The skip server (Nuvio Clean Legacy, stage 1), masked, never printed
+          CSU=$(sed -n 's/.*DEFAULT_SERVER_URL *= *"\([^"]*\)".*/\1/p' ../nuvioclean/app/src/main/java/com/nuvio/tv/core/cleanstream/CleanStream.kt | head -1)
+          if [ -n "$CSU" ]; then echo "::add-mask::$CSU"; echo "NUVIO_CLEANSTREAM_URL=$CSU" >> local.properties; else echo "::warning::No skip server address found"; fi
           # Nuvio Clean's own fallback for the TV sign-in page
           grep -q '^TV_LOGIN_WEB_BASE_URL=.' local.properties || echo "TV_LOGIN_WEB_BASE_URL=https://nuvio.tv/tv-login" >> local.properties
           # Names only, never values
-          for k in NUVIO_SUPABASE_URL NUVIO_SUPABASE_ANON_KEY TV_LOGIN_WEB_BASE_URL TRAKT_CLIENT_ID TRAKT_CLIENT_SECRET SIMKL_CLIENT_ID TMDB_API_KEY; do
+          for k in NUVIO_SUPABASE_URL NUVIO_SUPABASE_ANON_KEY NUVIO_CLEANSTREAM_URL TV_LOGIN_WEB_BASE_URL TRAKT_CLIENT_ID TRAKT_CLIENT_SECRET SIMKL_CLIENT_ID TMDB_API_KEY; do
             if grep -q "^$k=." local.properties; then echo "key $k: present"; else echo "key $k: MISSING"; fi
           done
 
