@@ -42,12 +42,14 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
+      # The runner's own Android SDK (the setup-android action failed on its licence step)
       - name: Android SDK parts
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          echo "ANDROID_HOME=$ANDROID_HOME, $SDKM"
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          "$SDKM" "ndk;27.2.12479018" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0" > "$RUNNER_TEMP/sdk.log" 2>&1 || { tail -30 "$RUNNER_TEMP/sdk.log"; exit 1; }
+          ls "$ANDROID_HOME/ndk" "$ANDROID_HOME/cmake"
 
       - name: Tools
         run: |
