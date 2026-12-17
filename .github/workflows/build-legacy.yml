@@ -1,0 +1,149 @@
+name: Build Nuvio Clean Legacy (Android)
+
+# NuvioTv-Clean: builds the Android TV app of the owner's fork of nuvio-native-legacy
+# (raad113/nuvio-native-legacy, branch nuvio-clean) with this repository's keys and signing key,
+# and publishes it on the fork's Releases page (the owner's choice B, December 2026; design in the
+# fork, docs/superpowers/specs/2026-12-16-stage0-android-build-design.md). Started by hand or by
+# Claude after a push to the fork; it never touches Nuvio Clean's own builds or releases.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch of raad113/nuvio-native-legacy to build"
+        default: "nuvio-clean"
+
+concurrency:
+  group: build-legacy
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/node_modules /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          df -h /
+
+      - name: Check out the fork
+        uses: actions/checkout@v4
+        with:
+          repository: raad113/nuvio-native-legacy
+          ref: ${{ inputs.ref }}
+          path: legacy
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Android SDK parts
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg ninja-build unzip >/dev/null
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+
+      - name: Cache native libraries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/nuvio-android
+          key: nuvio-android-${{ hashFiles('legacy/tools/android/deps.sh', 'legacy/tools/android/ffmpeg-android.sh', 'legacy/tools/android.sh') }}
+          restore-keys: nuvio-android-
+
+      - name: Version
+        id: version
+        working-directory: legacy
+        run: |
+          n=${{ github.run_number }}
+          V="3.$((n / 100)).$((n % 100))"
+          sed -i "s/\(\"version\"[[:space:]]*:[[:space:]]*\"\)[^\"]*\"/\1$V\"/" deploy/app/appinfo.json
+          # The widget's own version (line after the <?xml ...?> declaration), the one env.sh compares
+          sed -i "2,\$ s/\([[:space:]]version=\"\)[0-9.]*\"/\1$V\"/" tools/tizen-config.xml
+          grep -n '"version"' deploy/app/appinfo.json
+          grep -n ' version="' tools/tizen-config.xml | grep -v '<?xml' | head -2
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Keys
+        working-directory: legacy
+        env:
+          LOCAL_PROPERTIES: ${{ secrets.NUVIOTV_FAMILY_LOCAL_PROPERTIES }}
+          PROJECT_KEYS: ${{ secrets.NUVIO_CLEAN_KEYS }}
+        run: |
+          {
+            printf '%s\n' "$LOCAL_PROPERTIES"
+            printf '%s\n' "$PROJECT_KEYS"
+          } > local.properties
+          # Nuvio Clean's own fallback for the TV sign-in page
+          grep -q '^TV_LOGIN_WEB_BASE_URL=.' local.properties || echo "TV_LOGIN_WEB_BASE_URL=https://nuvio.tv/tv-login" >> local.properties
+          # Names only, never values
+          for k in NUVIO_SUPABASE_URL NUVIO_SUPABASE_ANON_KEY TV_LOGIN_WEB_BASE_URL TRAKT_CLIENT_ID TRAKT_CLIENT_SECRET SIMKL_CLIENT_ID TMDB_API_KEY; do
+            if grep -q "^$k=." local.properties; then echo "key $k: present"; else echo "key $k: MISSING"; fi
+          done
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NUVIOTV_FAMILY_KEYSTORE_BASE64 }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] || { echo "::error::No NUVIOTV_FAMILY_KEYSTORE_BASE64 secret"; exit 1; }
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+      - name: Native libraries (curl, libjpeg, libwebp)
+        working-directory: legacy
+        run: bash tools/android/deps.sh > "$RUNNER_TEMP/deps.log" 2>&1 || { tail -80 "$RUNNER_TEMP/deps.log"; exit 1; }
+
+      - name: Build the APK
+        working-directory: legacy
+        env:
+          NUVIO_P2P_MOTOR: none
+          NUVIO_REQUIRE_CORE: "1"
+          NUVIO_KEYSTORE: ${{ runner.temp }}/release.jks
+          NUVIO_KEYSTORE_PASS: ${{ secrets.NUVIOTV_FAMILY_KEYSTORE_PASSWORD }}
+          NUVIO_KEY_ALIAS: nuviotvfamily
+          NUVIO_KEY_PASS: ${{ secrets.NUVIOTV_FAMILY_KEYSTORE_PASSWORD }}
+        run: |
+          export RUSTUP_HOME="$HOME/.rustup" CARGO_HOME="$HOME/.cargo"
+          bash tools/android.sh --release-only
+          ls -la build/android/*.apk
+
+      - name: Keep the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuvio-clean-legacy-apk
+          path: legacy/build/android/Nuvio-${{ steps.version.outputs.version }}-android.apk
+          if-no-files-found: error
+
+      - name: Publish on the fork's Releases
+        env:
+          GH_TOKEN: ${{ secrets.LEGACY_RELEASE_TOKEN }}
+          V: ${{ steps.version.outputs.version }}
+          SHA: ${{ steps.version.outputs.sha }}
+        working-directory: legacy
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::No LEGACY_RELEASE_TOKEN secret yet: the APK is only in this run's artifacts"
+            exit 0
+          fi
+          APK="build/android/Nuvio-$V-android.apk"
+          SUM=$(sha256sum "$APK" | cut -d' ' -f1)
+          if gh release view "v$V" --repo raad113/nuvio-native-legacy >/dev/null 2>&1; then
+            gh release upload "v$V" "$APK" --clobber --repo raad113/nuvio-native-legacy
+          else
+            gh release create "v$V" "$APK" --repo raad113/nuvio-native-legacy --target "$SHA" --latest \
+              --title "Nuvio Clean Legacy $V" \
+              --notes "Nuvio Clean Legacy $V for Android TV / Google TV (built from ${SHA:0:7}).
+
+          SHA-256: $SUM"
+          fi
